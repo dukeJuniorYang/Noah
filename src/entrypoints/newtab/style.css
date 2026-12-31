@@ -537,30 +537,38 @@ body {
 
 .newtab__dock-label {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 9px);
   left: 50%;
   max-width: 180px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 0.5px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
-  background: rgba(26, 30, 40, 0.8);
-  color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(180deg, rgba(40, 46, 60, 0.82), rgba(22, 26, 36, 0.8));
+  color: rgba(255, 255, 255, 0.96);
   font-size: 11px;
+  line-height: 1.35;
   white-space: nowrap;
   text-overflow: ellipsis;
   opacity: 0;
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 5px) scale(0.96);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(170%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transition:
-    opacity 110ms ease-out,
-    transform 110ms ease-out;
+    opacity 90ms var(--nt-ease),
+    transform 140ms var(--nt-ease);
   pointer-events: none;
 }
 
+/* MacDock 的 tooltipDelayMs = 110：停留一下才浮出标签，移开立刻收 */
 .newtab__dock-item:hover .newtab__dock-label,
 .newtab__dock-item:focus-visible .newtab__dock-label {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) scale(1);
+  transition-delay: 110ms;
 }
 
 .newtab__dock-item:focus-visible {
@@ -698,7 +706,11 @@ body {
 }
 
 .newtab__spotlight-row--active {
-  background: var(--nt-hover);
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 2px 0 0 var(--noah-accent, #0a84ff),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 16px rgba(0, 0, 0, 0.18);
 }
 
 .newtab__spotlight-badge {
