@@ -98,6 +98,8 @@ Noah/
 - 默认分支 `main`，受保护；特性分支 `feat/<切片编号>-<简述>`、修复 `fix/<简述>`、文档 `docs/<简述>`。
 - 提交前缀：`feat:` / `fix:` / `chore:` / `docs:` / `refactor:` / `test:`。
 - 一个切片对应一个 Issue，PR 正文用 `Closes #<编号>` 关联。
+- 开 Issue 走 `.github/ISSUE_TEMPLATE/` 的表单；标签按 `type:` / `area:` / `stage:` / `status:` 前缀打，口径见 [`docs/checklists/roadmap.md`](docs/checklists/roadmap.md) 第 6 节。
+- 受保护分支只认 `static gate` 这一项检查，改 CI job 名必须同步改保护规则。
 
 ## 仓库
 

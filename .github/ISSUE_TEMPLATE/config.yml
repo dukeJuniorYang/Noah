@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（不要开公开 Issue）
+    url: https://github.com/dukeJuniorYang/Noah/blob/main/.github/SECURITY.md
+    about: 按 SECURITY.md 的渠道私下报告
+  - name: 先看方案与台账
+    url: https://github.com/dukeJuniorYang/Noah/blob/main/docs/checklists/roadmap.md
+    about: 任务编号、里程碑状态与暂缓边界都在这里
