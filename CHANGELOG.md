@@ -12,6 +12,7 @@
 
 ### Changed
 
+- MacDock 观感打磨（PR #43）：壁纸在雪峰与地平线之间加两条极淡云带（`.md-wall__glow` 的 21%–28%、31%–39% 两段，`mix-blend-mode: screen`），近山 `.md-wall__peaks--near` 叠 104° 左上迎光渐变，山体从纯剪影变为有受光面与暗面；程序坞标签 `.newtab__dock-label` 从单色底改为玻璃胶囊（两段白 + `backdrop-filter: blur(10px) saturate(170%)` + 内高光 + 0.5px 描边），出现按 MacDock 的 `DockConfig::tooltipDelayMs = 110` 延迟、移开立即收（`transition-delay` 只加在显示侧）；聚焦面板选中行 `.newtab__spotlight-row--active` 改白玻璃底 + 左侧 2px 强调条 + 内高光，替代原来的单色 hover 灰。改动仅 2 个文件（+28/−11），稳定选择器与断言不变；悬停实测 48 → 79px、邻居 49/52/60/73px、标签 `Gitee` 118px。
 - CI 与本地门禁统一到九步（N-18）：`npm run gate` 由「format:check → lint → compile → test」扩为「… → build → build:firefox → zip → zip:firefox → check:artifacts」，构建与打包放在断言之前，断言才有真实产物可查；`ci.yml` 相应去掉单列的 build 步骤，只跑 `npm run prepare` + `npm run gate`，artifact 由两份扩到三份（`chrome-mv3` / `firefox-mv2` / `zips`），job 名与分支保护 context 仍为 `static gate`。
 - popup 版式改为「个人资料面板」结构（参照 macOS / Edge 面板）：头部沉入层卡片内居中 64px 圆形徽标、`Noah` 标题（17px/600）、问候（13px secondary）与「更多设置」蓝色文字链；下方分组卡改为 18px 线性图标 + 标签 + 右侧控件的两行列表（行高 40px、hairline 分隔）；新增令牌 `--noah-surface-sunken`（暗 `#232325` / 亮 `#F2F2F7`）。稳定 id（`#greeting` / `#enabled` / `#theme` / `#status` / `#undo`）与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变，真机 20 项断言沿用。
 
