@@ -24,6 +24,7 @@
 - 远端协作配置：Issue 表单模板（任务 / 缺陷 / 关闭空 Issue）与四组共 15 个标签（`type` / `area` / `stage` / `status`），标签口径记入 roadmap 第 6 节。
 - 依赖升级：`actions/upload-artifact` 4 → 7、`actions/setup-node` 4 → 7（Dependabot PR #1 / #2，`static gate` 绿后合并）。
 - `.gitee/workflows/static-gate.yml`：与 GitHub `static gate` 对等的 Gitee Go 流水线定义（扁平 stages，公共池 `gitee-go`），供控制台建流水线时粘贴；建流水线与公共池可用性仍是待办。
+- i18n（N-13）：`manifest.default_locale` 固定 `zh_CN`，新增 `public/_locales/{zh_CN,en}/messages.json`（各 43 条，键集合与占位符一致）；`src/utils/copy.ts` 由中文常量表改为 `t(key)` → `browser.i18n.getMessage`（缺词条回落中文），模板与组件零改动；`manifest.name` / `description` 改走 `__MSG_extName__` / `__MSG_extDescription__`；右键菜单标题由词条组装；真机脚本改为按 `chrome.i18n.getUILanguage()` 读期望文案并新增 3 项断言（20/20），同一产物在 `en-US` 实例下复验 20/20；单测 43 例。
 
 ## [0.1.0] - 2026-12-31
 

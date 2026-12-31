@@ -12,7 +12,7 @@
 ## 1. 结论速览
 
 1. **框架本身完整可用**：WXT 0.21.5 + Vue 3.5.48 的接入方式与官方推荐一致（`modules: ['@wxt-dev/module-vue']`），dev / build / build:firefox / zip 四条产线全部实测通过，真机 10/10 断言通过。**不存在「框架能力缺失」问题**。
-2. **不存在「必须补的框架功能」**，存在 **6 处「未按官方推荐用法落地」**：图标缺失、无 `srcDir` 结构约定、单测未接 `WxtVitest`、存储未用 `wxt/utils/storage`、无 i18n、开发期无 Edge 浏览器接线。
+2. **不存在「必须补的框架功能」**，存在 **6 处「未按官方推荐用法落地」**：图标缺失、无 `srcDir` 结构约定、单测未接 `WxtVitest`、存储未用 `wxt/utils/storage`、无 i18n、开发期无 Edge 浏览器接线（截至 2026-12-31：图标/结构/单测/存储/i18n 已补齐，Edge 回路已由 CDP 装载落地）。
 3. 其中 **图标缺失是唯一的功能性缺陷**（产物 manifest 无 `icons`，商店与浏览器 UI 均无图标）；**单测未接 `WxtVitest` 是最大的工程缺陷**（`@/` 别名不可用、`browser` 靠手写替身而非内存实现）。
 4. 存储换官方 API 会引入**键名迁移**（`noah:settings` → `local:noahSettings`），必须带迁移逻辑，不能直接替换，否则存量设置静默丢失。
 5. 本方案给出 **M1~M4 共 4 个里程碑、14 个任务（N-08~N-21）**，全部为可独立合并的小 PR，每项都有可执行的验收口径。
@@ -88,7 +88,7 @@ Noah/
 | O10 | 单测一等支持 Vitest：`vitest.config.ts` 加 `WxtVitest()`（`wxt/testing/vitest-plugin`），它做 5 件事——用 `@webext-core/fake-browser` 内存实现 `browser`、套用 `wxt.config.ts` 的 vite 配置与插件、启用 auto-imports、设置 `import.meta.env.*`、配置 `@/*` 别名；测试里 `fakeBrowser.reset()` | unit-testing | **未对齐（最大工程缺陷）**。当前只设 include + node 环境 |
 | O11 | dev 用 `web-ext` 自动开浏览器；二进制路径配在 `web-ext.config.ts`（不入库）/ `wxt.config.ts` 的 `webExt` / `$HOME/web-ext.config.ts`；`disabled: true` 关自动打开；`chromiumProfile` + `keepProfileChanges` 做持久 profile | browser-startup | **未接**。本机无 Chrome，只有 Edge 159 |
 | O12 | 多浏览器：`-b chrome/firefox/edge`；`--mv2/--mv3`；默认 Firefox/Safari 用 MV2，其余 MV3；运行时用 `import.meta.env.BROWSER` / `.MANIFEST_VERSION` 判断；入口可用 `include`/`exclude` 按浏览器过滤 | target-different-browsers | **部分对齐**。已能出 `chrome-mv3` 与 `firefox-mv2`，但代码内未用环境常量，入口未做过滤 |
-| O13 | i18n：`manifest.default_locale` + `public/_locales/<lang>/messages.json` + `browser.i18n.getMessage()`；可本地化 manifest 与 CSS；同步加载、不重复打包；缺点=语言随系统；也可用 `@wxt-dev/i18n` | i18n | **未启用**（`.wxt/types/i18n.d.ts` 已生成但无 locale 文件） |
+| O13 | i18n：`manifest.default_locale` + `public/_locales/<lang>/messages.json` + `browser.i18n.getMessage()`；可本地化 manifest 与 CSS；同步加载、不重复打包；缺点=语言随系统；也可用 `@wxt-dev/i18n` | i18n | **已启用（N-13）**：`default_locale: 'zh_CN'`，`zh_CN`/`en` 两套词条，manifest `name`/`description` 走 `__MSG_*`，代码经 `copy.ts` 的 `t(key)` 查表并回落中文 |
 | O14 | 发布：`wxt zip` / `wxt zip -b firefox`（自动附 sources zip）/ `wxt submit` + `.env.submit` + CI secrets；`zip.includeSources` 处理 `.env` | publishing | **部分对齐**。`zip` 已通，sources 与 submit 未接 |
 
 ---
@@ -102,7 +102,7 @@ Noah/
 | 结构 | 约定目录 / `srcDir` | `src/core` `src/runtime` 非约定目录，无 `components/composables/utils` | **启用 `srcDir: 'src'`** 并建约定目录（§11-1 可改选扁平） | P1 |
 | 存储 | `defineItem` + version/migrations/watch | 手写读写 + 手动归一 | **换 `wxt/utils/storage`** + 键迁移 | P1 |
 | 开发回路 | web-ext 自动开 Edge | 已落地 `dev:edge` + `dev:browser`（Edge 159 无法自动侧载，改 CDP 装载），HMR 双向实测 | 完成（N-10） | — |
-| i18n | `default_locale` + `_locales` | 中文硬编码在 `App.vue` | **启用 `zh_CN` 为默认，同步提供 en**（N-13） | P2 |
+| i18n | `default_locale` + `_locales` | 已启用：`zh_CN`（默认）+ `en` 两套词条，代码经 `copy.ts` 的 `t(key)` 查表并回落中文 | 完成（N-13） | — |
 | 协议 | 用社区封装 | 自研三型协议 | **保留**，写明切换触发条件 | — |
 | 多浏览器 | `import.meta.env.BROWSER` 分支 | 未使用 | 在背景/初始化处按需引入，暂无分支需求 | P3 |
 | 发布 | `zip -b firefox` sources、`wxt submit` | 仅 chrome zip | **加 `zip:firefox`**；submit 待账号密钥 | P2 |
@@ -117,11 +117,11 @@ Noah/
 | 域 | 内容 | 现状 |
 | --- | --- | --- |
 | F1 设置与状态 | 五字段设置（enabled/theme/greetingEnabled/greetingName/undoSeconds）+ 归一 + 持久化 + 旧键迁移 | 已实现 |
-| F2 界面 | popup（320px）+ options 整页 + 右键菜单，macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格），即改即存 + 可撤销 | 已实现，单语中文集中在 `copy.ts` |
+| F2 界面 | popup（320px）+ options 整页 + 右键菜单，macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格），即改即存 + 可撤销 | 已实现，文案走 i18n（`zh_CN` 默认 + `en`） |
 | F3 后台协议 | 三型消息 + 统一响应形状 | 已实现 |
 | F4 存储演进 | 版本化、迁移、watch、批量读写 | **缺口** |
 | F5 品牌与分发 | 图标、zip、sources、submit | **部分缺口** |
-| F6 国际化 | manifest 与界面多语言 | **缺口** |
+| F6 国际化 | manifest 与界面多语言 | 已实现（`zh_CN` / `en`，N-13） |
 | F7 验证回路 | 单测、真机验证、尺寸基线 | 单测与真机已有，尺寸缺 |
 | F8 开发体验 | dev 自动装扩展、HMR 实测 | **缺口** |
 | F9 业务能力 | popup 之外的真实用户价值（待定） | **空**（N-03 从未定方向） |
@@ -140,7 +140,7 @@ Noah/
 | R-08 | 目录结构贴官方约定，自动导入目录可用 | 官方 O1/O2 | M1 | 待办 |
 | R-09 | dev 一键起 Edge 并装扩展，HMR 可交互验证 | 官方 O11 | M1 | 待办 |
 | R-10 | 存储版本化与键迁移，未来字段演进不丢数据 | 官方 O8 | M2 | 待办 |
-| R-11 | 界面与 manifest 支持多语言，默认中文 | 官方 O13 | M2 | 待办 |
+| R-11 | 界面与 manifest 支持多语言，默认中文 | 官方 O13 | M2 | 完成 |
 | R-12 | MV2/MV3 双目标可持续构建且差异可控 | 官方 O12 | M2 | 待办 |
 | R-13 | 产物尺寸与 manifest 关键字段有断言门禁 | 工程 | M3 | 待办 |
 | R-14 | Firefox sources zip 与商店提交流程就绪 | 官方 O14 | M3 | 待办 |
@@ -173,7 +173,7 @@ Noah/
       options/{index.html, main.ts, App.vue, style.css}   独立标签页设置页
     components/            ToggleSwitch / ThemeSegmented / UndoBar / SettingRow
     composables/           useSettings（即改即存+撤销）、useThemeMode
-    utils/                 copy.ts：界面中文文案集中表
+    utils/                 copy.ts：i18n 查表（t(key) + 中文回落）
     core/                  纯函数领域层（显式 import，禁框架禁宿主）
     runtime/               storage / messaging / context-menu，唯一碰 browser.* 的适配层
     assets/                tokens.css（明暗两套设计令牌）
@@ -230,27 +230,27 @@ export async function migrateLegacySettings(): Promise<'migrated' | 'noop'> {
 - 响应形状不变：`{ok: true, data}` 或 `{ok: false, code, message}`。
 - **切换触发条件（写死，避免无谓迁移）**：出现 ① content script 与 background 双向通信；② 三个以上入口共享调用；③ 需要 Promise 语义的 RPC 错误透传 —— 任一成立则评估 `@webext-core/messaging` / `@webext-core/proxy-service`。
 
-### 6.5 国际化设计（M2）
+### 6.5 国际化设计（M2，已落地 N-13）
 
 - `manifest.default_locale: 'zh_CN'`；`name`/`description` 改 `__MSG_extName__` / `__MSG_extDescription__`。
-- 键表（zh_CN 为准，en 同步）：
+- 词条表 `public/_locales/{zh_CN,en}/messages.json` 各 43 条，键集合与占位符必须一致（`tests/copy.test.ts` 与真机脚本都会校验）。
+- 代码侧只有 `src/utils/copy.ts` 一个入口：`t(key)` → `browser.i18n.getMessage(key)`，取不到回落内置中文；模板、组件、组合式函数只读 `copy.*`。
+- 占位符保持 `{name}` / `{seconds}` 字面量（由 `replace` 填充），不用 Chrome 的 `$name$` + `placeholders`，这样 core 的 `buildGreeting` 仍是纯函数。
+- 词条分组（节选，完整表见 `public/_locales/*/messages.json`）：
 
-| key | zh_CN | en |
-| --- | --- | --- |
-| extName | Noah | Noah |
-| extDescription | 基于 WXT 的浏览器扩展项目 | A WXT-based browser extension |
-| labelEnabled | 启用扩展 | Enable extension |
-| labelTheme | 主题 | Theme |
-| themeAuto / themeLight / themeDark | 跟随系统 / 浅色 / 深色 | Auto / Light / Dark |
-| statusSaved | 已保存 | Saved |
-| statusSaveFailed | 保存失败 | Save failed |
-| statusLoadFailed | 读取失败 | Load failed |
-| greetingEmpty | Hello from Noah | Hello from Noah |
-| greetingWithName | 你好，{0} | Hello, {0} |
+| key 组 | 示例 key | zh_CN | en |
+| --- | --- | --- | --- |
+| 品牌 | extName / extDescription | Noah / 基于 WXT 的浏览器扩展 | Noah / A browser extension built with WXT |
+| 问候 | greetingEmpty / greetingWithName / greetingDisabled | 你好，欢迎使用 Noah / 你好，{name} / 问候已关闭 | Hello, welcome to Noah / Hello, {name} / Greeting is off |
+| 高频繁 | popupToggle / popupTheme / popupMore | 启用 Noah / 主题 / 更多设置 | Enable Noah / Theme / More settings |
+| 主题 | themeAuto / themeLight / themeDark | 跟随系统 / 浅色 / 深色 | System / Light / Dark |
+| 状态 | statusSaving / statusSaved / statusUndone / statusSaveFailed / statusLoadFailed | 保存中… / 已保存 / 已撤销 / 保存失败 / 读取失败 | Saving… / Saved / Undone / Save failed / Load failed |
+| 设置页 | optionsTitle / section* / options* | Noah 设置 / 通用…关于 | Noah Settings / General…About |
+| 右键菜单 | menuToggle / menuOpenOptions | 启用 Noah / 打开设置 | Enable Noah / Open settings |
 
-- 主题选择是**三段按钮**（`#theme` 容器 `data-value` + 子项 `[data-mode]`），不是 `<select>`；i18n 后按钮文案走 `t('theme' + mode)`，`data-mode` 值不变，保证验证脚本与存储值不受影响。
-- 界面文案当前集中在 `src/utils/copy.ts`；N-13 时把该文件替换为 `browser.i18n.getMessage` 查表，模板与组件零改动。`buildGreeting(name, templates)` 的模板由调用方注入，core 不碰 i18n。
-- 验证脚本 `verify-extension.mjs` 的「已保存」断言仍直接比对中文；N-13 起改为从 `public/_locales/zh_CN/messages.json` 读期望值，避免语言切换时假失败。
+- 主题选择是**三段按钮**（`#theme` 容器 `data-value` + 子项 `[data-mode]`），不是 `<select>`；按钮文案走 `copy.popup.themeAuto|themeLight|themeDark`，`data-mode` 值不变，保证验证脚本与存储值不受影响。
+- 验证脚本 `verify-extension.mjs` 不硬编码文案：按 `chrome.i18n.getUILanguage()` 选词条表，用同一份 `messages.json` 断言，因此「切 en 后文案变化、断言不变」可直接实测（2026-12-31 已在 `en-US` 实例跑通 20/20）。
+- `buildGreeting(name, templates)` 的模板由调用方注入，core 不碰 i18n。
 
 ### 6.6 manifest / 图标 / 权限（M1）
 
@@ -284,7 +284,8 @@ export default defineWebExtConfig({
 
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
 > **当前进度（2026-12-31）**：M1 已全部合入——N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标）、N-10（`dev:edge` + `dev:browser` 两步回路，HMR 双向实测）、N-11（`WxtVitest` + `fakeBrowser`）。
-> **M2 前置的界面重设计已合入**（N-20，规格见 `docs/ui-spec.md`）：popup 重做 + options 新建 + 右键菜单、五字段设置、即改即存与撤销窗口；存储换 `wxt/utils/storage` 与旧键迁移随同落地（即原 N-12），`useSettings` 拆分（原 N-14）。gate 全绿、37 单测、真机 17/17。下一步：N-13 i18n，随后 N-15 多目标与 M3。
+> **M2 前置的界面重设计已合入**（N-20，规格见 `docs/ui-spec.md`）：popup 重做 + options 新建 + 右键菜单、五字段设置、即改即存与撤销窗口；存储换 `wxt/utils/storage` 与旧键迁移随同落地（即原 N-12），`useSettings` 拆分（原 N-14）。
+> **N-13 i18n 已合入（2026-12-31）**：`zh_CN`（默认）+ `en` 两套词条 43 条，manifest 走 `__MSG_*`，`copy.ts` 改 `t(key)` 查表并回落中文，验证脚本按 locale 读期望值。gate 全绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -300,7 +301,7 @@ export default defineWebExtConfig({
 | 编号 | 任务 | 动作 | 验收 | 依赖 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | N-12 | 存储换官方 API | `runtime/storage.ts` 改 `storage.defineItem('local:noahSettings', { fallback })`；加 `migrateLegacySettings()`；background 启动调用 | 新装写入 `local:noahSettings`；**旧键存在时自动迁移并删除旧键**（fakeBrowser 三例覆盖）；真机验证脚本存储快照仍复原 | N-11 | 完成（随 N-20） |
-| N-13 | i18n 启用 | `default_locale` + 两套 `messages.json`；`src/utils/copy.ts` 换成 `browser.i18n` 查表；主题按钮显示本地化文本但 `data-mode` 不变 | 中文系统下界面文案与现在一致；改成 en 后文案变化且 `#theme` 的 `data-value` 仍是 `auto/light/dark`；验证脚本按 locale 读期望值 | N-11 | 待办 |
+| N-13 | i18n 启用 | `default_locale: 'zh_CN'` + `public/_locales/{zh_CN,en}/messages.json`（43 条）；`src/utils/copy.ts` 换成 `t(key)` → `browser.i18n.getMessage` 并回落中文；manifest 走 `__MSG_*`；右键菜单标题改由词条组装；验证脚本按 locale 读期望值 | 中文界面文案与改版前一致；`en-US` 实例下文案变化且 `#theme` 的 `data-value` 仍是 `auto/light/dark`；真机 zh/en 各 20/20（原有 17 项 + i18n 3 项）；单测 43 例（新增 copy 6 例） | N-11 | 完成 |
 | N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 撤销）、`components/{ToggleSwitch,ThemeSegmented,UndoBar,SettingRow}.vue`；`App.vue` 改为组合使用 | 不再手写 `onMounted` 取数；`gate` 通过；视觉与 id 契约不变 | N-08 | 完成（随 N-20） |
 | N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 | 待办 |
 | N-20 | 界面重设计 | popup 重做（32px 图标 + hero + 两项 + 更多设置 + 撤销条）、options 整页四组（48px 图标 + 四卡）、右键菜单（启用/主题/打开设置）、macOS 系统设计令牌与尺寸规范（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
@@ -334,10 +335,10 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 17 项断言 + 存储快照复原）。
-- 覆盖：popup 结构、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与同源、options 改撤销时长、旧键清理。
-- M2 后新增断言：manifest 含 `icons` 与 `contextMenus`；`#status` 文案与 `zh_CN/messages.json` 一致。
-- 环境前提：Edge 路径、调试端口 9333、临时 profile；跑完清理后台 Edge（`noah-verify-profile`）。
+- 命令：`npm run verify:extension`（CDP 装载 + 20 项断言 + 存储快照复原）。
+- 覆盖：双语文案表一致（静态）、popup 结构、popup 文案取自 locale、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options 同源、options 改撤销时长、旧键清理。
+- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 20 项在英文词条下全绿。
+- 环境前提：Edge 路径、调试端口 9333（en 用 9335）、临时 profile；跑完清理后台 Edge（`noah-verify-profile` / `noah-verify-en`）。
 
 ### 8.3 每任务 DoD
 
@@ -392,8 +393,10 @@ npx vitest run tests/storage.test.ts; npm run verify:extension
 ```
 
 ```powershell
-# 6. N-13 i18n（文案改动，单独 PR）
-npm run build; npm run verify:extension
+# 6. N-13 i18n（已完成，2026-12-31；保留命令以便复核）
+npm run gate; npm run build
+node scripts/verify-extension.mjs              # zh-CN，9333
+node scripts/verify-extension.mjs --port 9335  # en-US，9335
 ```
 
 > 每步完成即走 §8.3 的 PR 流程；**不要一次 PR 里混两个里程碑**，回滚粒度会失效。
@@ -407,7 +410,8 @@ npm run build; npm run verify:extension
 | 存储键迁移写错，覆盖用户数据 | 设置静默重置 | 迁移只在新键仍为默认时才回填；三例单测；真机跑前后快照对比 |
 | `srcDir` 迁移打断 `tsconfig` 路径与 ESLint 规则 | 编译/lint 假失败 | 迁移后立刻 `wxt prepare` 再 gate；`src/core/**` 规则路径不变，逐项核对 |
 | `WxtVitest()` 与 node 环境不兼容 | 单测全红 | 先保 node 试跑；不行切 `happy-dom`；再不行只对 storage 用例启用 |
-| i18n 改动使真机断言假失败 | 验证误报 | 断言改从 `messages.json` 读期望值，不硬编码中文 |
+| i18n 改动使真机断言假失败 | 验证误报 | 已按此落地：断言从 `public/_locales/<locale>/messages.json` 读期望值并按 `getUILanguage()` 选表，不硬编码任何界面文案 |
+| 词条表漂移（两语 key 或占位符不一致） | 某语言下出现空白文案 | `tests/copy.test.ts` 静态校验 key 集合、占位符、译文差异；真机脚本再校验一次 |
 | 图标未压缩 | 包体超阈值 | 5 张合计 < 50 kB；N-16 设阈值拦截 |
 | Edge 版本继续收紧扩展调试 | dev 自动装载失效 | 以 `verify:extension` 为最终真相；web-ext 只做便捷层 |
 
@@ -419,9 +423,9 @@ npm run build; npm run verify:extension
 - A（已采用，N-08 落地）：`srcDir: 'src'`，全部源码收 `src/`，贴官方语义、层次集中。
 - B（不再采用，留档）：不加 `srcDir`，`entrypoints/` 留根，`components/composables/utils` 建根，`src/` 只放 core/runtime。
 
-**11-2 i18n 默认语言 —— 已拍板：`zh_CN`**
+**11-2 i18n 默认语言 —— 已拍板：`zh_CN`（N-13 已落地）**
 - `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
-- 验证脚本的期望文案从 `public/_locales/zh_CN/messages.json` 读取，不硬编码中文，避免加 en 后假失败。
+- 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 20/20。
 
 **11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
 

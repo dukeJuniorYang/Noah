@@ -1,0 +1,131 @@
+{
+  "extName": {
+    "message": "Noah"
+  },
+  "extDescription": {
+    "message": "基于 WXT 的浏览器扩展"
+  },
+  "greetingEmpty": {
+    "message": "你好，欢迎使用 Noah"
+  },
+  "greetingWithName": {
+    "message": "你好，{name}"
+  },
+  "greetingDisabled": {
+    "message": "问候已关闭"
+  },
+  "popupToggle": {
+    "message": "启用 Noah"
+  },
+  "popupTheme": {
+    "message": "主题"
+  },
+  "themeAuto": {
+    "message": "跟随系统"
+  },
+  "themeLight": {
+    "message": "浅色"
+  },
+  "themeDark": {
+    "message": "深色"
+  },
+  "popupMore": {
+    "message": "更多设置"
+  },
+  "statusSaving": {
+    "message": "保存中…"
+  },
+  "statusSaved": {
+    "message": "已保存"
+  },
+  "statusUndone": {
+    "message": "已撤销"
+  },
+  "statusSaveFailed": {
+    "message": "保存失败"
+  },
+  "statusLoadFailed": {
+    "message": "读取失败"
+  },
+  "actionUndo": {
+    "message": "撤销"
+  },
+  "optionsTitle": {
+    "message": "Noah 设置"
+  },
+  "optionsSubtitle": {
+    "message": "所有改动即时保存，{seconds} 秒内可撤销。"
+  },
+  "sectionGeneral": {
+    "message": "通用"
+  },
+  "sectionGeneralHint": {
+    "message": "控制扩展是否响应界面操作，以及界面配色。"
+  },
+  "sectionPersonal": {
+    "message": "个性化"
+  },
+  "sectionPersonalHint": {
+    "message": "弹窗顶部问候语的内容与显示。"
+  },
+  "sectionFeedback": {
+    "message": "撤销窗口"
+  },
+  "sectionFeedbackHint": {
+    "message": "每次改动后保留多久的回滚机会。"
+  },
+  "sectionAbout": {
+    "message": "关于"
+  },
+  "sectionAboutHint": {
+    "message": "基于 WXT + Vue 3 的浏览器扩展，源码可见专有许可。"
+  },
+  "optionsToggle": {
+    "message": "启用 Noah"
+  },
+  "optionsToggleHint": {
+    "message": "关闭后界面操作与右键菜单都不再生效"
+  },
+  "optionsTheme": {
+    "message": "主题"
+  },
+  "optionsThemeHint": {
+    "message": "跟随系统时按操作系统明暗自动切换"
+  },
+  "optionsGreetingToggle": {
+    "message": "显示问候"
+  },
+  "optionsGreetingHint": {
+    "message": "打开时弹窗顶部显示问候语，关闭后隐藏"
+  },
+  "optionsGreetingName": {
+    "message": "称呼"
+  },
+  "optionsGreetingNameHint": {
+    "message": "最多 32 个字符，留空回落 Noah"
+  },
+  "optionsUndoWindow": {
+    "message": "可撤销时长"
+  },
+  "optionsUndoWindowHint": {
+    "message": "改动落库后，界面底部保留撤销入口的时间"
+  },
+  "optionsSeconds": {
+    "message": "{seconds} 秒"
+  },
+  "optionsVersion": {
+    "message": "版本"
+  },
+  "optionsPermissions": {
+    "message": "权限"
+  },
+  "optionsPermissionsValue": {
+    "message": "storage：本地保存设置；contextMenus：右键菜单"
+  },
+  "menuToggle": {
+    "message": "启用 Noah"
+  },
+  "menuOpenOptions": {
+    "message": "打开设置"
+  }
+}

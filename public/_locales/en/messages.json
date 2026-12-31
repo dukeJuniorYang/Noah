@@ -1,0 +1,131 @@
+{
+  "extName": {
+    "message": "Noah"
+  },
+  "extDescription": {
+    "message": "A browser extension built with WXT"
+  },
+  "greetingEmpty": {
+    "message": "Hello, welcome to Noah"
+  },
+  "greetingWithName": {
+    "message": "Hello, {name}"
+  },
+  "greetingDisabled": {
+    "message": "Greeting is off"
+  },
+  "popupToggle": {
+    "message": "Enable Noah"
+  },
+  "popupTheme": {
+    "message": "Theme"
+  },
+  "themeAuto": {
+    "message": "System"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "popupMore": {
+    "message": "More settings"
+  },
+  "statusSaving": {
+    "message": "Saving…"
+  },
+  "statusSaved": {
+    "message": "Saved"
+  },
+  "statusUndone": {
+    "message": "Undone"
+  },
+  "statusSaveFailed": {
+    "message": "Save failed"
+  },
+  "statusLoadFailed": {
+    "message": "Load failed"
+  },
+  "actionUndo": {
+    "message": "Undo"
+  },
+  "optionsTitle": {
+    "message": "Noah Settings"
+  },
+  "optionsSubtitle": {
+    "message": "Everything saves instantly and can be undone within {seconds} seconds."
+  },
+  "sectionGeneral": {
+    "message": "General"
+  },
+  "sectionGeneralHint": {
+    "message": "Controls whether the extension responds to the UI, and which color scheme it uses."
+  },
+  "sectionPersonal": {
+    "message": "Personalization"
+  },
+  "sectionPersonalHint": {
+    "message": "What the greeting at the top of the popup says."
+  },
+  "sectionFeedback": {
+    "message": "Undo window"
+  },
+  "sectionFeedbackHint": {
+    "message": "How long each change stays undoable."
+  },
+  "sectionAbout": {
+    "message": "About"
+  },
+  "sectionAboutHint": {
+    "message": "A browser extension built with WXT + Vue 3 under a source-available proprietary license."
+  },
+  "optionsToggle": {
+    "message": "Enable Noah"
+  },
+  "optionsToggleHint": {
+    "message": "When off, UI actions and the context menu stop working"
+  },
+  "optionsTheme": {
+    "message": "Theme"
+  },
+  "optionsThemeHint": {
+    "message": "System follows the operating system appearance"
+  },
+  "optionsGreetingToggle": {
+    "message": "Show greeting"
+  },
+  "optionsGreetingHint": {
+    "message": "Shows the greeting at the top of the popup; turn it off to hide"
+  },
+  "optionsGreetingName": {
+    "message": "Name"
+  },
+  "optionsGreetingNameHint": {
+    "message": "Up to 32 characters; empty falls back to Noah"
+  },
+  "optionsUndoWindow": {
+    "message": "Undo duration"
+  },
+  "optionsUndoWindowHint": {
+    "message": "How long the undo entry stays at the bottom of the page"
+  },
+  "optionsSeconds": {
+    "message": "{seconds} s"
+  },
+  "optionsVersion": {
+    "message": "Version"
+  },
+  "optionsPermissions": {
+    "message": "Permissions"
+  },
+  "optionsPermissionsValue": {
+    "message": "storage: store settings locally; contextMenus: right-click menu"
+  },
+  "menuToggle": {
+    "message": "Enable Noah"
+  },
+  "menuOpenOptions": {
+    "message": "Open settings"
+  }
+}
