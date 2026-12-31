@@ -2,14 +2,14 @@
 
 基于 [WXT](https://wxt.dev) 的浏览器扩展项目（TypeScript + Manifest V3），可选 Chromium / Firefox 目标。
 
-> 当前阶段：仓库骨架初始化完成，业务切片尚未开始。方案与流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
+> 当前阶段：仓库骨架初始化完成，业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
 
 ## 技术栈
 
 | 项 | 选型 |
 | --- | --- |
 | 扩展框架 | WXT 0.21（Vite 驱动，MV3） |
-| 界面 | Vue 3.5（`@wxt-dev/module-vue`，仅用于 `entrypoints/`） |
+| 界面 | Vue 3.5（`@wxt-dev/module-vue`，仅用于 `src/entrypoints/`） |
 | 语言 | TypeScript（strict，类型门禁用 `vue-tsc`） |
 | 单测 | Vitest |
 | 格式 / 静态 | Prettier / ESLint（flat config + typescript-eslint + eslint-plugin-vue） |
@@ -82,19 +82,26 @@ npm run verify:extension
 
 ```text
 Noah/
-├── entrypoints/            # 扩展入口（background / popup，popup 界面为 App.vue）
-├── src/core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
-├── src/runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
+├── src/                    # 源码根（wxt.config.ts 设 srcDir: 'src'）
+│   ├── entrypoints/        # 扩展入口（background / popup，popup 界面为 App.vue）
+│   ├── components/         # Vue 展示组件（约定目录，自动导入）
+│   ├── composables/        # Vue 组合式函数（约定目录，自动导入）
+│   ├── utils/              # 通用工具（约定目录，自动导入）
+│   ├── core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
+│   ├── runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
+│   └── assets/             # 参与构建的素材
+├── public/                 # 静态资源（图标、_locales 等，按文件名自动进 manifest）
+├── modules/                # 本地 WXT 模块（预留）
 ├── tests/                  # 单测（外部依赖用内存替身）
 ├── scripts/                # 真机验证脚本（CDP 装载扩展 + popup 链路断言）
-├── public/                 # 静态资源（图标等）
-├── assets/                 # 参与构建的素材
 ├── docs/                   # 方案、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
 ├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，与 static gate 对等）
 ├── wxt.config.ts           # 扩展清单与构建配置
 └── package.json
 ```
+
+> `src/` 内 `@/` 指向源码根（`.wxt/tsconfig.json` 自动生成）：`@/core/settings`、`@/runtime/messaging` 即为 `src/core/settings`、`src/runtime/messaging`。
 
 ## 分支与提交
 
@@ -116,6 +123,7 @@ Noah/
 
 ## 文档索引
 
+- [主方案 v2.0（需求台账、官方口径对齐、M1~M4 任务）](docs/project-plan.md)
 - [通用开发方案（含托管选型、元文件、门禁、台账、验收口径）](docs/local-dev-general-plan.md)
 - [架构与分层（依赖方向、消息协议、设置归一）](docs/architecture.md)
 - [文档总览](docs/README.md)

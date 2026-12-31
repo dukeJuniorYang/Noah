@@ -8,8 +8,12 @@
 | 里程碑 | 主题 | 内容 | 状态 |
 | --- | --- | --- | --- |
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
-| M1 | 扩展基础能力 | 首个业务切片：领域纯函数 → 宿主接线 → 单测回归（框架层已就位并经真机验证，界面已切 Vue） | 框架完成，切片待定 |
-| M2 | 工程化收口 | 依赖白名单与许可证扫描、分层边界门禁、覆盖率基线、打包与分发 | 未开始 |
+| M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 进行中（N-08 完成） |
+| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化 | 未开始 |
+| M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 未开始 |
+| M4 | 业务能力 | 首个业务切片（N-03） | 方向待定 |
+
+> 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
 ## 2. M0 收尾清单
 
@@ -29,6 +33,8 @@
 
 ## 3. 任务台账
 
+> N-08 起的任务定义、动作与验收全文见 [`docs/project-plan.md`](../project-plan.md) §7，本表只记状态与关键证据。
+
 | 编号 | 任务 | 依赖 | 验收 | 状态 |
 | --- | --- | --- | --- | --- |
 | N-01 | 扩展入口骨架：`entrypoints/background.ts` + `entrypoints/popup/` | — | `npm run build` 产出可加载的 MV3 包 | 完成 |
@@ -36,13 +42,25 @@
 | N-05 | 框架分层：`src/core`（设置模型 / 消息协议）+ `src/runtime`（storage / messaging 适配）+ 入口接线 | N-01 | 分层边界规则拦住宿主依赖；18 个单测全绿；构建 5.52 kB | 完成 |
 | N-06 | 真机验证脚本：CDP 装载扩展 + popup 链路断言 + 存储快照复原 | N-05 | `npm run verify:extension` 10/10 项通过，可重复执行且不改动环境 | 完成 |
 | N-07 | 界面层接 Vue 3：`@wxt-dev/module-vue` + `App.vue`，门禁换 `vue-tsc` 与 `eslint-plugin-vue`，lint 接 `.wxt/eslint-auto-imports.mjs` | N-05 | `npm run gate` 全绿；真机验证 10/10 通过；`.vue` 内免 import 的 `ref` 不再被判 `no-undef`；`core` 仍禁 `vue` 导入 | 完成 |
-| N-03 | 首个业务切片（待定方向） | M1 | 待切片评审后补验收点 | 未开始 |
-| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M2 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始 |
+| N-08 | 目录结构对齐：`srcDir: 'src'`，`entrypoints/`、`assets/` 迁入 `src/`，建 `components/` `composables/` `utils/` 与 `modules/`，跨层引用改 `@/` 别名 | N-07 | `wxt prepare` 通过；`npm run gate` 全绿（18 测）；真机 10/10；产物 68.86 kB 且 manifest 不变 | 完成 |
+| N-09 | 图标落地：`public/icon-{16,32,48,96,128}.png` | N-08 | 产物 manifest 含 5 个尺寸 `icons`；真机扩展页显示图标 | 未开始 |
+| N-10 | Edge 开发回路：`web-ext.config.ts`（gitignore）+ `dev:edge` | N-08 | `npm run dev:edge` 起 Edge 并装扩展；改 `App.vue` 后 popup 即时更新 | 未开始 |
+| N-11 | 单测接官方环境：`WxtVitest()` + `fakeBrowser` | N-07 | 18 例仍绿；`@/` 别名用例通过；删手写内存替身 | 未开始 |
+| N-12 | 存储换官方 API + 键迁移 | N-11 | 写入 `local:noahSettings`；旧键 `noah:settings` 自动迁移并删除（三例单测） | 未开始 |
+| N-13 | i18n：`default_locale` + 两套 `messages.json` | N-11 | 中文文案与现状一致；切 en 后文案变化且 `#theme` value 不变 | 未开始 |
+| N-14 | 组合式函数与组件拆分（`useSettings` / `ThemeSelect`） | N-08 | 不再手写 `ref`/`onMounted` import；id 契约不变 | 未开始 |
+| N-15 | 多目标固化：`import.meta.env` 记录 + Firefox 构建进 CI | N-08 | 两个目标均构建成功；CI 出两份 artifact | 未开始 |
+| N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
+| N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
+| N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
+| N-03 | 首个业务切片（待定方向） | M4 | 待切片评审后补验收点 | 未开始 |
+| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M3 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始 |
 
 ## 4. 暂缓边界
 
-- 商店签名、自动发布与审核材料：M2 之后，且需商业版节奏对齐。
-- i18n 全量文案、暗色主题适配：首个业务切片稳定后再补。
+- 商店签名、自动发布与审核材料：M3 之后（`wxt submit` 需开发者账号与密钥），且需商业版节奏对齐。
+- 暗色主题适配：首个业务切片稳定后再补（i18n 已从暂缓转为 M2 的 N-13）。
+- content script / options / sidepanel 入口：无匹配业务需求前不引入，避免增加权限面与审核成本。
 - 跨设备 / 云同步：涉及服务端，单独里程碑，不混入扩展切片验收。
 
 ## 5. 仓库沿革
