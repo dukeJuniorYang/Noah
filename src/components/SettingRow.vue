@@ -16,21 +16,23 @@ defineProps<{ title: string; hint?: string }>()
 </template>
 
 <style scoped>
+/* macOS 设置行：正文 13、辅助 11、最小高 32，行间用 separator 分隔且左侧留 0（整宽）。 */
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--noah-space-4);
-  padding: var(--noah-space-3) 0;
+  min-height: var(--noah-row-min-h);
+  padding: var(--noah-space-2) 0;
   border-top: 1px solid var(--noah-line);
 }
 
-.setting-row:first-child {
+.setting-row:first-of-type {
   border-top: 0;
   padding-top: 0;
 }
 
-.setting-row:last-child {
+.setting-row:last-of-type {
   padding-bottom: 0;
 }
 
@@ -40,16 +42,16 @@ defineProps<{ title: string; hint?: string }>()
 
 .setting-row__title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--noah-font-body);
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .setting-row__hint {
   margin: 2px 0 0;
   color: var(--noah-text-dim);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--noah-font-caption);
+  line-height: 1.4;
 }
 
 .setting-row__control {

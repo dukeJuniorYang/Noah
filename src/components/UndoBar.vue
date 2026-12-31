@@ -17,34 +17,41 @@ const emit = defineEmits<{ undo: [] }>()
 </template>
 
 <style scoped>
+/* macOS push button：高 22、圆角 5、1px 描边、浅色底。 */
 .undo-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--noah-space-2);
-  min-height: 24px;
+  min-height: var(--noah-control-h);
 }
 
 .undo-bar__status {
   margin: 0;
-  color: var(--noah-text-muted);
-  font-size: 12px;
+  color: var(--noah-text-dim);
+  font-size: var(--noah-font-caption);
   line-height: 1.4;
 }
 
 .undo-bar__button {
   flex: 0 0 auto;
-  padding: 3px 10px;
+  height: var(--noah-control-h);
+  padding: 0 10px;
   border: 1px solid var(--noah-line);
-  border-radius: var(--noah-radius-pill);
-  background: var(--noah-accent-soft);
-  color: var(--noah-accent-strong);
+  border-radius: var(--noah-radius-control);
+  background: var(--noah-button-bg);
+  color: var(--noah-text);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition: background 120ms ease;
 }
 
 .undo-bar__button:hover {
-  border-color: var(--noah-accent);
+  background: var(--noah-button-bg-hover);
+}
+
+.undo-bar__button:active {
+  background: var(--noah-button-bg-active);
 }
 </style>
