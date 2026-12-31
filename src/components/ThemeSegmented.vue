@@ -39,24 +39,28 @@ const LABELS: Record<ThemeMode, string> = {
 </template>
 
 <style scoped>
+/* macOS NSSegmentedControl：总高 22，容器 2px 内边距，选中段为浅灰/白底而非蓝底。 */
 .segmented {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--noah-line);
-  border-radius: var(--noah-radius-pill);
-  background: var(--noah-glass);
+  align-items: center;
+  height: var(--noah-control-h);
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--noah-fill);
 }
 
 .segmented__item {
-  padding: 5px 10px;
+  height: 18px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--noah-radius-pill);
+  border-radius: 4px;
   background: transparent;
-  color: var(--noah-text-dim);
+  color: var(--noah-text);
   font: inherit;
   font-size: 12px;
-  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 120ms ease,
@@ -64,15 +68,16 @@ const LABELS: Record<ThemeMode, string> = {
 }
 
 .segmented__item:hover {
-  color: var(--noah-text);
+  background: var(--noah-glass-hover);
 }
 
-.segmented__item--active {
-  background: var(--noah-accent);
-  color: #ffffff;
-}
-
+.segmented__item--active,
 .segmented__item--active:hover {
-  background: var(--noah-accent-hover);
+  background: var(--noah-seg-active-bg);
+  box-shadow: var(--noah-shadow-control);
+}
+
+.segmented__item:focus-visible {
+  box-shadow: var(--noah-focus-ring);
 }
 </style>

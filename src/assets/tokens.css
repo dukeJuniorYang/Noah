@@ -1,51 +1,66 @@
 /**
- * Noah 设计令牌：Apple keynote 中性黑银 + Apple 蓝。
+ * Noah 设计令牌：macOS 系统设计语言（Big Sur 之后的「系统偏好设置」口径）。
  *
- * 取自 MacDock（wanghcongcong-lulu/MacDock）的设计系统：
- * - 官网 `website/styles.css`：纯黑底、`#121316` / `#191b20` 表面、玻璃白 4.5%、
- *   描边白 10% / 22%、文字 `#f5f5f7`、Apple 蓝 `#0071e3` / hover `#0077ed` / sky `#2997ff`、
- *   钛银 `#e8ecf4` / `#a1a8b8`；
- * - 应用内 `src/app/Theme.cpp`：暗色玻璃底 rgba(20,24,34,82)、实底 rgba(28,30,38,232)、
- *   内高光白 52%、分隔白 30%、指示色白 92%。
- * 亮色取 macOS 系统配色（背景 `#f5f5f7`、表面白、文字 `#1d1d1f`、系统蓝 `#0071e3`）。
+ * 取色与尺寸依据 Apple 系统语义色与控件规范：
+ * - 表面层次：窗口 `#1E1E1E` / 亮 `#ECECEC`，内容卡 `#2C2C2E` / 亮 `#FFFFFF`，浮起层 `#3A3A3C`；
+ * - 文本：`labelColor` 白 85% / 黑 85%，`secondaryLabelColor` rgba(235,235,245,.6) / rgba(60,60,67,.6)，
+ *   `tertiaryLabelColor` .3 / .36；
+ * - 描边：`separatorColor` 黑/白 10%，控件描边 18%；填充 `rgba(120,120,128,.32)`（开关关闭轨道）；
+ * - 强调：`systemBlue` 亮 `#007AFF` / 暗 `#0A84FF`；危险 `systemRed` 亮 `#FF3B30` / 暗 `#FF453A`；
+ * - 控件：标准高度 22px、开关 38×22、分段选中为浅灰底（非蓝底）、圆角 5 / 10、
+ *   正文 13px、辅助 11px、页标题 22px、行最小高 32px。
  *
  * 明暗切换只有两个来源：
  * 1. `<html data-theme="light|dark">`（用户显式选择）；
  * 2. `prefers-color-scheme`（theme = auto 时）。
- * 组件只使用 `--noah-*` 变量，不写死颜色。
+ * 组件只使用 `--noah-*` 变量，不写死颜色与尺寸。
  */
 
 :root {
   color-scheme: dark;
 
-  /* 底色与表面 */
-  --noah-bg: #000000;
-  --noah-surface: #121316;
-  --noah-surface-hover: #191b20;
-  --noah-glass: rgba(255, 255, 255, 0.045);
-  --noah-glass-hover: rgba(255, 255, 255, 0.085);
+  /* 表面层次 */
+  --noah-bg: #1e1e1e;
+  --noah-surface: #2c2c2e;
+  --noah-surface-hover: #3a3a3c;
+  --noah-glass: rgba(255, 255, 255, 0.06);
+  --noah-glass-hover: rgba(255, 255, 255, 0.1);
 
   /* 文本 */
-  --noah-text: #f5f5f7;
-  --noah-text-dim: rgba(245, 245, 247, 0.68);
-  --noah-text-muted: rgba(245, 245, 247, 0.48);
+  --noah-text: rgba(255, 255, 255, 0.85);
+  --noah-text-dim: rgba(235, 235, 245, 0.6);
+  --noah-text-muted: rgba(235, 235, 245, 0.3);
 
   /* 描边与填充 */
   --noah-line: rgba(255, 255, 255, 0.1);
-  --noah-line-strong: rgba(255, 255, 255, 0.22);
+  --noah-line-strong: rgba(255, 255, 255, 0.18);
   --noah-fill: rgba(120, 120, 128, 0.32);
 
-  /* 强调色：Apple 蓝 */
-  --noah-accent: #0071e3;
-  --noah-accent-hover: #0077ed;
-  --noah-accent-strong: #2997ff;
-  --noah-accent-soft: rgba(0, 113, 227, 0.16);
-  --noah-champagne: #a1a8b8;
+  /* 强调（systemBlue / systemRed） */
+  --noah-accent: #0a84ff;
+  --noah-accent-hover: #409cff;
+  --noah-accent-strong: #409cff;
+  --noah-accent-soft: rgba(10, 132, 255, 0.16);
   --noah-danger: #ff453a;
 
-  /* 尺寸与节奏 */
-  --noah-radius-sm: 10px;
-  --noah-radius-md: 20px;
+  /* 控件专属 */
+  --noah-switch-on: #0a84ff;
+  --noah-switch-knob: #ffffff;
+  --noah-seg-active-bg: #636366;
+  --noah-button-bg: rgba(255, 255, 255, 0.08);
+  --noah-button-bg-hover: rgba(255, 255, 255, 0.14);
+  --noah-button-bg-active: rgba(255, 255, 255, 0.2);
+
+  /* 尺寸与节奏（macOS 控件规范） */
+  --noah-control-h: 22px;
+  --noah-switch-w: 38px;
+  --noah-switch-h: 22px;
+  --noah-row-min-h: 32px;
+
+  --noah-radius-control: 5px;
+  --noah-radius-sm: 5px;
+  --noah-radius-card: 10px;
+  --noah-radius-md: 10px;
   --noah-radius-pill: 999px;
 
   --noah-space-1: 4px;
@@ -54,10 +69,16 @@
   --noah-space-4: 16px;
   --noah-space-5: 24px;
 
-  --noah-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.55);
-  --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --noah-font-title: 22px;
+  --noah-font-heading: 17px;
+  --noah-font-body: 13px;
+  --noah-font-caption: 11px;
+
+  --noah-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --noah-shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --noah-focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.35);
   --noah-font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC',
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', 'PingFang SC',
     'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
   --noah-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
 }
@@ -65,50 +86,70 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --noah-bg: #f5f5f7;
+  --noah-bg: #ececec;
   --noah-surface: #ffffff;
-  --noah-surface-hover: #ececf0;
-  --noah-glass: rgba(0, 0, 0, 0.03);
-  --noah-glass-hover: rgba(0, 0, 0, 0.06);
-  --noah-text: #1d1d1f;
-  --noah-text-dim: rgba(29, 29, 31, 0.62);
-  --noah-text-muted: rgba(29, 29, 31, 0.42);
+  --noah-surface-hover: #f2f2f4;
+  --noah-glass: rgba(0, 0, 0, 0.04);
+  --noah-glass-hover: rgba(0, 0, 0, 0.07);
+
+  --noah-text: rgba(0, 0, 0, 0.85);
+  --noah-text-dim: rgba(60, 60, 67, 0.6);
+  --noah-text-muted: rgba(60, 60, 67, 0.36);
+
   --noah-line: rgba(0, 0, 0, 0.1);
   --noah-line-strong: rgba(0, 0, 0, 0.18);
   --noah-fill: rgba(120, 120, 128, 0.2);
-  --noah-accent: #0071e3;
-  --noah-accent-hover: #0066cc;
-  --noah-accent-strong: #0066cc;
-  --noah-accent-soft: rgba(0, 113, 227, 0.12);
-  --noah-champagne: #86868b;
-  --noah-danger: #d70015;
-  --noah-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.1);
-  --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --noah-accent: #007aff;
+  --noah-accent-hover: #0071e3;
+  --noah-accent-strong: #007aff;
+  --noah-accent-soft: rgba(0, 122, 255, 0.12);
+  --noah-danger: #ff3b30;
+
+  --noah-switch-on: #007aff;
+  --noah-seg-active-bg: #ffffff;
+  --noah-button-bg: #ffffff;
+  --noah-button-bg-hover: #f5f5f7;
+  --noah-button-bg-active: #ececef;
+
+  --noah-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --noah-shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.1);
+  --noah-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
 
-    --noah-bg: #f5f5f7;
+    --noah-bg: #ececec;
     --noah-surface: #ffffff;
-    --noah-surface-hover: #ececf0;
-    --noah-glass: rgba(0, 0, 0, 0.03);
-    --noah-glass-hover: rgba(0, 0, 0, 0.06);
-    --noah-text: #1d1d1f;
-    --noah-text-dim: rgba(29, 29, 31, 0.62);
-    --noah-text-muted: rgba(29, 29, 31, 0.42);
+    --noah-surface-hover: #f2f2f4;
+    --noah-glass: rgba(0, 0, 0, 0.04);
+    --noah-glass-hover: rgba(0, 0, 0, 0.07);
+
+    --noah-text: rgba(0, 0, 0, 0.85);
+    --noah-text-dim: rgba(60, 60, 67, 0.6);
+    --noah-text-muted: rgba(60, 60, 67, 0.36);
+
     --noah-line: rgba(0, 0, 0, 0.1);
     --noah-line-strong: rgba(0, 0, 0, 0.18);
     --noah-fill: rgba(120, 120, 128, 0.2);
-    --noah-accent: #0071e3;
-    --noah-accent-hover: #0066cc;
-    --noah-accent-strong: #0066cc;
-    --noah-accent-soft: rgba(0, 113, 227, 0.12);
-    --noah-champagne: #86868b;
-    --noah-danger: #d70015;
-    --noah-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.1);
-    --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+    --noah-accent: #007aff;
+    --noah-accent-hover: #0071e3;
+    --noah-accent-strong: #007aff;
+    --noah-accent-soft: rgba(0, 122, 255, 0.12);
+    --noah-danger: #ff3b30;
+
+    --noah-switch-on: #007aff;
+    --noah-seg-active-bg: #ffffff;
+    --noah-button-bg: #ffffff;
+    --noah-button-bg-hover: #f5f5f7;
+    --noah-button-bg-active: #ececef;
+
+    --noah-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --noah-shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.1);
+    --noah-focus-ring: 0 0 0 3px rgba(0, 122, 255, 0.35);
   }
 }
 
@@ -119,12 +160,14 @@
 body {
   margin: 0;
   font-family: var(--noah-font);
+  font-size: var(--noah-font-body);
   color: var(--noah-text);
   background: var(--noah-bg);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 :focus-visible {
-  outline: 2px solid var(--noah-accent-strong);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--noah-focus-ring);
 }

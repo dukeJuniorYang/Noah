@@ -117,7 +117,7 @@ Noah/
 | 域 | 内容 | 现状 |
 | --- | --- | --- |
 | F1 设置与状态 | 五字段设置（enabled/theme/greetingEnabled/greetingName/undoSeconds）+ 归一 + 持久化 + 旧键迁移 | 已实现 |
-| F2 界面 | popup（320px）+ options 整页 + 右键菜单，Apple keynote 中性黑银 + Apple 蓝令牌（MacDock 配色 / 亮色取 macOS 系统配色），即改即存 + 可撤销 | 已实现，单语中文集中在 `copy.ts` |
+| F2 界面 | popup（320px）+ options 整页 + 右键菜单，macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格），即改即存 + 可撤销 | 已实现，单语中文集中在 `copy.ts` |
 | F3 后台协议 | 三型消息 + 统一响应形状 | 已实现 |
 | F4 存储演进 | 版本化、迁移、watch、批量读写 | **缺口** |
 | F5 品牌与分发 | 图标、zip、sources、submit | **部分缺口** |
@@ -151,7 +151,7 @@ Noah/
 
 - 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
 - options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
-- 不引入 router / Pinia / UI 组件库：popup 与 options 两页，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 116 kB，含图标 13.7 kB）。
+- 不引入 router / Pinia / UI 组件库：popup 与 options 两页，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 118 kB，含图标 13 kB）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -303,7 +303,7 @@ export default defineWebExtConfig({
 | N-13 | i18n 启用 | `default_locale` + 两套 `messages.json`；`src/utils/copy.ts` 换成 `browser.i18n` 查表；主题按钮显示本地化文本但 `data-mode` 不变 | 中文系统下界面文案与现在一致；改成 en 后文案变化且 `#theme` 的 `data-value` 仍是 `auto/light/dark`；验证脚本按 locale 读期望值 | N-11 | 待办 |
 | N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 撤销）、`components/{ToggleSwitch,ThemeSegmented,UndoBar,SettingRow}.vue`；`App.vue` 改为组合使用 | 不再手写 `onMounted` 取数；`gate` 通过；视觉与 id 契约不变 | N-08 | 完成（随 N-20） |
 | N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 | 待办 |
-| N-20 | 界面重设计 | popup 重做（hero + 两项 + 更多设置 + 撤销条）、options 整页四组、右键菜单（启用/主题/打开设置）、Apple keynote 中性黑银 + Apple 蓝令牌（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
+| N-20 | 界面重设计 | popup 重做（32px 图标 + hero + 两项 + 更多设置 + 撤销条）、options 整页四组（48px 图标 + 四卡）、右键菜单（启用/主题/打开设置）、macOS 系统设计令牌与尺寸规范（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
 
 ### M3 验证与分发（R-13 ~ R-14）
 

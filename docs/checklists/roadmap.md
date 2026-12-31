@@ -50,7 +50,7 @@
 | N-13 | i18n：`default_locale` + 两套 `messages.json` | N-11 | 中文文案与现状一致；切 en 后文案变化且 `#theme` 的 `data-value` 不变 | 未开始 |
 | N-14 | 组合式函数与组件拆分（`useSettings` + 4 个展示组件 + `useThemeMode`） | N-08 | 不再手写取数与状态；id 契约不变 | 完成（随 N-20） |
 | N-15 | 多目标固化：`import.meta.env` 记录 + Firefox 构建进 CI | N-08 | 两个目标均构建成功；CI 出两份 artifact | 未开始 |
-| N-20 | 界面重设计：popup 重做 + options 整页 + 右键菜单 + Apple keynote 中性黑银/Apple 蓝令牌 + 即改即存/撤销 | N-08 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | 完成 |
+| N-20 | 界面重设计：popup 重做 + options 整页 + 右键菜单 + macOS 系统设计（语义色/22px 控件/Apple 图标网格）+ 即改即存/撤销 | N-08 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | 完成 |
 | N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
 | N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
 | N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
@@ -60,7 +60,7 @@
 ## 4. 暂缓边界
 
 - 商店签名、自动发布与审核材料：M3 之后（`wxt submit` 需开发者账号与密钥），且需商业版节奏对齐。
-- 暗色主题适配：已在 N-20 完成（Apple keynote 中性黑银 + Apple 蓝令牌 + 明暗两套 + `auto` 跟随系统）。
+- 暗色主题适配：已在 N-20 完成（macOS 语义色令牌 + 明暗两套 + `auto` 跟随系统）。
 - content script / sidepanel / newtab 入口：无匹配业务需求前不引入，避免增加权限面与审核成本；options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`）。
 - 跨设备 / 云同步：涉及服务端，单独里程碑，不混入扩展切片验收。
 
@@ -73,6 +73,7 @@
 | 2026-12-31 | 新建 GitHub `dukeJuniorYang/Noah` + Gitee `futbyte/Noah` | 均为公开仓，默认分支 `main`，首推 `99720b2` |
 | 2026-12-31 | 界面重设计（N-20）合入 | popup 重做 + options 整页 + 右键菜单，五字段设置、即改即存/撤销；规格见 `docs/ui-spec.md`，gate 绿、37 单测、真机 17/17 |
 | 2026-12-31 | 配色改版（否决深蓝紫） | 改用 Apple keynote 中性黑银 + Apple 蓝（取自 `wanghcongcong-lulu/MacDock` 的 `website/styles.css` 与 `src/app/Theme.cpp`，亮色取 macOS 系统配色）；图标同步重绘为「黑底银 N + 蓝冷光 + 底部光条」；`docs/ui-spec.md` v1.1 |
+| 2026-12-31 | 界面切 macOS 系统设计 | 全部界面改为 macOS 系统语义色（`labelColor` / `separatorColor` / `systemBlue` / `systemRed`）+ 22px 控件规范（开关 38×22、分段选中浅灰、圆角 5/10、正文 13 / 辅助 11、单选 14）+ Apple 图标网格（824/1024、圆角 22.5%）；popup 加 32px、options 加 48px 应用徽标；`docs/ui-spec.md` v1.2 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

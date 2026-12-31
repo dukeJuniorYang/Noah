@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.1，2026-12-31 配色改版（Apple keynote 中性黑银 + Apple 蓝）后重跑 gate 与真机 17/17。
+> 状态：v1.2，2026-12-31 全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）后重跑 gate 与真机 17/17。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -9,7 +9,7 @@
 | 决策点 | 结论 | 理由 |
 | --- | --- | --- |
 | 界面范围 | popup + options 整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
-| 视觉风格 | Apple keynote 中性黑银 + Apple 蓝（MacDock 配色；亮色取 macOS 系统配色） | 取自 `wanghcongcong-lulu/MacDock` 官网 `website/styles.css` 与应用内 `src/app/Theme.cpp`；与重绘图标同源（黑底银 N + 蓝冷光），商店页与界面观感一致 |
+| 视觉风格 | macOS 系统设计语言（系统语义色 + 22px 控件 + Apple 图标网格） | 与浏览器宿主环境（macOS / Windows 的 Edge、Safari 扩展弹窗）观感一致；取 `labelColor` / `separatorColor` / `systemBlue` / `systemRed` 等系统语义色，控件高度 22px、圆角 5/10、正文 13px / 辅助 11px |
 | 保存交互 | 即改即存 + 可撤销 | 无「保存」按钮，降低一次多余点击；撤销窗口兜住误触 |
 | 文案 | 本轮单语中文，集中在 `src/utils/copy.ts` | i18n（N-13）时只换该文件为 `t(key)` 查表，模板与组件零改动 |
 | 主题实现 | `html[data-theme]` + `prefers-color-scheme` | 不引入 CSS 框架；`auto` 交给系统媒体查询，两套令牌只写一次 |
@@ -28,44 +28,64 @@
 
 ## 3. 视觉令牌（`src/assets/tokens.css`）
 
-组件只引用 `--noah-*` 变量，不写死颜色值。
+组件只引用 `--noah-*` 变量，不写死颜色与尺寸。
 
 | 令牌 | 暗色（默认） | 亮色 | 用途 |
 | --- | --- | --- | --- |
-| `--noah-bg` | `#000000` | `#f5f5f7` | 页面底色（obsidian / macOS 系统灰） |
-| `--noah-surface` | `#121316` | `#ffffff` | 卡片 |
-| `--noah-surface-hover` | `#191b20` | `#ececf0` | 分段控件底、输入框 |
-| `--noah-glass` | 白 4.5% | 黑 3% | 玻璃卡面、输入框默认底 |
-| `--noah-glass-hover` | 白 8.5% | 黑 6% | 玻璃卡面 hover |
-| `--noah-text` | `#f5f5f7` | `#1d1d1f` | 主文本 |
-| `--noah-text-dim` | 白 68% | 黑 62% | 说明文本 |
-| `--noah-text-muted` | 白 48% | 黑 42% | 状态文本、次要提示 |
-| `--noah-line` | 白 10% | 黑 10% | 分隔线、边框 |
-| `--noah-line-strong` | 白 22% | 黑 18% | 卡片外框、聚焦边框 |
-| `--noah-fill` | `rgba(120,120,128,.32)` | `rgba(120,120,128,.2)` | 开关关闭态轨道 |
-| `--noah-accent` | `#0071e3` | `#0071e3` | 主色（Apple 蓝：开关开启、选中段） |
-| `--noah-accent-hover` | `#0077ed` | `#0066cc` | 主色 hover |
-| `--noah-accent-strong` | `#2997ff` | `#0066cc` | 强调文本、链接、焦点环 |
-| `--noah-accent-soft` | 蓝 16% | 蓝 12% | 光晕、撤销按钮底 |
-| `--noah-champagne` | `#a1a8b8` | `#86868b` | 钛银色副标（`NOAH` 标签） |
-| `--noah-danger` | `#ff453a` | `#d70015` | 失败态（macOS 系统红） |
+| `--noah-bg` | `#1e1e1e` | `#ececec` | 窗口底色 |
+| `--noah-surface` | `#2c2c2e` | `#ffffff` | 分组卡片、输入框 |
+| `--noah-surface-hover` | `#3a3a3c` | `#f2f2f4` | 浮起层、hover 面 |
+| `--noah-glass` | 白 6% | 黑 4% | 次级填充 |
+| `--noah-glass-hover` | 白 10% | 黑 7% | 次级填充 hover |
+| `--noah-text` | 白 85% | 黑 85% | `labelColor` 主文本 |
+| `--noah-text-dim` | `rgba(235,235,245,.6)` | `rgba(60,60,67,.6)` | `secondaryLabelColor` 说明、状态 |
+| `--noah-text-muted` | `rgba(235,235,245,.3)` | `rgba(60,60,67,.36)` | `tertiaryLabelColor` |
+| `--noah-line` | 白 10% | 黑 10% | `separatorColor` 分隔线、控件描边 |
+| `--noah-line-strong` | 白 18% | 黑 18% | hover 描边、图标描边 |
+| `--noah-fill` | `rgba(120,120,128,.32)` | `rgba(120,120,128,.2)` | 开关关闭轨道、分段控件底 |
+| `--noah-accent` | `#0a84ff` | `#007aff` | `systemBlue`：开关开启、链接、单选 |
+| `--noah-accent-hover` | `#409cff` | `#0071e3` | 主色 hover |
+| `--noah-accent-strong` | `#409cff` | `#007aff` | 强调文本 |
+| `--noah-accent-soft` | 蓝 16% | 蓝 12% | 淡蓝底 |
+| `--noah-switch-on` / `--noah-switch-knob` | `#0a84ff` / `#ffffff` | `#007aff` / `#ffffff` | 开关轨道与滑块 |
+| `--noah-seg-active-bg` | `#636366` | `#ffffff` | **分段控件选中段**（浅灰/白，不铺蓝） |
+| `--noah-button-bg` / `-hover` / `-active` | 白 8% / 14% / 20% | `#ffffff` / `#f5f5f7` / `#ececef` | 按下式按钮 |
+| `--noah-danger` | `#ff453a` | `#ff3b30` | `systemRed` 失败态 |
 
-尺寸与节奏：圆角 `10/20/999px`；间距 `4/8/12/16/24px`；字体 `-apple-system, "SF Pro Text", "Segoe UI", "PingFang SC", "Noto Sans SC", system-ui`；等宽 `ui-monospace`。卡片阴影 `0 18px 48px rgba(0,0,0,.55)`（亮色 `0 10px 30px rgba(0,0,0,.1)`），玻璃内高光 `inset 0 1px 0 rgba(255,255,255,.08)`（亮色白 90%）。
+### 3.1 尺寸与间距（macOS 控件规范）
 
-### 3.1 图标
+| 令牌 | 值 | 依据 |
+| --- | --- | --- |
+| `--noah-control-h` | 22px | 文本框 / 按钮 / 分段控件标准高度 |
+| `--noah-switch-w` × `--noah-switch-h` | 38 × 22px | NSSwitch 尺寸，滑块 18px、内边距 2px、位移 16px |
+| `--noah-row-min-h` | 32px | 设置行最小高（含说明行自然增到约 44px） |
+| `--noah-radius-control` | 5px | 控件圆角（文本框、按钮） |
+| `--noah-radius-card` | 10px | 分组卡片圆角 |
+| `--noah-font-title` / `heading` / `body` / `caption` | 22 / 17 / 13 / 11px | 页标题 / 弹窗问候 / 正文 / 辅助说明 |
+| `--noah-space-1…5` | 4 / 8 / 12 / 16 / 24px | 间距节奏 |
+| 单选按钮 | 14px | 系统 radio 直径 |
+| 应用图标（界面内） | popup 32px（圆角 7）/ options 48px（圆角 10） | 弹窗徽标与设置页标题徽标 |
+| `--noah-shadow-card` | 暗 `0 1px 3px rgba(0,0,0,.4)` / 亮 `0 1px 2px rgba(0,0,0,.06)` | 分组卡片弱阴影 |
+| `--noah-shadow-control` | `0 0 0 .5px` 描边 + 1–2px 投影 | 分段选中段、开关滑块 |
+| `--noah-focus-ring` | `0 0 0 3px` 蓝 35% | 键盘焦点环（替代 outline） |
 
-`public/icon-{16,32,48,96,128}.png` 与配色同源，由 PowerShell + GDI+ 脚本绘制 1024 母版后降采样：
+字体栈：`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", "PingFang SC", …`；等宽 `ui-monospace`。
 
-- 卡面：`#121316` 圆角方块（圆角 196/900 ≈ 21.8%，对齐 macOS Big Sur 后的图标网格），外描边白 15%、内描边白 23%；
-- 字形：`Segoe UI Bold` 的 `N` 取字体路径，垂直渐变 `#ffffff → #9ea8b8`，外加蓝 20% 细描边（冷光）；
-- 底部光条：224×20 圆角条，水平渐变 白 82% → `#2997ff` 38%，与 MacDock 图标底部光条呼应。
+### 3.2 图标
+
+`public/icon-{16,32,48,96,128}.png` 按 Apple 图标网格绘制（PowerShell + GDI+ 的 1024 母版降采样）：
+
+- 卡面：1024 画布内 824×824（80.5%）圆角方块，圆角 185（22.5%），`#1e1e1e` 底 + 白 22% 内描边 + 白 14% 外描边；
+- 字形：`Segoe UI Bold` 的 `N` 取字体路径，垂直渐变 `#ffffff → #98a3b4`，外加 `systemBlue` 20% 细描边；字形占卡面约 56% 宽 / 49% 高；
+- 底部光条：212×20 圆角条，水平渐变 白 82% → `#0a84ff` 37%，与 macOS 图标的「底光」语汇一致；
+- 五尺寸合计约 13 kB，`manifest.icons` 由 WXT 按文件名自动生成。
 
 明暗解析顺序（唯一来源）：
 
 1. `html[data-theme="light|dark"]` → 用户显式选择，由 `useThemeMode` 写入；
 2. 无该属性（`theme = auto`）→ `@media (prefers-color-scheme)` 决定。
 
-焦点态统一 `:focus-visible` 2px `--noah-accent-strong` outline。
+焦点态统一 `:focus-visible` + `--noah-focus-ring`（`0 0 0 3px` 蓝色半透明外环，替代 outline，与 macOS 焦点环一致）。
 
 ## 4. 三入口交互细则
 
@@ -73,9 +93,9 @@
 
 结构自上而下：
 
-1. **hero**：`NOAH` 小标签 + `#greeting` 问候（`greetingEnabled = false` 时显示「问候已关闭」）；渐变底 + 光晕。
-2. **card**：`启用 Noah` 行（右侧 `ToggleSwitch`）、`主题` 行（右侧三段 `ThemeSegmented`）。
-3. **footer**：`更多设置` 文字按钮（`browser.runtime.openOptionsPage()`）+ `UndoBar`。
+1. **hero**：32px 应用图标（`icon-128.png`，圆角 7）+ 竖排「`NOAH` 小标签（11px，全大写，secondary）」与 `#greeting` 问候（17px/600；`greetingEnabled = false` 时显示「问候已关闭」）；无渐变，纯文本层级。
+2. **card**：`启用 Noah` 行（右侧 `ToggleSwitch`）、`主题` 行（右侧三段 `ThemeSegmented`）；卡片 10px 圆角、行间 1px `separatorColor` 分隔、行最小高 36px。
+3. **footer**：`更多设置` 文字按钮（`browser.runtime.openOptionsPage()`，13px 系统蓝）+ `UndoBar`。
 
 交互规则：
 
@@ -85,7 +105,7 @@
 
 ### 4.2 options（`src/entrypoints/options/`）
 
-单列 640px 居中，四张卡片：
+单列 640px 居中，标题区为 48px 应用图标（圆角 10）+ 竖排「Noah 设置（22px/700）」与副标题（13px，secondary）；下方四张 10px 圆角分组卡片，卡内水平内边距 12px：
 
 | 分组 | 字段 | 控件 | 说明 |
 | --- | --- | --- | --- |
@@ -210,7 +230,7 @@
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
 | 单测 | `npm test` | 37 例（settings 17、storage 7、greeting 6、protocol 5、env 2） |
 | 真机 | `npm run verify:extension` | 17/17（Edge 159 / 4402.78，端口 9333） |
-| 产物 | `.output/chrome-mv3` | 116 kB（图标合计 13.7 kB），`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
+| 产物 | `.output/chrome-mv3` | 118 kB（图标合计 13 kB），`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
 
 真机 17 项覆盖：新界面结构、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、popup/options 同源、options 改时长即存、旧键清理、存储复原。
 

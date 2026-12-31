@@ -22,6 +22,9 @@ useThemeMode(settings)
 const version = ref('')
 const nameDraft = ref('')
 
+/** 应用图标：macOS 设置页标题左侧 48px 徽标，直接用打包后的扩展图标。 */
+const appIcon = browser.runtime.getURL('/icon-128.png')
+
 const subtitle = computed(() =>
   copy.options.subtitle.replace('{seconds}', String(settings.value.undoSeconds)),
 )
@@ -74,8 +77,11 @@ onMounted(async () => {
 <template>
   <main class="options">
     <header class="options__header">
-      <h1 class="options__title">{{ copy.options.title }}</h1>
-      <p class="options__subtitle">{{ subtitle }}</p>
+      <img class="options__app-icon" :src="appIcon" alt="" width="48" height="48" />
+      <div class="options__heading">
+        <h1 class="options__title">{{ copy.options.title }}</h1>
+        <p class="options__subtitle">{{ subtitle }}</p>
+      </div>
     </header>
 
     <section class="options__card">

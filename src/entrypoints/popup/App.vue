@@ -23,6 +23,9 @@ const greeting = computed(() =>
     : copy.greeting.disabled,
 )
 
+/** 应用图标：macOS 弹窗顶部 32px 徽标，直接用打包后的扩展图标。 */
+const appIcon = browser.runtime.getURL('/icon-128.png')
+
 const enabledModel = computed({
   get: () => settings.value.enabled,
   set: (value: boolean) => void patch({ enabled: value }),
@@ -47,8 +50,11 @@ onMounted(async () => {
 <template>
   <main class="popup">
     <header class="popup__hero">
-      <h1 class="popup__brand">{{ copy.appName }}</h1>
-      <p id="greeting" class="popup__greeting">{{ greeting }}</p>
+      <img class="popup__app-icon" :src="appIcon" alt="" width="32" height="32" />
+      <div class="popup__hero-text">
+        <h1 class="popup__brand">{{ copy.appName }}</h1>
+        <p id="greeting" class="popup__greeting">{{ greeting }}</p>
+      </div>
     </header>
 
     <section class="popup__card">
