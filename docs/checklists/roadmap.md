@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
 | M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 完成（N-08~N-11 全部合入） |
-| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）与后续版式切片（N-21 / N-22 / N-23）已合入 | 完成（N-12 / N-13 / N-14 / N-15 / N-20~N-23 全部完成） |
+| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）与后续版式切片（N-21 / N-22 / N-23 / N-24）已合入 | 完成（N-12 / N-13 / N-14 / N-15 / N-20~N-24 全部完成） |
 | M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 未开始 |
 | M4 | 业务能力 | 首个业务切片（N-03） | 方向待定 |
 
@@ -54,6 +54,7 @@
 | N-21 | popup 版式改造（个人资料面板式）：头部沉入层卡片（64px 圆形徽标 + 17px 标题 + 13px 问候 + 蓝链）+ 18px 图标列表行 + 底部状态条 | N-20 | 稳定 id 与 `.popup__*` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；亮/暗截图核对 | 完成 |
 | N-22 | 插件市场整页：新增 `market.html`（sticky 顶栏 + 搜索、scroll-snap 轮播 5 卡 + 圆点、三张入口卡、两组四列网格），静态橱窗数据 + `copy.market.*` 26 条词条 + options 入口按钮 | N-20 / N-13 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增 market 2 项）；原有 id 契约不变；产物 150 kB | 完成 |
 | N-23 | 界面收口：popup 加「Noah 市场」文字链、options 换沉入层 hero + 每行 18px 图标、右键菜单加 `noah:market`、市场页导航/搜索改真实筛选 + 空态 | N-20 / N-21 / N-22 | gate 绿、43 单测；真机 zh-CN 26/26 与 en-US 26/26（新增 4 项）；`#theme` 的 `data-value` 与全部稳定 id 不变；词条 70 条、产物 154 kB | 完成 |
+| N-24 | 新标签页（按 MacDock 重做）：`chrome_url_overrides.newtab` 接管，整页 = 壁纸 + 28px 菜单栏 + 聚焦 + 启动台 + 两组桌面小组件 + 玻璃程序坞（书签即应用） | N-23 | 几何对齐 MacDock `DockConfig`（48/8/12×7/18/0.22/30/1.65）；gate 绿、65 单测；真机 zh-CN 31/31 与 en-US 31/31（新增 5 项）；壁纸纯 CSS、无网络请求；词条 83 条、产物 197 kB | 完成 |
 | N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
 | N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
 | N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
@@ -82,6 +83,7 @@
 | 2026-12-31 | 插件市场整页（N-22） | 新增 `src/entrypoints/market/`（产物 `market.html`）：sticky 顶栏（品牌 + 发现/扩展/主题 + 搜索 + 头像）、scroll-snap 轮播 5 卡（圆形箭头 + 5 圆点）、三张入口卡、精选扩展/精选主题两组四列网格；静态橱窗数据 + `copy.market.*` 26 条词条（占位符 `{count}`）；options「关于」加「打开插件市场」；真机扩到 zh-CN 22/22 与 en-US 22/22，产物 150 kB；`docs/ui-spec.md` v1.5 |
 | 2026-12-31 | 界面收口（N-23） | popup 头部并列「更多设置 · Noah 市场」；options 头部改沉入层 `.options__hero`（含「Noah 市场」按钮）、每行加 18px 线性图标（`SettingRow` 新增 `icon` 插槽）；右键菜单加 `noah:market`；市场页导航（发现/扩展/主题）与搜索改真实筛选并加 `.market__empty` 空态，新增词条 `marketEmpty`（共 70 条）；真机扩到 zh-CN 26/26 与 en-US 26/26，产物 154 kB；`docs/ui-spec.md` v1.6 |
 | 2026-12-31 | 多目标固化（N-15） | `wxt.config.ts` 的 manifest 改函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（固定 id 与 `strict_min_version: 115.0`，避免临时加载换 UUID 丢 `storage.local`）；`background.ts` 启动打出 `browser` / `manifestVersion` 指纹；CI 在 `build` 后追加 `build:firefox` 并分别上传 `chrome-mv3` / `firefox-mv2` artifact，`static gate` job 名不变。本地实测两目标均 154 kB，MV2 自动转换 `background.scripts` / `browser_action` |
+| 2026-12-31 | 新标签页按 MacDock 重做（N-24） | `chrome_url_overrides.newtab: newtab.html`；整页 = 纯 CSS 山湖壁纸（夜空 / 两层雪山 / 湖面倒影 + 颗粒）+ 28px 玻璃菜单栏 + 聚焦（⌘/Ctrl+K、`/`）+ 启动台（1080×684、7 列）+ 两组桌面小组件（时钟表盘、25 分钟专注）+ 玻璃程序坞（图标 48、间距 8、悬停鱼眼 1.65、书签上限 12、`bookmarks` 增量刷新）；新增 `MacMenuBar` / `MacSpotlight` / `MacLaunchpad` / `MacDock` / `MacWidgetClock` / `MacWidgetFocus`；词条 83 条；gate 绿、65 单测、真机 zh-CN 31/31 与 en-US 31/31、产物 197 kB；`docs/ui-spec.md` v1.7 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

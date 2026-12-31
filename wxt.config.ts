@@ -16,9 +16,15 @@ export default defineConfig({
     // 默认语言固定简体中文：未提供对应 locale 时回落到它。
     default_locale: 'zh_CN',
     // storage: 设置持久化（src/runtime/storage.ts）必需；
-    // contextMenus: action/page 右键菜单（src/runtime/context-menu.ts）必需。
+    // contextMenus: action/page 右键菜单（src/runtime/context-menu.ts）必需；
+    // bookmarks: 新标签页 Dock 读取书签树（src/runtime/bookmarks.ts）必需，只读不写。
     // 新增权限须在 PR 说明用途。
-    permissions: ['storage', 'contextMenus'],
+    permissions: ['storage', 'contextMenus', 'bookmarks'],
+    // 新标签页入口（src/entrypoints/newtab/，产物 newtab.html）接管浏览器默认新标签页。
+    // 只想按 URL 打开、不接管默认新标签页时，删掉这一段即可。
+    chrome_url_overrides: {
+      newtab: 'newtab.html',
+    },
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {

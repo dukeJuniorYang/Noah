@@ -1,0 +1,1291 @@
+/* 新标签页：按 MacDock（github.com/wanghcongcong-lulu/MacDock）的桌面版式落地——
+   山湖壁纸 + 顶部 Finder 式菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞。
+   几何与玻璃口径逐项取自 MacDock `src/app/Config.h`：菜单栏 28 DIP / 玻璃 0.16 / 模糊 24；
+   程序坞图标 48 / 间距 8 / 内边距 12×7 / 圆角 18 / 玻璃 0.22 / 模糊 30 / 悬停 1.65；
+   小组件玻璃 0.36 / 圆角 14；启动台 1080×684 / 玻璃 0.22 / 模糊 15。
+   主题色仍取 tokens.css 的 --noah-*，壁纸与玻璃浓度是本页自己的观感参数。 */
+
+body {
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+}
+
+.newtab {
+  /* —— 本页光感参数（暗色基线，亮色在文末整体覆盖） —— */
+  --nt-ink: rgba(255, 255, 255, 0.94);
+  --nt-ink-dim: rgba(255, 255, 255, 0.66);
+  --nt-ink-soft: rgba(255, 255, 255, 0.42);
+  --nt-panel: rgba(22, 26, 36, 0.62);
+  --nt-panel-strong: rgba(16, 20, 28, 0.8);
+  --nt-line: rgba(255, 255, 255, 0.18);
+  --nt-hover: rgba(255, 255, 255, 0.14);
+  --nt-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+  --nt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nt-menu: 28px;
+  --nt-widget: 280px;
+
+  position: relative;
+  min-height: 100vh;
+  color: var(--nt-ink);
+  font-family: var(--noah-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* —— 壁纸：四层叠出「夜空 / 雪山 / 暖光地平线 / 湖面倒影 + 颗粒」 —— */
+.newtab__wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.newtab__wallpaper-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    #0e1a2e 0%,
+    #17263f 14%,
+    #2c4166 28%,
+    #5a6a86 38%,
+    #a2817f 45%,
+    #d0956a 49%,
+    #e9b487 53%,
+    #a39a8c 58%,
+    #4c7c80 66%,
+    #246b76 78%,
+    #135562 90%,
+    #0a3d49 100%
+  );
+}
+
+.newtab__wallpaper-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80% 18% at 50% 50%, rgba(255, 214, 160, 0.5), transparent 74%),
+    radial-gradient(96% 26% at 50% 51%, rgba(255, 172, 112, 0.24), transparent 80%);
+  mix-blend-mode: screen;
+}
+
+/* 山体剪影：远景偏蓝紫、近景压深；峰线不规则、山脚被雾气淡出 */
+.newtab__wallpaper-peaks {
+  position: absolute;
+  right: 0;
+  left: 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0.4) 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0.4) 80%, transparent 100%);
+}
+
+/* 远景山：淡蓝紫，峰线被夕阳照亮 */
+.newtab__wallpaper-peaks--far {
+  top: 10%;
+  height: 42%;
+  background: linear-gradient(
+    180deg,
+    rgba(163, 152, 170, 0.8) 0%,
+    rgba(92, 106, 138, 0.88) 34%,
+    rgba(52, 66, 94, 0.92) 72%,
+    rgba(40, 52, 76, 0.94) 100%
+  );
+  clip-path: polygon(
+    0% 58%,
+    3% 46%,
+    7% 52%,
+    10% 30%,
+    13% 38%,
+    17% 22%,
+    21% 34%,
+    24% 28%,
+    29% 44%,
+    33% 36%,
+    37% 48%,
+    41% 40%,
+    45% 30%,
+    49% 42%,
+    53% 36%,
+    57% 46%,
+    61% 34%,
+    64% 24%,
+    68% 36%,
+    72% 30%,
+    76% 42%,
+    80% 34%,
+    84% 20%,
+    88% 30%,
+    92% 38%,
+    95% 28%,
+    98% 40%,
+    100% 34%,
+    100% 100%,
+    0% 100%
+  );
+  filter: blur(1.2px);
+  opacity: 0.88;
+}
+
+/* 近景山：压深 + 一层暖色山脊光，拉开前后景深 */
+.newtab__wallpaper-peaks--near {
+  top: 24%;
+  height: 30%;
+  background:
+    linear-gradient(180deg, rgba(255, 186, 128, 0.26) 0%, rgba(255, 186, 128, 0) 12%),
+    linear-gradient(180deg, #24384f 0%, #16283c 46%, #0d1e2e 100%);
+  clip-path: polygon(
+    0% 52%,
+    6% 40%,
+    12% 46%,
+    18% 34%,
+    25% 42%,
+    31% 30%,
+    38% 40%,
+    44% 34%,
+    50% 46%,
+    56% 38%,
+    62% 30%,
+    68% 42%,
+    74% 36%,
+    80% 44%,
+    86% 32%,
+    92% 42%,
+    97% 36%,
+    100% 44%,
+    100% 100%,
+    0% 100%
+  );
+}
+
+/* 湖面倒影：近景山镜像到地平线以下（峰尖朝下），渐隐 + 模糊 */
+.newtab__wallpaper-reflection {
+  position: absolute;
+  top: 52%;
+  right: 0;
+  left: 0;
+  height: 14%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 178, 122, 0.26) 0%,
+    rgba(96, 138, 150, 0.28) 42%,
+    rgba(24, 78, 92, 0.08) 100%
+  );
+  clip-path: polygon(
+    0% 0%,
+    100% 0%,
+    100% 36%,
+    97% 44%,
+    92% 34%,
+    86% 42%,
+    80% 30%,
+    74% 38%,
+    68% 28%,
+    62% 40%,
+    56% 32%,
+    50% 44%,
+    44% 36%,
+    38% 26%,
+    31% 38%,
+    25% 30%,
+    18% 42%,
+    12% 34%,
+    6% 44%,
+    0% 40%
+  );
+  filter: blur(2.6px);
+  opacity: 0.45;
+}
+
+/* 湖面：横向拉伸的低透明条纹模拟水面镜面反光 */
+.newtab__wallpaper-lake {
+  position: absolute;
+  inset: 52% 0 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 6px),
+    linear-gradient(
+      180deg,
+      rgba(9, 52, 62, 0) 0%,
+      rgba(8, 58, 68, 0.28) 38%,
+      rgba(6, 42, 52, 0.62) 100%
+    );
+  opacity: 0.9;
+}
+
+.newtab__wallpaper-grain {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 0.5px, transparent 0.6px);
+  background-size: 3px 3px;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+}
+
+/* —— 顶部菜单栏（28 DIP，玻璃 0.16 + blur 24） —— */
+.newtab__menubar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--nt-menu);
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+.newtab__brand-logo {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #7fb2ff 0%, #3f6df0 46%, #8b5cf6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.newtab__brand {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.newtab__menus {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 菜单项：无底色文字按钮，悬停浮一层玻璃（与 macOS 菜单栏按压口径一致） */
+.newtab__menu-item {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease-out;
+}
+
+.newtab__menu-item:hover {
+  background: var(--nt-hover);
+}
+
+.newtab__menu-item:focus-visible {
+  outline: none;
+  box-shadow: var(--noah-focus-ring);
+}
+
+.newtab__menubar-spacer {
+  flex: 1;
+}
+
+.newtab__status-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 120ms ease-out;
+}
+
+.newtab__status-button:hover {
+  background: var(--nt-hover);
+}
+
+.newtab__status-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.newtab__status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--nt-ink-dim);
+}
+
+.newtab__status-icon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.newtab__status-fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.newtab__battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--nt-ink-dim);
+}
+
+.newtab__battery-shell {
+  position: relative;
+  display: inline-block;
+  width: 22px;
+  height: 11px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.9;
+}
+
+.newtab__battery-fill {
+  position: absolute;
+  inset: 1.5px;
+  width: 62%;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+
+.newtab__battery-tip {
+  width: 2px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.newtab__clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.newtab__clock-date {
+  color: var(--nt-ink-dim);
+}
+
+.newtab__clock-time {
+  font-weight: 600;
+}
+
+/* —— 桌面小组件（右列，280 宽，玻璃 0.36） —— */
+.newtab__widgets {
+  position: fixed;
+  top: calc(var(--nt-menu) + 18px);
+  right: 22px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: var(--nt-widget);
+}
+
+.newtab__widget {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 36, 48, 0.4) 0%, rgba(16, 22, 32, 0.34) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 34px rgba(0, 0, 0, 0.26);
+}
+
+.newtab__widget-label {
+  margin: 10px 0 0;
+  color: var(--nt-ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.newtab__widget-clock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.newtab__clockface {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.newtab__clockface-bg {
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 0.8;
+}
+
+.newtab__clockface-tick {
+  fill: rgba(255, 255, 255, 0.5);
+}
+
+.newtab__clockface-tick--major {
+  fill: rgba(255, 255, 255, 0.85);
+}
+
+.newtab__clockface-hand {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-linecap: round;
+}
+
+.newtab__clockface-hand--hour {
+  stroke-width: 2.6;
+}
+
+.newtab__clockface-hand--minute {
+  stroke-width: 1.8;
+}
+
+.newtab__clockface-hand--second {
+  stroke: #ff6a5e;
+  stroke-width: 1;
+}
+
+.newtab__clockface-pin {
+  fill: #ff6a5e;
+}
+
+.newtab__widget-clock-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.newtab__widget-clock-time {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.newtab__widget-clock-date {
+  color: var(--nt-ink-dim);
+  font-size: 11px;
+}
+
+.newtab__widget-focus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.newtab__focus-gauge {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  transform: rotate(-90deg);
+}
+
+.newtab__focus-gauge-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 5;
+}
+
+.newtab__focus-gauge-fill {
+  fill: none;
+  stroke: #6ee7b7;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 400ms ease-out;
+}
+
+.newtab__widget-focus-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.newtab__widget-focus-time {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.newtab__widget-focus-state {
+  color: var(--nt-ink-dim);
+  font-size: 11px;
+}
+
+.newtab__widget-focus-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.newtab__widget-button {
+  flex: 1;
+  height: 24px;
+  border: 1px solid var(--nt-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.newtab__widget-button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.newtab__widget-button:active {
+  transform: scale(0.97);
+}
+
+.newtab__widget-button:focus-visible {
+  outline: none;
+  box-shadow: var(--noah-focus-ring);
+}
+
+/* —— 程序坞（底托 18 圆角、玻璃 0.22、blur 30、图标 48、间距 8） —— */
+.newtab__dock-area {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.newtab__dock {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--newtab-dock-gap);
+  padding: var(--newtab-dock-pad-y) var(--newtab-dock-pad-x);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: var(--newtab-dock-radius);
+  /* 玻璃 0.22 只作上限：上浅下深的两段白让图标底下透出壁纸的湖绿 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(30px) saturate(180%) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    0 16px 46px rgba(0, 0, 0, 0.42);
+}
+
+.newtab__dock-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: calc(var(--newtab-dock-icon) * var(--newtab-item-scale));
+  height: calc(var(--newtab-dock-icon) * var(--newtab-item-scale));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    width 120ms var(--nt-ease),
+    height 120ms var(--nt-ease);
+}
+
+.newtab__dock-item--wide {
+  width: calc(118px * var(--newtab-item-scale));
+}
+
+.newtab__dock-item--bounce {
+  animation: newtab-bounce 520ms ease-out;
+}
+
+.newtab__dock-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.newtab__dock-tile--bookmark {
+  background: var(--newtab-tile-tint, rgba(255, 255, 255, 0.2));
+}
+
+.newtab__dock-tile--launchpad {
+  background: linear-gradient(150deg, #6ea8fe 0%, #4d6ef0 48%, #8f5cf6 100%);
+}
+
+.newtab__dock-tile--market {
+  background: linear-gradient(150deg, #5ec2ff 0%, #2f6df6 100%);
+}
+
+.newtab__dock-tile--options {
+  background: linear-gradient(150deg, #c3c7d1 0%, #6c7280 100%);
+}
+
+.newtab__dock-glyph {
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.94);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+.newtab__dock-tile--launchpad .newtab__dock-glyph {
+  stroke: rgba(255, 255, 255, 0.96);
+  fill: rgba(255, 255, 255, 0.32);
+}
+
+.newtab__dock-letter {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: calc(var(--newtab-dock-icon) * var(--newtab-item-scale) * 0.42);
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* 专注宽卡：图标区变成一张紧凑的番茄钟卡（对应 MacDock 程序坞里的音乐卡） */
+.newtab__dock-tile--focus {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(110, 231, 183, 0.9), rgba(28, 140, 120, 0.92));
+}
+
+.newtab__focus-ring {
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+}
+
+.newtab__focus-time {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.newtab__focus-state {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10px;
+}
+
+.newtab__dock-divider {
+  width: 1px;
+  height: 34px;
+  margin: 0 calc((var(--newtab-dock-divider) - 1px) / 2) 6px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.newtab__dock-dot {
+  width: 4px;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+}
+
+.newtab__dock-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  max-width: 180px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(26, 30, 40, 0.8);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 110ms ease-out,
+    transform 110ms ease-out;
+  pointer-events: none;
+}
+
+.newtab__dock-item:hover .newtab__dock-label,
+.newtab__dock-item:focus-visible .newtab__dock-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.newtab__dock-item:focus-visible {
+  outline: none;
+}
+
+.newtab__dock-item:focus-visible .newtab__dock-tile {
+  box-shadow:
+    0 0 0 3px rgba(10, 132, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.newtab__empty-title {
+  margin: 0;
+  color: var(--nt-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.newtab__dock-hint {
+  margin: 0;
+  color: var(--nt-ink-soft);
+  font-size: 11px;
+}
+
+@keyframes newtab-bounce {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+
+  35% {
+    transform: translateY(-14%) scale(1.08);
+  }
+
+  70% {
+    transform: translateY(0) scale(0.98);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* —— 聚焦（Spotlight）：居中玻璃面板 + 动作 / 书签结果 —— */
+.newtab__spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 16vh;
+  background: rgba(6, 10, 16, 0.28);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.newtab__spotlight-panel {
+  width: min(620px, 86vw);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  background: var(--nt-panel-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--nt-shadow);
+  animation: newtab-pop 180ms ease-out;
+}
+
+.newtab__spotlight-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 14px;
+}
+
+.newtab__spotlight-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--nt-ink-dim);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.newtab__spotlight-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nt-ink);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.newtab__spotlight-input:focus,
+.newtab__spotlight-input:focus-visible {
+  outline: none;
+}
+
+.newtab__spotlight-input::placeholder {
+  color: var(--nt-ink-soft);
+}
+
+.newtab__spotlight-kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--nt-line);
+  border-radius: 4px;
+  color: var(--nt-ink-soft);
+  font-family: var(--noah-mono);
+  font-size: 10px;
+}
+
+.newtab__spotlight-results {
+  max-height: 320px;
+  margin: 0;
+  padding: 6px 6px 8px;
+  overflow-y: auto;
+  border-top: 1px solid var(--nt-line);
+  list-style: none;
+}
+
+.newtab__spotlight-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.newtab__spotlight-row--active {
+  background: var(--nt-hover);
+}
+
+.newtab__spotlight-badge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--nt-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.newtab__spotlight-badge--action {
+  background: rgba(10, 132, 255, 0.32);
+}
+
+.newtab__spotlight-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.newtab__spotlight-name {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.newtab__spotlight-sub {
+  overflow: hidden;
+  color: var(--nt-ink-soft);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.newtab__hint {
+  margin: 0;
+  padding: 18px 16px 20px;
+  border-top: 1px solid var(--nt-line);
+  color: var(--nt-ink-dim);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* —— 启动台：1080×684 玻璃面板 + 图标网格（玻璃 0.22 / blur 15 / 圆角 14） —— */
+.newtab__launchpad {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 16, 0.32);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.newtab__launchpad-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 92vw);
+  height: min(684px, 82vh);
+  padding: 18px 22px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(28, 32, 44, 0.46);
+  -webkit-backdrop-filter: blur(15px) saturate(180%);
+  backdrop-filter: blur(15px) saturate(180%);
+  box-shadow: var(--nt-shadow);
+  animation: newtab-pop 200ms ease-out;
+}
+
+.newtab__launchpad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+}
+
+.newtab__launchpad-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.newtab__launchpad-close {
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid var(--nt-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.newtab__launchpad-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.newtab__launchpad-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 18px 8px;
+  align-content: start;
+  margin: 0;
+  padding: 8px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.newtab__launchpad-cell {
+  min-width: 0;
+}
+
+.newtab__launchpad-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease-out;
+}
+
+.newtab__launchpad-tile:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.newtab__launchpad-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--noah-focus-ring);
+}
+
+.newtab__launchpad-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--newtab-tile-tint, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.18),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 22px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.newtab__launchpad-label {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--nt-ink);
+  font-size: 11px;
+  text-align: center;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 启动台里没有结果时复用聚焦的空态文案，但不该带分隔线 */
+.newtab__launchpad-panel .newtab__hint {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+}
+
+@keyframes newtab-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* —— 窄屏：菜单项让位、Dock 降一档、小组件收起 —— */
+@media (max-width: 900px) {
+  .newtab__status {
+    display: none;
+  }
+
+  .newtab__widgets {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .newtab__menus {
+    gap: 0;
+  }
+
+  .newtab__clock-date {
+    display: none;
+  }
+
+  .newtab__dock {
+    --newtab-dock-icon: 40px;
+  }
+
+  .newtab__launchpad-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* 减少动态效果：关掉弹跳与面板弹出，只保留透明度 */
+@media (prefers-reduced-motion: reduce) {
+  .newtab__dock-item,
+  .newtab__dock-label,
+  .newtab__focus-gauge-fill {
+    transition: none;
+  }
+
+  .newtab__dock-item--bounce,
+  .newtab__spotlight-panel,
+  .newtab__launchpad-panel {
+    animation: none;
+  }
+}
+
+/* —— 亮色主题：壁纸换成浅色湖面，文字转深，玻璃转白 —— */
+html[data-theme='light'] .newtab {
+  --nt-ink: rgba(20, 22, 26, 0.92);
+  --nt-ink-dim: rgba(20, 22, 26, 0.6);
+  --nt-ink-soft: rgba(20, 22, 26, 0.4);
+  --nt-panel: rgba(255, 255, 255, 0.72);
+  --nt-panel-strong: rgba(255, 255, 255, 0.86);
+  --nt-line: rgba(0, 0, 0, 0.12);
+  --nt-hover: rgba(0, 0, 0, 0.08);
+  --nt-shadow: 0 24px 70px rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme='light'] .newtab__wallpaper-sky {
+  background: linear-gradient(
+    180deg,
+    #b9d2e8 0%,
+    #cadbe9 18%,
+    #e2dcd4 36%,
+    #f0d3b6 46%,
+    #f3c9a4 52%,
+    #d7d3c4 60%,
+    #a8ccc9 72%,
+    #7fb8b8 88%,
+    #5fa4a8 100%
+  );
+}
+
+html[data-theme='light'] .newtab__wallpaper-glow {
+  background: radial-gradient(52% 22% at 50% 52%, rgba(255, 236, 205, 0.7), transparent 72%);
+}
+
+html[data-theme='light'] .newtab__wallpaper-lake {
+  opacity: 0.55;
+}
+
+html[data-theme='light'] .newtab__wallpaper-peaks--far {
+  background: linear-gradient(
+    180deg,
+    rgba(168, 176, 190, 0.9) 0%,
+    rgba(132, 144, 164, 0.94) 30%,
+    rgba(104, 118, 138, 0.96) 100%
+  );
+  opacity: 0.8;
+}
+
+html[data-theme='light'] .newtab__wallpaper-peaks--near {
+  background:
+    linear-gradient(180deg, rgba(255, 214, 176, 0.45) 0%, rgba(255, 214, 176, 0) 16%),
+    linear-gradient(180deg, #8fa1b4 0%, #77899e 42%, #5d7086 100%);
+}
+
+html[data-theme='light'] .newtab__wallpaper-reflection {
+  opacity: 0.4;
+}
+
+html[data-theme='light'] .newtab__menubar {
+  background: rgba(255, 255, 255, 0.42);
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme='light'] .newtab__widget {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+html[data-theme='light'] .newtab__clockface-bg {
+  fill: rgba(255, 255, 255, 0.6);
+  stroke: rgba(0, 0, 0, 0.14);
+}
+
+html[data-theme='light'] .newtab__clockface-tick {
+  fill: rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme='light'] .newtab__clockface-tick--major {
+  fill: rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='light'] .newtab__clockface-hand {
+  stroke: rgba(0, 0, 0, 0.78);
+}
+
+html[data-theme='light'] .newtab__focus-gauge-track {
+  stroke: rgba(0, 0, 0, 0.12);
+}
+
+html[data-theme='light'] .newtab__widget-button {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+html[data-theme='light'] .newtab__widget-button:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme='light'] .newtab__dock {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 14px 40px rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme='light'] .newtab__dock-divider {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme='light'] .newtab__dock-dot {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='light'] .newtab__dock-label {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: rgba(20, 22, 26, 0.9);
+}
+
+html[data-theme='light'] .newtab__spotlight,
+html[data-theme='light'] .newtab__launchpad {
+  background: rgba(240, 244, 250, 0.5);
+}
+
+html[data-theme='light'] .newtab__launchpad-panel {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* 跟随系统的 auto 主题：浅色系统下与上面同一套覆盖 */
+@media (prefers-color-scheme: light) {
+  html[data-theme='auto'] .newtab {
+    --nt-ink: rgba(20, 22, 26, 0.92);
+    --nt-ink-dim: rgba(20, 22, 26, 0.6);
+    --nt-ink-soft: rgba(20, 22, 26, 0.4);
+    --nt-panel: rgba(255, 255, 255, 0.72);
+    --nt-panel-strong: rgba(255, 255, 255, 0.86);
+    --nt-line: rgba(0, 0, 0, 0.12);
+    --nt-hover: rgba(0, 0, 0, 0.08);
+    --nt-shadow: 0 24px 70px rgba(0, 0, 0, 0.18);
+  }
+
+  html[data-theme='auto'] .newtab__wallpaper-sky {
+    background: linear-gradient(
+      180deg,
+      #b9d2e8 0%,
+      #cadbe9 18%,
+      #e2dcd4 36%,
+      #f0d3b6 46%,
+      #f3c9a4 52%,
+      #d7d3c4 60%,
+      #a8ccc9 72%,
+      #7fb8b8 88%,
+      #5fa4a8 100%
+    );
+  }
+
+  html[data-theme='auto'] .newtab__menubar {
+    background: rgba(255, 255, 255, 0.42);
+    border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+  }
+
+  html[data-theme='auto'] .newtab__widget {
+    background: rgba(255, 255, 255, 0.56);
+  }
+
+  html[data-theme='auto'] .newtab__dock {
+    border-color: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.4);
+  }
+}
