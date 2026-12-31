@@ -151,7 +151,7 @@ Noah/
 
 - 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
 - options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
-- 不引入 router / Pinia / UI 组件库：popup 与 options 两页，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 118 kB，含图标 13 kB）。
+- 不引入 router / Pinia / UI 组件库：popup / options / market 三页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 154 kB，含图标 13 kB）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -342,9 +342,9 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 20 项断言 + 存储快照复原）。
-- 覆盖：双语文案表一致（静态）、popup 结构、popup 文案取自 locale、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options 同源、options 改撤销时长、旧键清理。
-- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 20 项在英文词条下全绿。
+- 命令：`npm run verify:extension`（CDP 装载 + 26 项断言 + 存储快照复原）。
+- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态。
+- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 26 项在英文词条下全绿。
 - 环境前提：Edge 路径、调试端口 9333（en 用 9335）、临时 profile；跑完清理后台 Edge（`noah-verify-profile` / `noah-verify-en`）。
 
 ### 8.3 每任务 DoD
@@ -432,7 +432,7 @@ node scripts/verify-extension.mjs --port 9335  # en-US，9335
 
 **11-2 i18n 默认语言 —— 已拍板：`zh_CN`（N-13 已落地）**
 - `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
-- 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 20/20。
+- 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 26/26。
 
 **11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
 
