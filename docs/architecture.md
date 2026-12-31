@@ -37,12 +37,15 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
 | 插件模型 | `src/core/plugins.ts` | 清单校验（`parseManifest` / `parseRegistry`，含 `hostScopeOf` 与「授权范围以 `matches` 为准」的严格一致校验）、安装状态机（`pluginStateOf` / `nextPluginState` / `applyPluginAction`）、视图投影（`toPluginView(s)`）、过滤与计数；纯函数，零宿主依赖 |
 | 插件清单 | `src/data/plugins.json` | 随包发布的声明式清单（12 条：8 扩展 + 4 主题），四类能力 `theme` / `command` / `widget` / `inject`；注入资源在 `public/plugins/<id>/` |
-| 插件仓储 | `src/runtime/plugin-storage.ts` | `pluginItem`（`storage.defineItem('local:noahPlugins')`）+ `createPluginRepository`（`list` / `apply`）；清单解析失败直接抛，未知 id 返回 `null` 交消息层转 `bad_request` |
+| 插件仓储 | `src/runtime/plugin-storage.ts` | `pluginItem`（`storage.defineItem(PLUGIN_STORAGE_KEY)`）+ `createPluginRepository`（`list` / `apply`）；清单解析失败直接抛，未知 id 返回 `null` 交消息层转 `bad_request`；键名常量在 core，这里只 re-export |
+| 插件能力翻译 | `src/core/plugin-abilities.ts` | 纯函数：`resolveThemeApplication`（按 `installedAt` 升序合并启用主题的 token，后装的赢）、`buildPluginCommands`（已启用插件的菜单项）、`pluginMenuId` / `pluginIdOfMenu` 成对反解、`localizedText` 取双语一侧 |
+| 主题应用 | `src/runtime/plugin-theme.ts` | `applyThemeToRoot` 写 `<html>` 的 inline token 与 `data-plugin-theme` 并逐项撤销上一轮；`mountPluginTheme` 在四页入口调一次，变更走原生 `storage.onChanged` + `isPluginStoreChange` |
+| 界面语言 | `src/utils/locale.ts` | `prefersChinese` / `currentPluginLocale`：清单双语字段只判中英，市场页与 background 共用 |
 | 插件界面状态 | `src/composables/usePlugins.ts` | 读 `plugins/get` 的 `PluginView[]`、`tab` / `query` / `installedOnly` 三态过滤、`apply()` 走 `plugins/action` 并按 `applied` 决定是否刷新；`primaryActionOf()` 把状态映射成 `install` / `enable` / `disable` 文案，`summaryOf` / `localizedText` 做 zh-en 投影 |
 | 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
-| 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus` 纯函数、`installContextMenus`、`registerContextMenuHandlers` / `handleContextMenuClick` |
-| 后台接线 | `src/entrypoints/background.ts` | 启动迁移 + 安装菜单 + 监听存储变化重建菜单；分发 `ping` / `settings/get` / `settings/patch` / `plugins/get` / `plugins/action` |
+| 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus(settings, commands)` 纯函数（既有四组 + 插件命令段）、`installContextMenus(settings, plugins)`、`registerContextMenuHandlers` / `handleContextMenuClick`、`runPluginCommand`（四个预定义动作） |
+| 后台接线 | `src/entrypoints/background.ts` | 启动迁移 + 安装菜单 + 双订阅（`settingsItem` 与 `pluginItem`）重建菜单；分发 `ping` / `settings/get` / `settings/patch` / `plugins/get` / `plugins/action` / `plugins/commands` |
 | 界面状态机 | `src/composables/useSettings.ts` | 即改即存、撤销窗口、状态文案；`useThemeMode.ts` 把 `theme` 落到 `html[data-theme]` |
 | 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow` |
 | 弹窗 | `src/entrypoints/popup/` | 320px 单页：hero + 两项设置 + 更多设置 + 撤销条 |
@@ -125,3 +128,4 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 - 运行时指纹：`background.ts` 启动打印 `[Noah] build target browser=<chrome|firefox> manifest=v<2|3>`，控制台即可分辨当前产物。
 - gecko id 固定是必需项：Firefox 临时加载若没有 id 每次换 UUID，`storage.local` 随之丢失。
 - CI 在 `static gate` job 内先 `build` 后 `build:firefox`，分别上传 `chrome-mv3` / `firefox-mv2` artifact；job 名不变，分支保护 context 不动。
+

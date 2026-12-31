@@ -36,6 +36,17 @@ function pluginRecords(store) {
   }
   return {}
 }
+/** 随包清单：插件命令的标题来自这里（不走 `_locales`，见 plugin-system §3）。 */
+const PLUGIN_REGISTRY = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '..', 'src/data/plugins.json'), 'utf8'),
+)
+
+function pluginCommandTitle(pluginId, locale) {
+  const plugin = PLUGIN_REGISTRY.find((item) => item.id === pluginId)
+  const command = plugin?.capabilities?.find((capability) => capability.kind === 'command')
+  if (!command) return null
+  return locale === 'en' ? command.title.en : command.title.zh
+}
 const UNDO_SECONDS = [3, 5, 10]
 /** 与 manifest.default_locale 一致；en 用于英文界面实测。 */
 const LOCALES = ['zh_CN', 'en']
@@ -336,6 +347,29 @@ const CLOSE_DETAIL = `(() => {
   el.click()
   return true
 })()`
+
+/** 主题能力：`<html>` 上的内联 token 与 `data-plugin-theme` 标记（M5-4 的可见证据）。 */
+const THEME_TOKENS = ['--noah-accent', '--noah-bg', '--noah-surface']
+
+const READ_THEME = `(() => {
+  const root = document.documentElement
+  const computed = getComputedStyle(root)
+  const inline = {}
+  for (const name of ${JSON.stringify(THEME_TOKENS)}) {
+    inline[name] = root.style.getPropertyValue(name).trim()
+  }
+  return {
+    attr: root.getAttribute('data-plugin-theme'),
+    inline,
+    computedAccent: computed.getPropertyValue('--noah-accent').trim(),
+    computedBg: computed.getPropertyValue('--noah-bg').trim(),
+  }
+})()`
+
+const SEND_PLUGIN_ACTION = (id, action) =>
+  `(async () => await chrome.runtime.sendMessage({ type: 'plugins/action', id: ${JSON.stringify(id)}, action: ${JSON.stringify(action)} }))()`
+
+const READ_PLUGIN_COMMANDS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/commands' }))()`
 
 async function evaluate(client, sessionId, expression) {
   const result = await client.send(
@@ -865,6 +899,75 @@ async function main() {
         marketUnfiltered.filterOn === false &&
         marketUnfiltered.cardNames.length === 12,
       `only=${marketInstalledOnly.cardNames.length}/${marketInstalledOnly.filterOn} empty=${JSON.stringify(marketInstalledEmpty.empty)} back=${marketUnfiltered.cardNames.length}/${marketUnfiltered.filterOn}`,
+    )
+
+    // M5-4：能力落地。主题走 <html> 上的 inline token + data-plugin-theme，命令走右键菜单的
+    // 宿主侧权威清单（plugins/commands）——菜单本身不可枚举，这条消息就是它的可观测代理。
+    await run(
+      marketPage.sessionId,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}); return true })()`,
+    )
+    await client.send('Page.reload', {}, marketPage.sessionId)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await sleep(300)
+    const themeBaseline = await run(marketPage.sessionId, READ_THEME)
+
+    record(
+      'theme 未启用插件时不留 token 与标记',
+      themeBaseline.attr === null &&
+        THEME_TOKENS.every((name) => themeBaseline.inline[name] === ''),
+      `attr=${JSON.stringify(themeBaseline.attr)} inline=${JSON.stringify(themeBaseline.inline)} accent=${themeBaseline.computedAccent}`,
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.theme.aqua', 'install'))
+    await sleep(600)
+    const themeApplied = await run(marketPage.sessionId, READ_THEME)
+    const themeBaselineAccent = themeBaseline.computedAccent
+
+    record(
+      'theme 启用后 token 覆盖生效',
+      themeApplied.attr === 'noah.theme.aqua' &&
+        themeApplied.inline['--noah-accent'] === '#2aa8a0' &&
+        themeApplied.inline['--noah-bg'] === '#0f2a2c' &&
+        themeApplied.computedAccent.toLowerCase() === '#2aa8a0' &&
+        themeApplied.computedAccent !== themeBaselineAccent,
+      `attr=${JSON.stringify(themeApplied.attr)} unconverted=${JSON.stringify(themeApplied.inline)} accent=${themeApplied.computedAccent}≤基线 ${themeBaselineAccent}`,
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.theme.aqua', 'disable'))
+    await sleep(600)
+    const themeRevoked = await run(marketPage.sessionId, READ_THEME)
+
+    record(
+      'theme 停用后 token 逐项撤销',
+      themeRevoked.attr === null &&
+        THEME_TOKENS.every((name) => themeRevoked.inline[name] === '') &&
+        themeRevoked.computedAccent === themeBaselineAccent,
+      `attr=${JSON.stringify(themeRevoked.attr)} inline=${JSON.stringify(themeRevoked.inline)} accent=${themeRevoked.computedAccent}`,
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'install'))
+    await sleep(400)
+    const commandsOn = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'disable'))
+    await sleep(400)
+    const commandsOff = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+
+    const commandIdsOn = (commandsOn?.data?.commands ?? []).map((item) => item.menuId)
+    const commandIdsOff = (commandsOff?.data?.commands ?? []).map((item) => item.menuId)
+    const tabTidyTitle = (commandsOn?.data?.commands ?? [])[0]?.title ?? null
+
+    record(
+      'command 启用即出项、停用即消失',
+      commandIdsOn.join(',') === 'noah:plugin:noah.ext.tab-tidy' &&
+        commandIdsOff.length === 0 &&
+        tabTidyTitle === pluginCommandTitle('noah.ext.tab-tidy', locale),
+      `on=${JSON.stringify(commandIdsOn)} off=${JSON.stringify(commandIdsOff)} title=${JSON.stringify(tabTidyTitle)}`,
+    )
+
+    await run(
+      marketPage.sessionId,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}); return true })()`,
     )
 
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理

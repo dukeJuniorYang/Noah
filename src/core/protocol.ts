@@ -15,6 +15,7 @@ export type RequestMessage =
   | { readonly type: 'settings/patch'; readonly patch: Record<string, unknown> }
   | { readonly type: 'plugins/get' }
   | { readonly type: 'plugins/action'; readonly id: string; readonly action: PluginAction }
+  | { readonly type: 'plugins/commands' }
 
 export type ResponseMessage<T = unknown> =
   | { readonly ok: true; readonly data: T }
@@ -51,6 +52,8 @@ export function parseRequest(raw: unknown): RequestMessage | null {
     }
     case 'plugins/get':
       return { type: 'plugins/get' }
+    case 'plugins/commands':
+      return { type: 'plugins/commands' }
     case 'plugins/action': {
       const id = raw.id
       const action = raw.action

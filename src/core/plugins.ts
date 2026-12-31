@@ -56,6 +56,24 @@ const MATCH_PATTERN = /^(<all_urls>|(https?|file|ftp|\*):\/\/\S+)$/
 /** 存储键版本；首版无升级路径，日后加字段时递增并补迁移。 */
 export const PLUGIN_STORE_VERSION = 1
 
+/**
+ * 安装态的存储键：`local:noahPlugins`（WXT 存储项写法）。
+ *
+ * 键名放在 core 而不是 runtime，是因为页面侧只靠 `storage.onChanged` 感知变化，
+ * 不该为了一个字符串去引整个仓储（那会把随包清单一起拖进每个页面 chunk）。
+ */
+export const PLUGIN_STORAGE_KEY = 'local:noahPlugins'
+
+/**
+ * `storage.onChanged` 里的键名会掉 `local:` 前缀（真实落盘是 `noahPlugins`），
+ * 所以两个都算命中；同口径也用在 `scripts/verify-extension.mjs`。
+ */
+export const PLUGIN_STORAGE_KEY_ALIASES = ['noahPlugins', 'local:noahPlugins'] as const
+
+export function isPluginStoreChange(changes: Readonly<Record<string, unknown>>): boolean {
+  return PLUGIN_STORAGE_KEY_ALIASES.some((key) => key in changes)
+}
+
 export interface LocalizedText {
   readonly zh: string
   readonly en: string

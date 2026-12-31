@@ -5,6 +5,7 @@ import {
   EMPTY_PLUGIN_STORE,
   normalizePluginStore,
   parseRegistry,
+  PLUGIN_STORAGE_KEY,
   toPluginView,
   toPluginViews,
   type PluginAction,
@@ -18,9 +19,10 @@ import pluginRegistryRaw from '@/data/plugins.json'
  * 插件仓储适配层：清单来自随包 JSON，安装态来自 `local:noahPlugins`。
  *
  * 与其他仓储一致，这里只做 I/O 与归一，状态推导全在 `src/core/plugins.ts`。
- * 键与设置键并列（`local:noahSettings` / `local:noahPlugins`），互不影响。
+ * 键与设置键并列（`local:noahSettings` / `local:noahPlugins`），互不影响；
+ * 键名本身定义在 core（`PLUGIN_STORAGE_KEY`），这里只做 re-export 保持既有引用可用。
  */
-export const PLUGIN_STORAGE_KEY = 'local:noahPlugins'
+export { PLUGIN_STORAGE_KEY }
 
 const parsedRegistry = parseRegistry(pluginRegistryRaw)
 

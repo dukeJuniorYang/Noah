@@ -4,10 +4,12 @@ import {
   type RequestMessage,
   type ResponseMessage,
 } from '@/core/protocol'
+import { buildPluginCommands } from '@/core/plugin-abilities'
 import { applySettingsPatch } from '@/core/settings'
+import { currentPluginLocale } from '@/utils/locale'
 import { installContextMenus, registerContextMenuHandlers } from '@/runtime/context-menu'
 import { onRequest } from '@/runtime/messaging'
-import { createPluginRepository } from '@/runtime/plugin-storage'
+import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
 
 /**
@@ -27,7 +29,7 @@ export default defineBackground(() => {
     `[Noah] build target browser=${BUILD_TARGET.browser} manifest=v${BUILD_TARGET.manifestVersion}`,
   )
 
-  // 启动顺序：先把旧键迁到 `local:noahSettings`，再按真实设置建右键菜单。
+  // 启动顺序：先把旧键迁到 `local:noahSettings`，再按真实设置与插件安装态建右键菜单。
   void (async () => {
     const migrated = await migrateLegacySettings()
 
@@ -35,14 +37,19 @@ export default defineBackground(() => {
       console.info('[Noah] 设置已从 noah:settings 迁移到 local:noahSettings')
     }
 
-    await installContextMenus(settings)
+    await installContextMenus(settings, plugins)
   })()
 
-  registerContextMenuHandlers(settings)
+  registerContextMenuHandlers(settings, plugins)
 
   // 任何来源（popup / options / 右键菜单）写了设置，都同步菜单勾选态。
   settingsItem.watch(() => {
-    void installContextMenus(settings)
+    void installContextMenus(settings, plugins)
+  })
+
+  // 插件装 / 启 / 停 / 卸（市场页或右键菜单触发）后，插件命令项跟着出现或消失。
+  pluginItem.watch(() => {
+    void installContextMenus(settings, plugins)
   })
 
   onRequest(async (message: RequestMessage): Promise<ResponseMessage> => {
@@ -71,6 +78,13 @@ export default defineBackground(() => {
 
         return okResponse({ plugin: result.view, applied: result.applied })
       }
+
+      // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的
+      // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。
+      case 'plugins/commands':
+        return okResponse({
+          commands: buildPluginCommands(await plugins.list(), currentPluginLocale()),
+        })
 
       default:
         return errorResponse('bad_request', '未处理的消息类型')
