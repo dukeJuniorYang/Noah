@@ -2,11 +2,13 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
 import {
   filterPlugins,
+  isUpdateAvailable,
   type CapabilityKind,
   type LocalizedText,
   type PluginAction,
   type PluginView,
 } from '@/core/plugins'
+import { resolvePluginApis, type PluginApiBinding } from '@/core/plugin-api'
 import { request } from '@/runtime/messaging'
 import { copy } from '@/utils/copy'
 import { prefersChinese } from '@/utils/locale'
@@ -37,6 +39,7 @@ export interface UsePlugins {
   readonly installedOnly: Ref<boolean>
   readonly visible: ComputedRef<PluginView[]>
   readonly installedCount: ComputedRef<number>
+  readonly updatableCount: ComputedRef<number>
   readonly selected: Ref<PluginView | null>
   readonly notice: Ref<string>
   load(): Promise<void>
@@ -45,6 +48,9 @@ export interface UsePlugins {
   apply(view: PluginView, action: PluginAction): Promise<void>
   primaryActionOf(view: PluginView): PluginActionChoice
   canUninstall(view: PluginView): boolean
+  canUpdate(view: PluginView): boolean
+  toggleActionOf(view: PluginView): PluginActionChoice
+  apiBindingOf(view: PluginView): PluginApiBinding
   summaryOf(view: PluginView): string
   localizedText(text: LocalizedText): string
   capabilityLabel(kind: CapabilityKind): string
@@ -81,6 +87,17 @@ export function usePlugins(): UsePlugins {
   const installedCount = computed(
     () => views.value.filter((view) => view.state !== 'available').length,
   )
+
+  const updatableCount = computed(() => views.value.filter(isUpdateAvailable).length)
+
+  /** 当前插件的 API 绑定：详情里显示「我提供什么 / 我调用谁」以及断链原因。 */
+  function apiBindingOf(view: PluginView): PluginApiBinding {
+    const found = resolvePluginApis(views.value, zh ? 'zh' : 'en').find(
+      (binding) => binding.consumerId === view.id,
+    )
+
+    return found ?? { consumerId: view.id, resolved: [], unresolved: [] }
+  }
 
   function syncView(plugin: PluginView): void {
     const index = views.value.findIndex((view) => view.id === plugin.id)
@@ -144,8 +161,15 @@ export function usePlugins(): UsePlugins {
     syncView(response.data.plugin)
   }
 
-  /** 已安装且处于启用态才能停用；未安装时主按钮是安装。 */
+  /**
+   * 主按钮：**可更新优先于启用/停用**——包内清单版本比用户装下的新时，最该做的事是更新。
+   * 其余按安装态给装/停/启。
+   */
   function primaryActionOf(view: PluginView): PluginActionChoice {
+    if (isUpdateAvailable(view)) {
+      return { action: 'update', label: copy.market.actions.update }
+    }
+
     switch (view.state) {
       case 'enabled':
         return { action: 'disable', label: copy.market.actions.disable }
@@ -158,6 +182,17 @@ export function usePlugins(): UsePlugins {
 
   function canUninstall(view: PluginView): boolean {
     return view.state !== 'available'
+  }
+
+  function canUpdate(view: PluginView): boolean {
+    return isUpdateAvailable(view)
+  }
+
+  /** 「可更新」时主按钮被更新占走，启用/停用退成次要按钮，由它给出。 */
+  function toggleActionOf(view: PluginView): PluginActionChoice {
+    return view.state === 'enabled'
+      ? { action: 'disable', label: copy.market.actions.disable }
+      : { action: 'enable', label: copy.market.actions.enable }
   }
 
   function summaryOf(view: PluginView): string {
@@ -182,6 +217,7 @@ export function usePlugins(): UsePlugins {
     installedOnly,
     visible,
     installedCount,
+    updatableCount,
     selected,
     notice,
     load,
@@ -190,6 +226,9 @@ export function usePlugins(): UsePlugins {
     apply,
     primaryActionOf,
     canUninstall,
+    canUpdate,
+    toggleActionOf,
+    apiBindingOf,
     summaryOf,
     localizedText,
     capabilityLabel,

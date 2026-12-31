@@ -371,6 +371,42 @@ const SEND_PLUGIN_ACTION = (id, action) =>
 
 const READ_PLUGIN_COMMANDS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/commands' }))()`
 
+const READ_PLUGIN_VIEWS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/get' }))()`
+
+/**
+ * 把某条安装记录的 version 改写成旧版本，模拟「扩展升级带来新清单、旧记录还停在老版本」。
+ *
+ * 必须在页面上下文里写 storage：WXT 的 `defineItem` 只在扩展上下文可解析键名，
+ * 而且这样能顺带验证「宿主只靠记录与清单比对就能判出可更新」，不需要任何远端。
+ */
+const REWRITE_PLUGIN_VERSION = (id, version) => `(async () => {
+  const keys = ${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}
+  const raw = await chrome.storage.local.get(keys)
+  const key = raw[keys[0]] !== undefined ? keys[0] : keys[1]
+  const store = raw[key] ?? { schemaVersion: 1, records: {} }
+  const records = { ...store.records }
+  records[${JSON.stringify(id)}] = {
+    enabled: true,
+    installedAt: Date.now(),
+    ...(records[${JSON.stringify(id)}] ?? {}),
+    version: ${JSON.stringify(version)},
+  }
+  await chrome.storage.local.set({ [key]: { schemaVersion: 1, records } })
+  return { key, version: records[${JSON.stringify(id)}].version }
+})()`
+
+/** 读市场卡片上的角标（可更新标记走 `data-update`，与「已安装 / 已停用」区分开）。 */
+const READ_PLUGIN_CARD = (id) => `(() => {
+  const card = document.querySelector('[data-plugin="${id}"]')
+  if (!card) return null
+  const badge = card.querySelector('[data-update], .market__badge')
+  return {
+    state: card.getAttribute('data-state'),
+    update: badge?.getAttribute('data-update') ?? null,
+    badge: badge?.textContent?.trim() ?? null,
+  }
+})()`
+
 async function evaluate(client, sessionId, expression) {
   const result = await client.send(
     'Runtime.evaluate',
@@ -963,6 +999,70 @@ async function main() {
         commandIdsOff.length === 0 &&
         tabTidyTitle === pluginCommandTitle('noah.ext.tab-tidy', locale),
       `on=${JSON.stringify(commandIdsOn)} off=${JSON.stringify(commandIdsOff)} title=${JSON.stringify(tabTidyTitle)}`,
+    )
+
+    // 插件间 API：Session Saver 引用 Tab Tidy 的 tab-tidy.sweep，菜单上体现为父项下的子项。
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'install'))
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.session-saver', 'install'))
+    await sleep(500)
+    const chainOn = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'disable'))
+    await sleep(500)
+    const chainOff = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+
+    const childrenOf = (payload, id) =>
+      (payload?.data?.commands ?? []).find((item) => item.pluginId === id)?.children ?? []
+
+    const chainChildrenOn = childrenOf(chainOn, 'noah.ext.session-saver')
+    const chainChildrenOff = childrenOf(chainOff, 'noah.ext.session-saver')
+
+    record(
+      'plugin API 提供方启用即挂子项、停用即摘掉',
+      chainChildrenOn.length === 1 &&
+        chainChildrenOn[0].api === 'tab-tidy.sweep' &&
+        chainChildrenOn[0].menuId === `noah:plugin:noah.ext.session-saver:api:tab-tidy.sweep` &&
+        chainChildrenOff.length === 0,
+      `on=${JSON.stringify(chainChildrenOn)} off=${JSON.stringify(chainChildrenOff)}`,
+    )
+
+    // 独立更新：把记录版本改成 0.0.1 → 市场卡显示「可更新」→ update 只抬版本、不动启用态。
+    const tidyManifest = PLUGIN_REGISTRY.find((item) => item.id === 'noah.ext.tab-tidy')
+    await run(marketPage.sessionId, REWRITE_PLUGIN_VERSION('noah.ext.tab-tidy', '0.0.1'))
+    await client.send('Page.reload', {}, marketPage.sessionId)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+
+    const staleCard = await run(marketPage.sessionId, READ_PLUGIN_CARD('noah.ext.tab-tidy'))
+    const staleViews = await run(marketPage.sessionId, READ_PLUGIN_VIEWS)
+    const staleView = (staleViews?.data?.plugins ?? []).find(
+      (item) => item.id === 'noah.ext.tab-tidy',
+    )
+
+    record(
+      '装着的版本旧于清单版本 → 卡片标可更新',
+      staleView?.installedVersion === '0.0.1' &&
+        staleView?.version === tidyManifest.version &&
+        staleView?.state === 'disabled' &&
+        staleCard?.update === '1' &&
+        staleCard?.badge === textOf(text, 'marketBadgeUpdate'),
+      `installedVersion=${staleView?.installedVersion} version=${staleView?.version} state=${staleView?.state} card=${JSON.stringify(staleCard)}`,
+    )
+
+    const updated = await run(
+      marketPage.sessionId,
+      SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'update'),
+    )
+    await sleep(300)
+    const updatedViews = await run(marketPage.sessionId, READ_PLUGIN_VIEWS)
+    const updatedView = (updatedViews?.data?.plugins ?? []).find(
+      (item) => item.id === 'noah.ext.tab-tidy',
+    )
+
+    record(
+      'update 只抬版本、保留停用态',
+      updated?.data?.applied === true &&
+        updatedView?.installedVersion === tidyManifest.version &&
+        updatedView?.state === 'disabled',
+      `applied=${updated?.data?.applied} installedVersion=${updatedView?.installedVersion} state=${updatedView?.state}`,
     )
 
     await run(

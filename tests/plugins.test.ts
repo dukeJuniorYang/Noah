@@ -4,14 +4,17 @@ import { describe, expect, it } from 'vitest'
 
 import {
   applyPluginAction,
+  comparePluginVersion,
   countInstalled,
   EMPTY_PLUGIN_STORE,
   filterPlugins,
   hostScopeOf,
+  isUpdateAvailable,
   nextPluginState,
   normalizePluginStore,
   parseManifest,
   parseRegistry,
+  pluginNamespaceOf,
   pluginStateOf,
   toPluginView,
   toPluginViews,
@@ -477,5 +480,176 @@ describe('filterPlugins', () => {
   it('installedOnly 只留装有记录的项，并可与分组叠加', () => {
     expect(filterPlugins(views, { installedOnly: true })).toHaveLength(1)
     expect(filterPlugins(views, { installedOnly: true, tab: 'themes' })).toHaveLength(0)
+  })
+})
+
+describe('独立更新', () => {
+  const plugins = loadRegistry()
+  const readerPro = plugins.find((plugin) => plugin.id === 'noah.ext.reader-pro')
+
+  if (!readerPro) {
+    throw new Error('内置清单缺少 reader-pro')
+  }
+
+  const installed = applyPluginAction(EMPTY_PLUGIN_STORE, readerPro, 'install', 100)
+
+  it('comparePluginVersion 按三段数字比较', () => {
+    expect(comparePluginVersion('2.0.1', '2.0.1')).toBe(0)
+    expect(comparePluginVersion('2.0.2', '2.0.1')).toBe(1)
+    expect(comparePluginVersion('2.0.0', '2.0.1')).toBe(-1)
+    expect(comparePluginVersion('2.10.0', '2.9.9')).toBe(1)
+  })
+
+  it('update 只抬记录版本，不动 enabled 与 installedAt', () => {
+    const disabled = applyPluginAction(installed, readerPro, 'disable', 200)
+    const upgraded = applyPluginAction(disabled, { ...readerPro, version: '2.1.0' }, 'update', 300)
+    const record = upgraded.records['noah.ext.reader-pro']
+
+    expect(record).toEqual({ version: '2.1.0', enabled: false, installedAt: 100 })
+    expect(upgraded).not.toBe(disabled)
+  })
+
+  it('update 在三种情况下是 no-op：未安装 / 已最新 / 版本更低', () => {
+    expect(applyPluginAction(EMPTY_PLUGIN_STORE, readerPro, 'update', 1)).toBe(EMPTY_PLUGIN_STORE)
+    expect(applyPluginAction(installed, readerPro, 'update', 1)).toBe(installed)
+    expect(applyPluginAction(installed, { ...readerPro, version: '1.9.9' }, 'update', 1)).toBe(
+      installed,
+    )
+  })
+
+  it('update 不改变状态机结果', () => {
+    expect(nextPluginState('enabled', 'update')).toBe('enabled')
+    expect(nextPluginState('disabled', 'update')).toBe('disabled')
+    expect(nextPluginState('available', 'update')).toBe('available')
+  })
+
+  it('isUpdateAvailable 认「装着的版本低于清单版本」', () => {
+    const stale: PluginStore = {
+      schemaVersion: 1,
+      records: { 'noah.ext.reader-pro': { version: '1.0.0', enabled: true, installedAt: 5 } },
+    }
+    const view = toPluginView(readerPro, stale)
+
+    expect(view.installedVersion).toBe('1.0.0')
+    expect(isUpdateAvailable(view)).toBe(true)
+    expect(isUpdateAvailable(toPluginView(readerPro, installed))).toBe(false)
+    expect(isUpdateAvailable(toPluginView(readerPro, EMPTY_PLUGIN_STORE))).toBe(false)
+  })
+})
+
+describe('插件间 API 声明', () => {
+  const provideDemo = {
+    provides: [
+      {
+        api: 'demo.ping',
+        kind: 'command',
+        action: 'open-options',
+        title: { zh: '打个招呼', en: 'Say hi' },
+      },
+    ],
+  }
+
+  it('内置清单的 provides / consumes 能交叉闭合', () => {
+    const plugins = loadRegistry()
+    const provided = new Set(plugins.flatMap((plugin) => plugin.provides.map((item) => item.api)))
+
+    expect(provided.size).toBeGreaterThan(0)
+
+    for (const plugin of plugins) {
+      for (const reference of plugin.consumes) {
+        expect(provided.has(reference.api)).toBe(true)
+      }
+    }
+  })
+
+  it('命名空间取 id 最后一段', () => {
+    expect(pluginNamespaceOf('noah.ext.tab-tidy')).toBe('tab-tidy')
+    expect(pluginNamespaceOf('noah.theme.aqua')).toBe('aqua')
+  })
+
+  it('apiVersion 缺省为 1，不一致即拒绝', () => {
+    expect(demoManifest().apiVersion).toBe(1)
+
+    const parsed = parseManifest({ ...demoManifest(), apiVersion: 2 })
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.error).toContain('apiVersion')
+    }
+  })
+
+  it('冒用别人命名空间 / 非 command / 非法 title 都被拒', () => {
+    const cases = [
+      { api: 'other.ping', kind: 'command', action: 'open-options', title: { zh: 'a', en: 'b' } },
+      { api: 'demo.ping', kind: 'event', action: 'open-options', title: { zh: 'a', en: 'b' } },
+      { api: 'demo.ping', kind: 'command', action: 'open-options', title: { zh: '', en: 'b' } },
+    ]
+
+    for (const endpoint of cases) {
+      expect(parseManifest({ ...demoManifest(), provides: [endpoint] }).ok).toBe(false)
+    }
+  })
+
+  it('重复提供同一条 API、或引用自己的 API 都被拒', () => {
+    const duplicated = parseManifest({
+      ...demoManifest(),
+      provides: [provideDemo.provides[0], provideDemo.provides[0]],
+    })
+
+    expect(duplicated.ok).toBe(false)
+
+    const selfReference = parseManifest({
+      ...demoManifest(),
+      ...provideDemo,
+      consumes: [{ api: 'demo.ping' }],
+    })
+
+    expect(selfReference.ok).toBe(false)
+    if (!selfReference.ok) {
+      expect(selfReference.error).toContain('自己提供')
+    }
+  })
+
+  it('断链（引用了无人提供的 API）在注册表级被拒', () => {
+    const parsed = parseRegistry([{ ...demoManifest(), consumes: [{ api: 'ghost.ping' }] }])
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.errors.join(' ')).toContain('无人提供')
+    }
+  })
+
+  it('命名空间绑定 id 末段 → 两家无法合法声明同名 API', () => {
+    const parsed = parseRegistry([
+      { ...demoManifest(), ...provideDemo },
+      { ...demoManifest(), id: 'noah.ext.demo2', ...provideDemo },
+    ])
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.errors.join(' ')).toContain('demo2.*')
+    }
+  })
+
+  it('一个插件可以既提供又消费别人的 API', () => {
+    const parsed = parseRegistry([
+      { ...demoManifest(), ...provideDemo },
+      {
+        ...demoManifest(),
+        id: 'noah.ext.consumer',
+        consumes: [{ api: 'demo.ping' }],
+        provides: [
+          {
+            api: 'consumer.ping',
+            kind: 'command',
+            action: 'open-market',
+            title: { zh: '转发', en: 'Relay' },
+          },
+        ],
+      },
+      { ...demoManifest(), id: 'noah.ext.tail', consumes: [{ api: 'consumer.ping' }] },
+    ])
+
+    expect(parsed.ok).toBe(true)
   })
 })

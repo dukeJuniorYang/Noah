@@ -39,12 +39,13 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 插件清单 | `src/data/plugins.json` | 随包发布的声明式清单（12 条：8 扩展 + 4 主题），四类能力 `theme` / `command` / `widget` / `inject`；注入资源在 `public/plugins/<id>/` |
 | 插件仓储 | `src/runtime/plugin-storage.ts` | `pluginItem`（`storage.defineItem(PLUGIN_STORAGE_KEY)`）+ `createPluginRepository`（`list` / `apply`）；清单解析失败直接抛，未知 id 返回 `null` 交消息层转 `bad_request`；键名常量在 core，这里只 re-export |
 | 插件能力翻译 | `src/core/plugin-abilities.ts` | 纯函数：`resolveThemeApplication`（按 `installedAt` 升序合并启用主题的 token，后装的赢）、`buildPluginCommands`（已启用插件的菜单项）、`pluginMenuId` / `pluginIdOfMenu` 成对反解、`localizedText` 取双语一侧 |
+| 跨插件 API 解析 | `src/core/plugin-api.ts` | 纯函数：`resolvePluginApis`（把 `consumes` 解析到提供方端点，断链分 `provider-disabled` / `missing-provider`）、`buildPluginApiCommandChains`（顶层项 + API 子项）、`resolvePluginApiMenuTarget`（子项 id → 该执行谁的动作）、`pluginApiMenuId` |
 | 主题应用 | `src/runtime/plugin-theme.ts` | `applyThemeToRoot` 写 `<html>` 的 inline token 与 `data-plugin-theme` 并逐项撤销上一轮；`mountPluginTheme` 在四页入口调一次，变更走原生 `storage.onChanged` + `isPluginStoreChange` |
 | 界面语言 | `src/utils/locale.ts` | `prefersChinese` / `currentPluginLocale`：清单双语字段只判中英，市场页与 background 共用 |
-| 插件界面状态 | `src/composables/usePlugins.ts` | 读 `plugins/get` 的 `PluginView[]`、`tab` / `query` / `installedOnly` 三态过滤、`apply()` 走 `plugins/action` 并按 `applied` 决定是否刷新；`primaryActionOf()` 把状态映射成 `install` / `enable` / `disable` 文案，`summaryOf` / `localizedText` 做 zh-en 投影 |
+| 插件界面状态 | `src/composables/usePlugins.ts` | 读 `plugins/get` 的 `PluginView[]`、`tab` / `query` / `installedOnly` 三态过滤、`apply()` 走 `plugins/action` 并按 `applied` 决定是否刷新；`primaryActionOf()` 把状态映射成 `update` / `install` / `enable` / `disable` 文案（**可更新优先**），`canUpdate` / `toggleActionOf` / `apiBindingOf` 供详情用，`summaryOf` / `localizedText` 做 zh-en 投影 |
 | 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
-| 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus(settings, commands)` 纯函数（既有四组 + 插件命令段）、`installContextMenus(settings, plugins)`、`registerContextMenuHandlers` / `handleContextMenuClick`、`runPluginCommand`（四个预定义动作） |
+| 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus(settings, chains)` 纯函数（既有四组 + 插件命令段，链上有 API 子项时多挂 `parentId` 子菜单）、`installContextMenus(settings, plugins)`、`registerContextMenuHandlers` / `handleContextMenuClick`（先按 API 子项 id 分流，再按插件 id，最后才是宿主自己的项）、`runPluginCommand` 与 `executeCommandAction`（四个预定义动作的唯一执行点，跨插件 API 子项也走它） |
 | 后台接线 | `src/entrypoints/background.ts` | 启动迁移 + 安装菜单 + 双订阅（`settingsItem` 与 `pluginItem`）重建菜单；分发 `ping` / `settings/get` / `settings/patch` / `plugins/get` / `plugins/action` / `plugins/commands` |
 | 界面状态机 | `src/composables/useSettings.ts` | 即改即存、撤销窗口、状态文案；`useThemeMode.ts` 把 `theme` 落到 `html[data-theme]` |
 | 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow` |

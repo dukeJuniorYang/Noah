@@ -1,9 +1,11 @@
+import { pluginIdOfMenu } from '@/core/plugin-abilities'
 import {
-  buildPluginCommands,
-  pluginIdOfMenu,
-  type PluginCommandItem,
-} from '@/core/plugin-abilities'
+  buildPluginApiCommandChains,
+  resolvePluginApiMenuTarget,
+  type PluginApiCommandChain,
+} from '@/core/plugin-api'
 import { applySettingsPatch, DEFAULT_SETTINGS, type Settings } from '@/core/settings'
+import type { CommandAction } from '@/core/plugins'
 import { currentPluginLocale } from '@/utils/locale'
 import { copy } from '@/utils/copy'
 
@@ -18,6 +20,9 @@ import type { SettingsRepository } from './storage'
  *
  * M5-4 起多加一段：**已启用且声明了 `command` 能力的插件**各出一项（`noah:plugin:<id>`），
  * 点击执行清单里那个预定义动作——插件不提供代码，只声明意图。停用即从菜单消失。
+ *
+ * M5-5 起再进一步：声明了 `consumes` 的插件，其菜单项变成**父项**，子项是本插件引用的
+ * 别家 API（`noah:plugin:<id>:api:<api>`），点击执行的是**提供方**声明的动作。
  */
 
 export const CONTEXT_MENU_IDS = {
@@ -50,7 +55,7 @@ type MenuItem = Parameters<typeof browser.contextMenus.create>[0]
 /** 纯函数：给定设置与插件命令生成完整菜单树，便于按状态重建。 */
 export function buildContextMenus(
   settings: Settings,
-  commands: readonly PluginCommandItem[] = [],
+  chains: readonly PluginApiCommandChain[] = [],
 ): MenuItem[] {
   const items: MenuItem[] = [
     {
@@ -102,15 +107,25 @@ export function buildContextMenus(
     },
   ]
 
-  if (commands.length > 0) {
+  if (chains.length > 0) {
     items.push({ id: 'noah:separator:plugins', type: 'separator', contexts: CONTEXTS })
 
-    for (const command of commands) {
+    for (const chain of chains) {
       items.push({
-        id: command.menuId,
-        title: command.title,
+        id: chain.menuId,
+        title: chain.title,
+        // 有子项时 Chrome 会自动把它渲染成子菜单入口；显式写 type 反而会被拒。
         contexts: CONTEXTS,
       })
+
+      for (const child of chain.children) {
+        items.push({
+          id: child.menuId,
+          parentId: chain.menuId,
+          title: child.title,
+          contexts: CONTEXTS,
+        })
+      }
     }
   }
 
@@ -123,11 +138,11 @@ export async function installContextMenus(
   plugins: PluginRepository,
 ): Promise<void> {
   const settings = await repository.read()
-  const commands = buildPluginCommands(await plugins.list(), currentPluginLocale())
+  const chains = buildPluginApiCommandChains(await plugins.list(), currentPluginLocale())
 
   await browser.contextMenus.removeAll()
 
-  for (const item of buildContextMenus(settings, commands)) {
+  for (const item of buildContextMenus(settings, chains)) {
     try {
       browser.contextMenus.create(item)
     } catch (error) {
@@ -152,6 +167,15 @@ export async function handleContextMenuClick(
   plugins: PluginRepository,
   menuItemId: string,
 ): Promise<void> {
+  const chains = buildPluginApiCommandChains(await plugins.list(), currentPluginLocale())
+  const apiTarget = resolvePluginApiMenuTarget(menuItemId, chains)
+
+  if (apiTarget) {
+    await executeCommandAction(apiTarget.action, repository, plugins)
+
+    return
+  }
+
   const pluginId = pluginIdOfMenu(menuItemId)
 
   if (pluginId) {
@@ -202,15 +226,24 @@ export async function runPluginCommand(
   pluginId: string,
   settings: SettingsRepository,
 ): Promise<void> {
-  const command = buildPluginCommands(await plugins.list(), currentPluginLocale()).find(
+  const chain = buildPluginApiCommandChains(await plugins.list(), currentPluginLocale()).find(
     (item) => item.pluginId === pluginId,
   )
 
-  if (!command) {
+  if (!chain) {
     return
   }
 
-  switch (command.action) {
+  await executeCommandAction(chain.action, settings, plugins)
+}
+
+/** 四个预定义动作的唯一执行点：顶层菜单项与跨插件 API 子项都从这里出去。 */
+async function executeCommandAction(
+  action: CommandAction,
+  settings: SettingsRepository,
+  plugins: PluginRepository,
+): Promise<void> {
+  switch (action) {
     case 'open-options':
       await browser.runtime.openOptionsPage()
 

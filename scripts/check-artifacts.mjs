@@ -51,15 +51,18 @@ const ICON_FILE_LIMIT_KB = 10
 const ICON_TOTAL_LIMIT_KB = 50
 /** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 75 kB）。 */
 const LARGEST_FILE_LIMIT_KB = 100
-/** 包体总体积上限：当前 chrome-mv3 约 233.6 kB（含随包插件清单 ~8 kB 与注入样式资源 ~1.3 kB）。 */
-const TOTAL_SIZE_LIMIT_KB = 260
+/**
+ * 包体总体积上限：M5-5 落地后 chrome-mv3 约 246.2 kB
+ * （含随包插件清单 ~9 kB、注入样式资源 ~1.3 kB、跨插件 API 解析层与市场详情新段）。
+ */
+const TOTAL_SIZE_LIMIT_KB = 272
 /** 增长预算：相对已交付基线的增量上限，防「每轮涨一点」的无意识膨胀。 */
 const TOTAL_BASELINE_KB = 233.6
-const TOTAL_GROWTH_LIMIT_KB = 16
+const TOTAL_GROWTH_LIMIT_KB = 22
 /** 各切片的包体预算（软预算，超出即报告里点名，便于定位是哪一层吃掉了增长）。 */
 const TOTAL_SLICE_BUDGET_KB = {
   'M5-4 主题 + 命令': 6,
-  'M5-5 小组件': 6,
+  'M5-5 独立更新 + 插件 API': 14,
   'M5-6 注入': 4,
 }
 /** zip 体积上限：当前 chrome zip 约 68 kB（含双语文案表）。 */

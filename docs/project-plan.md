@@ -341,8 +341,9 @@ export default defineWebExtConfig({
 | M5-2 | 存储与协议 | `local:noahPlugins` 仓储（`createPluginRepository`）+ `plugins/get` / `plugins/action` 两型消息 + background 分发；`check-artifacts` 加四条守卫（清单已内联、注入资源落包、不含 `scripting` / host 权限 / `content_scripts`），包体上限 220 → 240 kB | `tests/plugin-storage.test.ts` 11 例（空库全 available、安装落库、重复安装 no-op 不重写 installedAt、停启、卸载清记录、未知 id 不写、孤儿丢弃、不影响 `noahSettings`、列表顺序稳定、多插件互不干扰）+ `tests/protocol.test.ts` 新增 2 例；负例实测：移走注入资源、往 manifest 塞 `scripting` 各报 1/2 项失败 | M5-1 | 完成 |
 | M5-3 | 市场详情与装删 | market 卡片读真实视图（12 张，扩展 8 + 主题 4）+ 右上角状态徽章 + 详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 / 主按钮随状态切换 + 卸载）+ 「只看已安装」筛选与双空态；options 加「已安装插件 N 个」并深链 `market.html?installed=1` | 真机 31 → 37 项（市场段 6 项 + options 1 项），zh/en 各一轮全绿；词条 83 → 101；包体 233.5 kB ≤ 240（余量 6.5 kB） | M5-2 | 完成 |
 | M5-4 | 能力：主题 + 命令 | 新增 `src/core/plugin-abilities.ts`（token 合并 / 命令项翻译 / 菜单 id 反解）与 `src/runtime/plugin-theme.ts`（写 `<html>` inline token + `data-plugin-theme`，四页入口调 `mountPluginTheme()`）；`context-menu.ts` 加插件命令段与 `runPluginCommand`；协议加 `plugins/commands` | 真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出项与消失），zh/en 各一轮全绿；`plugin-abilities.test.ts` 11 例；包体 +3.09 kB ≤ 6 kB 预算 | M5-3 | 完成 |
-| M5-5 | 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件 | M5-4 | 待做 |
-| M5-6 | 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前后状态区分；停用注销干净；`PLUGIN_ABILITY_GATES.inject` 翻 `true` 后权限断言自动变「必须有 scripting + optional_host 恰为 `<all_urls>`」 | M5-5 | 待做 |
+| M5-5 | 独立更新 + 插件间 API | `PLUGIN_ACTIONS` 加 `update` + `applyPluginUpdate`（只抬版本、保启用态与安装时间）+ `comparePluginVersion` / `isUpdateAvailable` / `PluginView.installedVersion`；清单加 `apiVersion` / `provides` / `consumes` 与注册表级断链校验；新增 `src/core/plugin-api.ts` 解析层，右键菜单把消费方渲染成父项、提供方 API 挂成子项；市场卡「可更新」角标 + 详情「更新」主按钮 + 两段 API 列表 | 单测 125 → 147；真机 41 → 44 项（API 子项随提供方启停 / 卡片标可更新 / 更新只抬版本保停用态），zh/en 各一轮全绿；包体 +12.59 kB ≤ 14 kB 预算 | M5-4 | 完成 |
+| M5-6 | 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件 | M5-5 | 待做 |
+| M5-7 | 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前后状态区分；停用注销干净；`PLUGIN_ABILITY_GATES.inject` 翻 `true` 后权限断言自动变「必须有 scripting + optional_host 恰为 `<all_urls>`」 | M5-6 | 待做 |
 
 ---
 

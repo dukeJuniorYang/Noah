@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import type { PluginCapability, PluginView } from '@/core/plugins'
+import { isUpdateAvailable } from '@/core/plugins'
 import { usePlugins } from '@/composables/usePlugins'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
@@ -15,6 +16,7 @@ useThemeMode(settings)
 const {
   visible,
   installedCount,
+  updatableCount,
   selected,
   busyId,
   notice,
@@ -27,6 +29,9 @@ const {
   apply,
   primaryActionOf,
   canUninstall,
+  canUpdate,
+  toggleActionOf,
+  apiBindingOf,
   summaryOf,
   localizedText,
   capabilityLabel,
@@ -156,9 +161,18 @@ function toggleInstalledOnly(): void {
   installedOnly.value = !installedOnly.value
 }
 
-/** 卡片的角标：只有装过才有，停用态与启用态区分颜色而不是换形状。 */
+/** 卡片的角标：只有装过才有；可更新优先，停用态与启用态区分颜色而不是换形状。 */
 function badgeText(view: PluginView): string {
+  if (isUpdateAvailable(view)) {
+    return copy.market.badgeUpdate
+  }
+
   return view.state === 'enabled' ? copy.market.badgeInstalled : copy.market.badgeDisabled
+}
+
+/** 详情里的「已装 vX → vY」提示，只在确有更新时出现。 */
+function installedVersionOf(view: PluginView): string {
+  return copy.market.detail.installedVersion.replace('{version}', view.installedVersion ?? '')
 }
 
 function capabilityTitle(capability: PluginCapability): string {
@@ -238,6 +252,13 @@ function versionOf(view: PluginView): string {
       >
         {{ copy.market.filterInstalled }}
         <span v-if="installedCount > 0" class="market__filter-count">{{ installedCount }}</span>
+        <span
+          v-if="updatableCount > 0"
+          class="market__filter-count market__filter-count--update"
+          data-updatable-count
+        >
+          ↑{{ updatableCount }}
+        </span>
       </button>
 
       <span class="market__avatar" aria-hidden="true">N</span>
@@ -331,7 +352,11 @@ function versionOf(view: PluginView): string {
             <span
               v-if="item.state !== 'available'"
               class="market__badge"
-              :class="{ 'market__badge--off': item.state === 'disabled' }"
+              :class="{
+                'market__badge--off': item.state === 'disabled' && !canUpdate(item),
+                'market__badge--update': canUpdate(item),
+              }"
+              :data-update="canUpdate(item) ? '1' : undefined"
             >
               {{ badgeText(item) }}
             </span>
@@ -366,6 +391,9 @@ function versionOf(view: PluginView): string {
             </p>
             <p v-if="selected.state !== 'available'" class="market__detail-state">
               {{ badgeText(selected) }}
+            </p>
+            <p v-if="canUpdate(selected)" class="market__detail-installed" data-installed-version>
+              {{ versionOf(selected) }} · {{ installedVersionOf(selected) }}
             </p>
           </div>
           <button class="market__detail-close" type="button" @click="close">✕</button>
@@ -416,6 +444,46 @@ function versionOf(view: PluginView): string {
           </ul>
         </section>
 
+        <section v-if="selected.provides.length > 0" class="market__detail-block">
+          <h3 class="market__detail-block-title">{{ copy.market.detail.provides }}</h3>
+          <ul class="market__detail-apis">
+            <li
+              v-for="endpoint in selected.provides"
+              :key="endpoint.api"
+              class="market__detail-api"
+              data-api-role="provide"
+            >
+              <span class="market__detail-api-name">{{ endpoint.api }}</span>
+              <span class="market__detail-api-meta">{{ localizedText(endpoint.title) }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="selected.consumes.length > 0" class="market__detail-block">
+          <h3 class="market__detail-block-title">{{ copy.market.detail.consumes }}</h3>
+          <ul class="market__detail-apis">
+            <li
+              v-for="item in apiBindingOf(selected).resolved"
+              :key="item.api"
+              class="market__detail-api"
+              data-api-role="consume"
+            >
+              <span class="market__detail-api-name">{{ item.api }}</span>
+              <span class="market__detail-api-meta">{{ item.title }}</span>
+            </li>
+            <li
+              v-for="item in apiBindingOf(selected).unresolved"
+              :key="`${item.api}-${item.reason}`"
+              class="market__detail-api market__detail-api--pending"
+              :data-api-reason="item.reason"
+              data-api-role="consume"
+            >
+              <span class="market__detail-api-name">{{ item.api }}</span>
+              <span class="market__detail-api-meta">{{ copy.market.badgeDisabled }}</span>
+            </li>
+          </ul>
+        </section>
+
         <footer class="market__detail-actions">
           <button
             class="market__detail-action"
@@ -425,6 +493,16 @@ function versionOf(view: PluginView): string {
             @click="apply(selected, primaryActionOf(selected).action)"
           >
             {{ primaryActionOf(selected).label }}
+          </button>
+          <button
+            v-if="canUpdate(selected)"
+            class="market__detail-action market__detail-action--ghost"
+            type="button"
+            :disabled="busyId !== null"
+            :data-action="toggleActionOf(selected).action"
+            @click="apply(selected, toggleActionOf(selected).action)"
+          >
+            {{ toggleActionOf(selected).label }}
           </button>
           <button
             v-if="canUninstall(selected)"

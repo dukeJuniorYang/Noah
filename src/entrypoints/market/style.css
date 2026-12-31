@@ -787,6 +787,17 @@ body {
   color: var(--md-ink-dim);
 }
 
+/* 可更新：用强调色实心胶囊，和「已安装」的白色胶囊在颜色上就分得开。 */
+.market__badge--update {
+  background: var(--noah-accent);
+  color: #fff;
+}
+
+.market__filter-count--update {
+  background: var(--noah-accent);
+  color: #fff;
+}
+
 .market__notice {
   margin: 0 0 var(--noah-space-4);
   padding: 8px 12px;
@@ -895,6 +906,14 @@ body {
   font-weight: 600;
 }
 
+.market__detail-installed {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--md-ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .market__detail-close {
   flex: none;
   width: 26px;
@@ -962,12 +981,43 @@ body {
 }
 
 .market__detail-capabilities,
-.market__detail-permissions {
+.market__detail-permissions,
+.market__detail-apis {
   display: grid;
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.market__detail-api {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: var(--noah-font-caption);
+}
+
+.market__detail-api-name {
+  font-family: var(--noah-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+}
+
+.market__detail-api-meta {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--md-ink-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 断链（提供方被停用）用虚线边框提示「现在调不通」，不隐藏条目以免用户以为清单丢了。 */
+.market__detail-api--pending {
+  border: 1px dashed var(--md-line);
+  background: transparent;
 }
 
 .market__detail-capability,

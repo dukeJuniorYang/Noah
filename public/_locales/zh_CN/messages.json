@@ -215,6 +215,21 @@
   "marketActionUninstall": {
     "message": "卸载"
   },
+  "marketActionUpdate": {
+    "message": "更新"
+  },
+  "marketBadgeUpdate": {
+    "message": "可更新"
+  },
+  "marketDetailProvides": {
+    "message": "对外提供的 API"
+  },
+  "marketDetailConsumes": {
+    "message": "调用的其他插件"
+  },
+  "marketDetailInstalledVersion": {
+    "message": "已装 {version}"
+  },
   "marketCapabilityTheme": {
     "message": "主题配色"
   },
