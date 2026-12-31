@@ -137,7 +137,10 @@ body {
   inset: 0;
   background:
     radial-gradient(78% 17% at 50% 50%, rgba(255, 214, 160, 0.52), transparent 74%),
-    radial-gradient(94% 25% at 50% 51%, rgba(255, 172, 112, 0.26), transparent 80%);
+    radial-gradient(94% 25% at 50% 51%, rgba(255, 172, 112, 0.26), transparent 80%),
+    /* 两条极淡的云带：给雪峰与地平线之间加一层空气感 */
+    linear-gradient(180deg, transparent 21%, rgba(255, 236, 226, 0.1) 24%, transparent 28%),
+    linear-gradient(180deg, transparent 31%, rgba(255, 232, 214, 0.07) 34%, transparent 39%);
   mix-blend-mode: screen;
 }
 
@@ -198,6 +201,8 @@ body {
   height: 36%;
   background:
     linear-gradient(180deg, rgba(255, 190, 132, 0.34) 0%, rgba(255, 190, 132, 0) 14%),
+    /* 左上方来光：山体迎光面提一点，暗面留在右下 */
+    linear-gradient(104deg, rgba(255, 236, 214, 0.08) 0%, rgba(255, 236, 214, 0) 46%),
     linear-gradient(180deg, #2b4058 0%, #17293d 46%, #0c1c2b 100%);
   clip-path: polygon(
     0% 66%,
