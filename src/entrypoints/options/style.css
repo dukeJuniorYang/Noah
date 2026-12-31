@@ -1,5 +1,6 @@
 /* options 页面级布局：macOS「系统偏好设置」口径（窗口灰底、白色分组卡、10 圆角、单列 640）。
-   与 popup 共用 tokens.css 的颜色与尺寸令牌。 */
+   与 popup / market 共用 tokens.css 的颜色与尺寸令牌；顶部 hero 与 popup 头部卡同为沉入层，
+   形成「沉入头部 + 白色分组卡 + 18px 图标行」的统一语汇。 */
 
 body {
   min-height: 100vh;
@@ -14,23 +15,28 @@ body {
   padding: var(--noah-space-5) var(--noah-space-4) var(--noah-space-5);
 }
 
-.options__header {
+/* 头部卡：沉入层 + 0.5px 描边，与 popup 的 .popup__hero 同一层。 */
+.options__hero {
   display: flex;
   align-items: center;
   gap: var(--noah-space-3);
-  margin-bottom: var(--noah-space-1);
+  padding: var(--noah-space-4);
+  border-radius: var(--noah-radius-card);
+  background: var(--noah-surface-sunken);
+  box-shadow: 0 0 0 0.5px var(--noah-line);
 }
 
 .options__app-icon {
   flex: 0 0 auto;
   width: 48px;
   height: 48px;
-  border-radius: 10px;
+  border-radius: var(--noah-radius-card);
   box-shadow: 0 0 0 0.5px var(--noah-line-strong);
 }
 
 .options__heading {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -117,6 +123,12 @@ body {
   height: 14px;
   margin: 0;
   accent-color: var(--noah-accent);
+}
+
+/* 主题行图标里的半月：SettingRow 的 deep 规则把 svg 设为 fill:none，这里显式填充回来。 */
+.options__row-icon-fill {
+  fill: currentColor;
+  stroke: none;
 }
 
 .options__code {

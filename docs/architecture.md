@@ -43,7 +43,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow` |
 | 弹窗 | `src/entrypoints/popup/` | 320px 单页：hero + 两项设置 + 更多设置 + 撤销条 |
 | 设置页 | `src/entrypoints/options/` | 640px 整页四组（通用 / 个性化 / 撤销窗口 / 关于），独立标签页打开 |
-| 插件市场 | `src/entrypoints/market/` | 1080px 整页橱窗（`market.html`）：静态数据 + `copy.market.*`，只读设置以跟随主题；从设置页「关于」开新标签打开 |
+| 插件市场 | `src/entrypoints/market/` | 1080px 整页橱窗（`market.html`）：静态数据 + `copy.market.*` + 导航分组 / 搜索筛选（无空结果时显示空态），只读设置以跟随主题；从 popup、设置页 hero / 「关于」、右键菜单开新标签打开 |
 
 ## 3. 消息协议
 
@@ -93,7 +93,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 撤销 | 点 `#undo` | 存储与界面回到改动前的值，状态「已撤销」 |
 | i18n | 读 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json`，断言界面文案取自该表；再静态校验两语 key/占位符/译文一致 | 同一份产物在 `zh-CN` 与 `en-US` 实例下文案变化而结构、`data-value`、稳定 id 不变 |
 | 设置页 | 打开 `options.html`，断言四组控件 + 改撤销时长 | 与 popup 共享同一份设置，改动即时落库 |
-| 插件市场 | 打开 `market.html`，断言轮播 / 入口卡 / 网格数量与分组文案 | 页面只读设置，静态数据不依赖后台状态 |
+| 插件市场 | 打开 `market.html`，断言轮播 / 入口卡 / 网格数量与分组文案，并点导航 + 输入搜索验证筛选与空态 | 页面只读设置，静态数据不依赖后台状态 |
 | 迁移 | 读全量 `chrome.storage.local` | `noah:settings` 无残留 |
 | 重开回读 | 关闭目标后重开 popup | 渲染值等于存储值，状态栏无「读取失败」 |
 | 收尾 | 按运行前快照写回或删除存储键 | 可反复执行，不污染环境 |

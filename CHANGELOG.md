@@ -30,6 +30,7 @@
 - `.gitee/workflows/static-gate.yml`：与 GitHub `static gate` 对等的 Gitee Go 流水线定义（扁平 stages，公共池 `gitee-go`），供控制台建流水线时粘贴；建流水线与公共池可用性仍是待办。
 - i18n（N-13）：`manifest.default_locale` 固定 `zh_CN`，新增 `public/_locales/{zh_CN,en}/messages.json`（各 43 条，键集合与占位符一致）；`src/utils/copy.ts` 由中文常量表改为 `t(key)` → `browser.i18n.getMessage`（缺词条回落中文），模板与组件零改动；`manifest.name` / `description` 改走 `__MSG_extName__` / `__MSG_extDescription__`；右键菜单标题由词条组装；真机脚本改为按 `chrome.i18n.getUILanguage()` 读期望文案并新增 3 项断言（20/20），同一产物在 `en-US` 实例下复验 20/20；单测 43 例。
 - 插件市场整页（N-22）：新增 entrypoint `src/entrypoints/market/`（产物 `market.html`），版式对齐 Edge 扩展市场首页 —— sticky 顶栏（24px 品牌标 + `发现/扩展/主题` 导航 + 30px 搜索框 + 头像 + `⋯`）、横向 `scroll-snap` 轮播 hero（5 张渐变卡 + 圆形左右箭头 + 5 个圆点，滚动反向同步指示器）、三张入口卡、精选扩展 / 精选主题两组四列卡片网格。镜头数据为本地静态橱窗（不发网络请求），文案全部走 `copy.market.*`（26 条新词条，用户数模板 `{count}`）；设置页「关于」组新增「打开插件市场」入口（`#open-market`，`browser.tabs.create`）。真机新增 2 项断言（22/22），`zh-CN` / `en-US` 各跑一轮，原有稳定 id 与 `#theme` 的 `data-value` 不变；产物 150 kB；`docs/ui-spec.md` v1.5。
+- 界面收口（N-23）：四入口去掉占位并统一版式 —— popup 头部「更多设置 · Noah 市场」并列双入口（`.popup__market`，`browser.tabs.create` 打开 `market.html`）；options 头部改沉入层 `.options__hero`（48px 图标 + 标题 + 副标题 + 「Noah 市场」按钮），每行加 18px 线性图标（`SettingRow` 新增 `icon` 插槽，统一 1.4 描边）；右键菜单新增 `noah:market`（打开插件市场）；市场页导航（发现/扩展/主题）与搜索改为真实筛选（`activeTab` + `query`，按名称/作者包含匹配），无结果时显示 `.market__empty`（新词条 `marketEmpty`，共 70 条）。真机扩到 4 项新断言（26/26），`zh-CN` / `en-US` 各跑一轮；`#theme` 的 `data-value` 与全部稳定 id 不变；产物 154 kB；`docs/ui-spec.md` v1.6。
 
 ## [0.1.0] - 2026-12-31
 

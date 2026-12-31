@@ -1,10 +1,13 @@
 <script lang="ts" setup>
-/** 设置行：左侧标题 + 说明，右侧控件（默认插槽）。 */
+/** 设置行：可选 18px 图标 + 标题 + 说明，右侧控件（默认插槽）。 */
 defineProps<{ title: string; hint?: string }>()
 </script>
 
 <template>
   <div class="setting-row">
+    <div v-if="$slots.icon" class="setting-row__icon">
+      <slot name="icon" />
+    </div>
     <div class="setting-row__text">
       <p class="setting-row__title">{{ title }}</p>
       <p v-if="hint" class="setting-row__hint">{{ hint }}</p>
@@ -36,7 +39,25 @@ defineProps<{ title: string; hint?: string }>()
   padding-bottom: 0;
 }
 
+/* 行图标与 popup 的图标行同口径：18px、1.4 描边、secondary 色。 */
+.setting-row__icon {
+  display: flex;
+  flex: 0 0 auto;
+  color: var(--noah-text-dim);
+}
+
+.setting-row__icon :deep(svg) {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .setting-row__text {
+  flex: 1 1 auto;
   min-width: 0;
 }
 

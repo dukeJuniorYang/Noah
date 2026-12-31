@@ -4,7 +4,7 @@ import { copy } from '@/utils/copy'
 import type { SettingsRepository } from './storage'
 
 /**
- * 右键菜单：不引入新权限以外的能力，只有三组动作——总开关、主题、打开设置。
+ * 右键菜单：不引入新权限以外的能力，只有四组动作——总开关、主题、打开设置、打开插件市场。
  *
  * 菜单是「无界面状态」的入口，所以改动直接落库、不提供撤销（撤销只在有 toast 的界面里给）。
  * MV3 的 service worker 每次启动都会重跑注册逻辑，因此统一 removeAll 再建，保证幂等。
@@ -17,6 +17,7 @@ export const CONTEXT_MENU_IDS = {
   themeLight: 'noah:theme:light',
   themeDark: 'noah:theme:dark',
   options: 'noah:options',
+  market: 'noah:market',
 } as const
 
 /** 菜单标题走 `copy`（即当前 locale 的 messages.json），菜单结构本身与语言无关。 */
@@ -27,6 +28,7 @@ const MENU_TITLES = {
   themeLight: copy.popup.themeLight,
   themeDark: copy.popup.themeDark,
   options: copy.menu.openOptions,
+  market: copy.market.openInTab,
 } as const
 
 type ContextType = Parameters<typeof browser.contextMenus.create>[0]['contexts']
@@ -80,6 +82,11 @@ export function buildContextMenus(settings: Settings): MenuItem[] {
       title: MENU_TITLES.options,
       contexts: CONTEXTS,
     },
+    {
+      id: CONTEXT_MENU_IDS.market,
+      title: MENU_TITLES.market,
+      contexts: CONTEXTS,
+    },
   ]
 }
 
@@ -99,7 +106,7 @@ export async function installContextMenus(repository: SettingsRepository): Promi
   }
 }
 
-/** 注册点击处理：总开关 / 主题 / 打开设置；每次改动后按最新设置重建菜单勾选态。 */
+/** 注册点击处理：总开关 / 主题 / 打开设置 / 打开插件市场；每次改动后按最新设置重建菜单勾选态。 */
 export function registerContextMenuHandlers(repository: SettingsRepository): void {
   browser.contextMenus.onClicked.addListener((info) => {
     void handleContextMenuClick(repository, String(info.menuItemId))
@@ -112,6 +119,12 @@ export async function handleContextMenuClick(
 ): Promise<void> {
   if (menuItemId === CONTEXT_MENU_IDS.options) {
     await browser.runtime.openOptionsPage()
+
+    return
+  }
+
+  if (menuItemId === CONTEXT_MENU_IDS.market) {
+    await browser.tabs.create({ url: browser.runtime.getURL('/market.html') })
 
     return
   }

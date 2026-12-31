@@ -173,6 +173,9 @@
   "marketSectionThemes": {
     "message": "Featured themes"
   },
+  "marketEmpty": {
+    "message": "No matching extensions or themes"
+  },
   "marketCardUsers": {
     "message": "{count} users"
   },

@@ -15,7 +15,7 @@
 2. **不存在「必须补的框架功能」**，存在 **6 处「未按官方推荐用法落地」**：图标缺失、无 `srcDir` 结构约定、单测未接 `WxtVitest`、存储未用 `wxt/utils/storage`、无 i18n、开发期无 Edge 浏览器接线（截至 2026-12-31：图标/结构/单测/存储/i18n 已补齐，Edge 回路已由 CDP 装载落地）。
 3. 其中 **图标缺失是唯一的功能性缺陷**（产物 manifest 无 `icons`，商店与浏览器 UI 均无图标）；**单测未接 `WxtVitest` 是最大的工程缺陷**（`@/` 别名不可用、`browser` 靠手写替身而非内存实现）。
 4. 存储换官方 API 会引入**键名迁移**（`noah:settings` → `local:noahSettings`），必须带迁移逻辑，不能直接替换，否则存量设置静默丢失。
-5. 本方案给出 **M1~M4 共 4 个里程碑、15 个任务（N-08~N-22）**，全部为可独立合并的小 PR，每项都有可执行的验收口径。
+5. 本方案给出 **M1~M4 共 4 个里程碑、16 个任务（N-08~N-23）**，全部为可独立合并的小 PR，每项都有可执行的验收口径。
 
 ---
 
@@ -288,7 +288,8 @@ export default defineWebExtConfig({
 > **N-13 i18n 已合入（2026-12-31）**：`zh_CN`（默认）+ `en` 两套词条 43 条，manifest 走 `__MSG_*`，`copy.ts` 改 `t(key)` 查表并回落中文，验证脚本按 locale 读期望值。gate 全绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB。
 > **N-21 popup 版式改造已合入（2026-12-31）**：头部改「个人资料面板」式居中圆形徽标卡（64px 徽标 + 17px 标题 + 13px 问候 + 更多设置蓝链），设置区改 18px 图标列表行；稳定 id 与脚本选择器不变，产物 129 kB。
 >
-> **N-22 插件市场整页已合入（2026-12-31）**：新增 `market.html`，版式对齐 Edge 扩展市场首页（sticky 顶栏 + 搜索、横向轮播 hero、三张入口卡、两组四列卡片网格），数据为本地静态橱窗、文案走 `copy.market.*`；设置页「关于」组加「打开插件市场」入口，真机扩到 22/22，产物 150 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
+> **N-22 插件市场整页已合入（2026-12-31）**：新增 `market.html`，版式对齐 Edge 扩展市场首页（sticky 顶栏 + 搜索、横向轮播 hero、三张入口卡、两组四列卡片网格），数据为本地静态橱窗、文案走 `copy.market.*`；设置页「关于」组加「打开插件市场」入口，真机扩到 22/22，产物 150 kB。
+> **N-23 界面收口已合入（2026-12-31）**：四入口版式统一并去掉占位——popup 头部并列「更多设置 · Noah 市场」、options 换沉入层 hero（含市场按钮）且每行加 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索改真实筛选并带空态；真机扩到 26/26、词条 70 条、产物 154 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -310,6 +311,7 @@ export default defineWebExtConfig({
 | N-20 | 界面重设计 | popup 重做（32px 图标 + hero + 两项 + 更多设置 + 撤销条）、options 整页四组（48px 图标 + 四卡）、右键菜单（启用/主题/打开设置）、macOS 系统设计令牌与尺寸规范（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
 | N-21 | popup 版式改造（个人资料面板式） | 头部改居中圆形徽标卡（64px 圆形图标 + 17px 标题 + 13px 问候 + 「更多设置」蓝链），设置区改 18px 线性图标 + 标签 + 右侧控件（行高 40、hairline 分隔），新增令牌 `--noah-surface-sunken` | 稳定 id 与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；`docs/ui-spec.md` v1.4 | N-20 | 完成 |
 | N-22 | 插件市场整页（Edge 扩展市场版式） | 新增 entrypoint `src/entrypoints/market/`（产物 `market.html`）：sticky 顶栏（品牌 + 发现/扩展/主题导航 + 搜索 + 头像）、横向 scroll-snap 轮播 hero（5 卡 + 圆形箭头 + 5 圆点）、三张入口卡、两组四列卡片网格；数据为本地静态橱窗，文案全部走 `copy.market.*`（新增 26 条词条，用户数模板 `{count}`）；options「关于」组加「打开插件市场」入口 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增「market 页渲染完整」「market 文案取自当前 locale」）；原有稳定 id 与 `#theme` 的 `data-value` 不变；`docs/ui-spec.md` v1.5 | N-20 / N-13 | 完成 |
+| N-23 | 界面收口（占位改真实、版式统一） | 四处补齐：popup 头部加「插件市场」文字链（与「更多设置」并列）、options 头部改沉入层 `.options__hero`（含「Noah 市场」按钮）且每行加 18px 图标（`SettingRow` 新增 `icon` 插槽）、右键菜单加 `noah:market`、市场页导航与搜索由占位改真实筛选（`activeTab` + `query` + `.market__empty` 空态） | gate 绿、43 单测；真机 zh-CN 26/26 与 en-US 26/26（新增 4 项）；`#theme` 的 `data-value` 与全部稳定 id 不变；`docs/ui-spec.md` v1.6 | N-20 / N-21 / N-22 | 完成 |
 
 ### M3 验证与分发（R-13 ~ R-14）
 

@@ -173,6 +173,9 @@
   "marketSectionThemes": {
     "message": "精选主题"
   },
+  "marketEmpty": {
+    "message": "没有匹配的扩展或主题"
+  },
   "marketCardUsers": {
     "message": "{count} 位用户"
   },
