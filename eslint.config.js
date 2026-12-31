@@ -14,6 +14,19 @@ export default tseslint.config(
     },
   },
   {
+    // Node 侧验证脚本：不在扩展运行时里，只认 Node 与浏览器提供的全局。
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        fetch: 'readonly',
+        WebSocket: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
+  {
     // 分层边界：core 是纯函数层，不得依赖宿主（wxt / browser）与适配层。
     files: ['src/core/**/*.ts'],
     rules: {

@@ -1,6 +1,6 @@
 # 架构与分层
 
-> 状态：框架层已落地（2026-12-31），业务切片尚未开始。
+> 状态：框架层已落地并经真机验证（2026-12-31），业务切片尚未开始。
 > 决策依据：`docs/decisions/0001-技术栈与仓结构.md`；门禁口径见 `docs/local-dev-general-plan.md` §3.2。
 
 ## 1. 分层与依赖方向
@@ -62,3 +62,26 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 2. 外部依赖（storage、消息、网络）→ 先定端口接口，再在 `src/runtime/` 写适配器，替身放 `tests/`。
 3. 界面与接线 → `entrypoints/`，不写业务判断。
 4. 每层改动都要过 `npm run gate`；新增依赖需过许可证口径（宽松许可）。
+
+## 6. 真机验证
+
+单元层证据（`npm run test`）只覆盖纯函数与内存替身，跨进程的 `popup → background → chrome.storage` 必须另证。该验证由 `scripts/verify-extension.mjs` 承担，入口 `npm run verify:extension`。
+
+流程与判定：
+
+| 环节 | 做法 | 判定依据 |
+| --- | --- | --- |
+| 装载 | CDP `Extensions.loadUnpacked` 指向 `.output/chrome-mv3` | 返回扩展 ID 即装载成功 |
+| 打开 | `Target.createTarget` 打开 `chrome-extension://<id>/popup.html` | 页面里 `#greeting` / `#theme` 存在 |
+| 初始值 | 读 DOM 与 `chrome.storage.local` 快照 | 渲染与已有存储一致；存储为空时走默认值 |
+| 出站链路 | 页内 `chrome.runtime.sendMessage({ type: 'ping' })` | 收到 `{ ok: true, data: { pong } }` |
+| 写链路 | 派发 `change` 事件改主题、改勾选 | 状态栏「已保存」且存储字段随之变化 |
+| 重开回读 | 关闭目标后重开 popup | 渲染值等于存储值，状态栏无「读取失败」 |
+| 收尾 | 按运行前快照写回或删除存储键 | 可反复执行，不污染环境 |
+
+两条硬约束：
+
+- Edge 159 起忽略 `--load-extension`（配置文件的 `extensions.settings` 为空即证据），必须用 `--enable-unsafe-extension-debugging` 走 CDP 装载。
+- 默认值口径不在脚本里重复断言，只认 `src/core/settings.ts` 的 `DEFAULT_SETTINGS` 与 `tests/settings.test.ts`。
+
+`src/core` 仍是纯函数层：验证脚本放在 `scripts/`，属 Node 侧工具，不进入扩展运行时，也不参与 `src/**` 的边界规则。
