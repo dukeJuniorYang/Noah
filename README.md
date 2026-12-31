@@ -79,7 +79,7 @@ npm run check:artifacts
 
 门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言。CI 复跑同一入口，不另写判断。
 
-`check:artifacts` 查的是产物本身而不是源码：manifest 结构（MV3/MV2 差异、gecko id）、权限集合恰为 `storage` + `contextMenus`、五尺寸图标、双语词条键集、包体与 zip 阈值（单文件 < 100 kB、包体 < 200 kB、zip < 100 kB），以及两条回归守卫——产物里不得再出现 `bookmarks` 权限或 `chrome_url_overrides`（N-24 新标签页已回退）。
+`check:artifacts` 查的是产物本身而不是源码：manifest 结构（MV3/MV2 差异、gecko id）、权限集合恰为 `storage` + `contextMenus`、五尺寸图标、双语词条键集、包体与 zip 阈值（单文件 < 100 kB、包体 < 200 kB、zip < 100 kB），以及两条回归守卫——产物不接管新标签页：不含 `bookmarks` 权限与 `chrome_url_overrides`。
 
 `lint` 依赖 `wxt prepare` 生成的 `.wxt/eslint-auto-imports.mjs`（WXT 自动导入的全局声明：`browser`、`defineBackground`、Vue 的 `ref` / `computed` 等）。首次拉仓库先 `npm install`（会触发 `prepare`），否则 lint 会因缺这个文件直接失败——这也是 CI 在 `npm ci` 之后显式再跑一次 `npm run prepare` 的原因。
 

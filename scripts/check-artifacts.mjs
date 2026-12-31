@@ -20,7 +20,7 @@ const DEFAULT_OUTPUT = '.output'
 
 /** 与 `wxt.config.ts` 的 permissions 保持一致的权威集合；多一个或少一个都算回归。 */
 const EXPECTED_PERMISSIONS = ['storage', 'contextMenus']
-/** N-24 新标签页已回退；这两个键再出现说明有人把接管新标签页的改动带回产物。 */
+/** 方案明确不接管新标签页；这两个键出现说明有人把覆盖入口带回了产物。 */
 const FORBIDDEN_MANIFEST_KEYS = ['chrome_url_overrides']
 const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128']
 const EXPECTED_LOCALES = ['en', 'zh_CN']
@@ -211,13 +211,9 @@ function checkManifest(bundleDir, target, pkg, report) {
     `permissions 恰为 [${EXPECTED_PERMISSIONS.join(', ')}]`,
     `实际 [${permissions.join(', ') || '空'}]`,
   )
-  report.expect(
-    scope,
-    !(manifest.permissions ?? []).includes('bookmarks'),
-    '未重新引入 bookmarks 权限（N-24 已回退）',
-  )
+  report.expect(scope, !(manifest.permissions ?? []).includes('bookmarks'), '不含 bookmarks 权限')
   for (const key of FORBIDDEN_MANIFEST_KEYS) {
-    report.expect(scope, manifest[key] === undefined, `不含 ${key}（新标签页接管已回退）`)
+    report.expect(scope, manifest[key] === undefined, `不含 ${key}（不接管新标签页）`)
   }
 
   const popup = manifest.action?.default_popup ?? manifest.browser_action?.default_popup
