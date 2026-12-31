@@ -35,6 +35,7 @@ const {
   summaryOf,
   localizedText,
   capabilityLabel,
+  injectState,
 } = usePlugins()
 
 onMounted(async () => {
@@ -420,11 +421,25 @@ function versionOf(view: PluginView): string {
               :key="capability.kind"
               class="market__detail-capability"
               :data-kind="capability.kind"
+              :data-inject-state="capability.kind === 'inject' ? injectState(selected) : undefined"
             >
               <span class="market__detail-capability-name">
                 {{ capabilityLabel(capability.kind) }}
               </span>
-              <span v-if="capabilityTitle(capability)" class="market__detail-capability-meta">
+              <span
+                v-if="capability.kind === 'inject' && injectState(selected) !== 'none'"
+                class="market__detail-capability-state"
+                :data-inject-flag="injectState(selected)"
+              >
+                {{
+                  injectState(selected) === 'ready'
+                    ? copy.market.detail.injectReady
+                    : injectState(selected) === 'pending'
+                      ? copy.market.detail.injectPending
+                      : copy.market.detail.injectUnsupported
+                }}
+              </span>
+              <span v-else-if="capabilityTitle(capability)" class="market__detail-capability-meta">
                 {{ capabilityTitle(capability) }}
               </span>
             </li>

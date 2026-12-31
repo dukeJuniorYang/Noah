@@ -1020,6 +1020,43 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* 注入能力的状态胶囊：待授权要有可辨识的「未就绪」色，已授权才回到常规强调色。
+   用同一套胶囊底形，只有前景色和描边随状态变，避免详情页出现三种圆角。 */
+.market__detail-capability-state {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--noah-font-ui);
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.market__detail-capability-state[data-inject-flag='pending'] {
+  border-color: rgba(255, 176, 92, 0.5);
+  background: rgba(255, 176, 92, 0.16);
+  color: #ffc178;
+}
+
+/* 亮色底上橙字对比不够，改用深琥珀前景 + 更淡的底，保持「未就绪」的语义色不变。 */
+:root[data-theme='light'] .market__detail-capability-state[data-inject-flag='pending'] {
+  border-color: rgba(197, 106, 12, 0.42);
+  background: rgba(255, 176, 92, 0.26);
+  color: #a35b06;
+}
+
+.market__detail-capability-state[data-inject-flag='ready'] {
+  background: color-mix(in srgb, var(--noah-accent) 22%, transparent);
+  color: var(--md-ink);
+}
+
+.market__detail-capability-state[data-inject-flag='unsupported'] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--md-ink-dim);
+}
+
 .market__detail-api-meta {
   margin-left: auto;
   overflow: hidden;
