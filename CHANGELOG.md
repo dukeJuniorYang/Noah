@@ -15,6 +15,7 @@
 - ESLint 为 `scripts/**/*.mjs` 补 Node 全局声明，验证脚本不参与扩展运行时与 `src/core` 边界规则。
 - 远端协作配置：Issue 表单模板（任务 / 缺陷 / 关闭空 Issue）与四组共 15 个标签（`type` / `area` / `stage` / `status`），标签口径记入 roadmap 第 6 节。
 - 依赖升级：`actions/upload-artifact` 4 → 7、`actions/setup-node` 4 → 7（Dependabot PR #1 / #2，`static gate` 绿后合并）。
+- `.gitee/workflows/static-gate.yml`：与 GitHub `static gate` 对等的 Gitee Go 流水线定义（扁平 stages，公共池 `gitee-go`），供控制台建流水线时粘贴；建流水线与公共池可用性仍是待办。
 
 ## [0.1.0] - 2026-12-31
 
