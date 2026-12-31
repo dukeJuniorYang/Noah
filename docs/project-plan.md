@@ -102,7 +102,7 @@ Noah/
 | 结构 | 约定目录 / `srcDir` | `src/core` `src/runtime` 非约定目录，无 `components/composables/utils` | **启用 `srcDir: 'src'`** 并建约定目录（§11-1 可改选扁平） | P1 |
 | 存储 | `defineItem` + version/migrations/watch | 手写读写 + 手动归一 | **换 `wxt/utils/storage`** + 键迁移 | P1 |
 | 开发回路 | `web-ext` 自动开 Edge | 手动开浏览器 + CDP 装载 | **加 `web-ext.config.ts`（gitignore）+ `dev:edge`** | P1 |
-| i18n | `default_locale` + `_locales` | 中文硬编码在 `App.vue` | **启用 zh_CN 为默认，预留 en** | P2 |
+| i18n | `default_locale` + `_locales` | 中文硬编码在 `App.vue` | **启用 `zh_CN` 为默认，同步提供 en**（N-13） | P2 |
 | 协议 | 用社区封装 | 自研三型协议 | **保留**，写明切换触发条件 | — |
 | 多浏览器 | `import.meta.env.BROWSER` 分支 | 未使用 | 在背景/初始化处按需引入，暂无分支需求 | P3 |
 | 发布 | `zip -b firefox` sources、`wxt submit` | 仅 chrome zip | **加 `zip:firefox`**；submit 待账号密钥 | P2 |
@@ -280,7 +280,7 @@ export default defineWebExtConfig({
 ## 7. 里程碑与任务台账
 
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
-> **当前进度（2026-12-31）**：M1 的 N-08 已完成并合入（`srcDir: 'src'`、`@/` 别名、约定目录就位）；N-09~N-11 待办。
+> **当前进度（2026-12-31）**：M1 已合入 N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标，manifest 已有 `icons`）、N-11（`WxtVitest` + `fakeBrowser`，20 测）；仅剩 N-10（Edge 开发回路，需交互验证 HMR）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -413,7 +413,9 @@ npm run build; npm run verify:extension
 - A（已采用，N-08 落地）：`srcDir: 'src'`，全部源码收 `src/`，贴官方语义、层次集中。
 - B（不再采用，留档）：不加 `srcDir`，`entrypoints/` 留根，`components/composables/utils` 建根，`src/` 只放 core/runtime。
 
-**11-2 i18n 默认语言**：`zh_CN`（推荐，现有文案即中文）还是 `en`（国际化惯例）。选 en 会让当前 popup 中文文案在英文系统变英文，需同步改验证脚本期望。
+**11-2 i18n 默认语言 —— 已拍板：`zh_CN`**
+- `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
+- 验证脚本的期望文案从 `public/_locales/zh_CN/messages.json` 读取，不硬编码中文，避免加 en 后假失败。
 
 **11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
 
