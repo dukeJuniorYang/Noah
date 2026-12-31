@@ -8,7 +8,7 @@
 | --- | --- |
 | [`project-plan.md`](project-plan.md) | **主方案（v2.0, 2026-12-31）**：按 WXT 官方文档重制的 Noah 专属方案——现状基线、官方口径 14 条、差距清单、需求台账、目标架构、M1~M4 任务台账、门禁与验收、执行顺序、风险、待拍板 |
 | [`local-dev-general-plan.md`](local-dev-general-plan.md) | 通用开发方案（跨项目方法论基线）：托管选型、仓库结构与元文件、许可路线、门禁分层、台账与 Issue 拆分、AI Agent / 虚拟桌面项目流程、工程化收口、交付清单、模板索引 |
-| [`ui-spec.md`](ui-spec.md) | **界面与交互规格（v1.0, 2026-12-31）**：三入口信息架构、深蓝紫设计令牌、popup/options/右键菜单交互细则、撤销状态机、数据模型、稳定 id 契约、落点清单与验收 |
+| [`ui-spec.md`](ui-spec.md) | **界面与交互规格（v1.1, 2026-12-31）**：三入口信息架构、Apple keynote 中性黑银 + Apple 蓝设计令牌（MacDock 配色 / 亮色取 macOS 系统配色）、图标、popup/options/右键菜单交互细则、撤销状态机、数据模型、稳定 id 契约、落点清单与验收 |
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分、M0 收尾清单、任务台账与暂缓边界 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |

@@ -54,7 +54,7 @@ function onChange(event: Event): void {
   padding: 3px;
   border: 1px solid var(--noah-line);
   border-radius: var(--noah-radius-pill);
-  background: var(--noah-surface-hover);
+  background: var(--noah-fill);
   transition:
     background 120ms ease,
     border-color 120ms ease;

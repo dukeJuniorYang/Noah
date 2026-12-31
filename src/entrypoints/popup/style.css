@@ -1,4 +1,5 @@
-/* popup 页面级布局；颜色与间距全部走 tokens.css 的 --noah-* 变量。 */
+/* popup 页面级布局；颜色与间距全部走 tokens.css 的 --noah-* 变量。
+   视觉基线取自 MacDock 的 Apple keynote：纯黑底 + 深灰卡面 + 玻璃内高光 + Apple 蓝强调。 */
 
 body {
   width: 320px;
@@ -17,27 +18,29 @@ body {
   flex-direction: column;
   gap: var(--noah-space-1);
   padding: var(--noah-space-4);
+  border: 1px solid var(--noah-line);
   border-radius: var(--noah-radius-md);
   background:
-    radial-gradient(120% 120% at 0% 0%, var(--noah-accent-soft), transparent 70%),
+    radial-gradient(130% 120% at 0% 0%, var(--noah-glass-hover), transparent 72%),
     var(--noah-surface);
-  box-shadow: var(--noah-shadow-card);
+  box-shadow: var(--noah-shadow-card), var(--noah-inner-highlight);
 }
 
 .popup__brand {
   margin: 0;
-  color: var(--noah-accent-strong);
+  color: var(--noah-champagne);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .popup__greeting {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.4;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   word-break: break-word;
 }
 
@@ -49,6 +52,7 @@ body {
   border: 1px solid var(--noah-line);
   border-radius: var(--noah-radius-md);
   background: var(--noah-surface);
+  box-shadow: var(--noah-inner-highlight);
 }
 
 .popup__row {
