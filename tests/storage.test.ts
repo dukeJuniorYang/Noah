@@ -1,58 +1,47 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeBrowser } from 'wxt/testing/fake-browser'
 
-import { DEFAULT_SETTINGS } from '../src/core/settings'
-import {
-  createSettingsRepository,
-  SETTINGS_STORAGE_KEY,
-  type StorageAreaLike,
-} from '../src/runtime/storage'
+import { DEFAULT_SETTINGS } from '@/core/settings'
+import { createBrowserSettingsRepository, SETTINGS_STORAGE_KEY } from '@/runtime/storage'
 
-/** 内存替身：外部依赖一律用替身，不碰真实 browser API。 */
-function createFakeArea(initial: Record<string, unknown> = {}): StorageAreaLike & {
-  store: Record<string, unknown>
-} {
-  const store: Record<string, unknown> = { ...initial }
-
-  return {
-    store,
-    async get(key: string) {
-      return { [key]: store[key] }
-    },
-    async set(items: Record<string, unknown>) {
-      Object.assign(store, items)
-    },
-  }
+/**
+ * 走官方测试环境：`WxtVitest()` 用 `@webext-core/fake-browser` 提供内存版 `browser`，
+ * 因此这里测的是真实适配器 `createBrowserSettingsRepository`，不再手写存储替身。
+ */
+function createRepo() {
+  return createBrowserSettingsRepository()
 }
 
-describe('createSettingsRepository', () => {
-  it('空存储读回默认设置', async () => {
-    const repo = createSettingsRepository(createFakeArea())
+describe('createBrowserSettingsRepository（fakeBrowser 内存实现）', () => {
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
 
-    await expect(repo.read()).resolves.toEqual(DEFAULT_SETTINGS)
+  it('空存储读回默认设置', async () => {
+    await expect(createRepo().read()).resolves.toEqual(DEFAULT_SETTINGS)
   })
 
   it('脏数据读回时逐项收敛', async () => {
-    const repo = createSettingsRepository(
-      createFakeArea({ [SETTINGS_STORAGE_KEY]: { enabled: 'yes', theme: 'dark' } }),
-    )
+    await fakeBrowser.storage.local.set({
+      [SETTINGS_STORAGE_KEY]: { enabled: 'yes', theme: 'dark' },
+    })
 
-    await expect(repo.read()).resolves.toEqual({
+    await expect(createRepo().read()).resolves.toEqual({
       ...DEFAULT_SETTINGS,
       theme: 'dark',
     })
   })
 
   it('写入前归一，并把结果落库', async () => {
-    const area = createFakeArea()
-    const repo = createSettingsRepository(area)
-
-    const written = await repo.write({
+    const written = await createRepo().write({
       enabled: false,
       theme: 'neon' as never,
       greetingName: '  Ada  ',
     })
 
     expect(written).toEqual({ enabled: false, theme: DEFAULT_SETTINGS.theme, greetingName: 'Ada' })
-    expect(area.store[SETTINGS_STORAGE_KEY]).toEqual(written)
+    await expect(fakeBrowser.storage.local.get(SETTINGS_STORAGE_KEY)).resolves.toEqual({
+      [SETTINGS_STORAGE_KEY]: written,
+    })
   })
 })
