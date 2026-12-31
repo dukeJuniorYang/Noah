@@ -179,6 +179,60 @@
   "marketCardUsers": {
     "message": "{count} users"
   },
+  "marketBadgeInstalled": {
+    "message": "Installed"
+  },
+  "marketBadgeDisabled": {
+    "message": "Disabled"
+  },
+  "marketFilterInstalled": {
+    "message": "Installed only"
+  },
+  "marketInstalledEmpty": {
+    "message": "No plugins installed yet"
+  },
+  "marketDetailVersion": {
+    "message": "Version"
+  },
+  "marketDetailAuthor": {
+    "message": "Author"
+  },
+  "marketDetailCapabilities": {
+    "message": "Capabilities"
+  },
+  "marketDetailPermissions": {
+    "message": "Permission notice"
+  },
+  "marketActionInstall": {
+    "message": "Install"
+  },
+  "marketActionEnable": {
+    "message": "Enable"
+  },
+  "marketActionDisable": {
+    "message": "Disable"
+  },
+  "marketActionUninstall": {
+    "message": "Uninstall"
+  },
+  "marketCapabilityTheme": {
+    "message": "Theme colors"
+  },
+  "marketCapabilityCommand": {
+    "message": "Menu command"
+  },
+  "marketCapabilityWidget": {
+    "message": "Desktop widget"
+  },
+  "marketCapabilityInject": {
+    "message": "Page injection"
+  },
+  "marketPermissionHostAll": {
+    "message": "Reads and modifies page content"
+  },
+  "optionsInstalledCount": {
+    "message": "{count} plugins installed"
+  },
   "marketSlideOneTitle": {
     "message": "Focus reading"
   },

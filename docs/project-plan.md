@@ -338,7 +338,7 @@ export default defineWebExtConfig({
 | --- | --- | --- | --- | --- | --- |
 | M5-1 | 清单与模型 | 新增 `src/core/plugins.ts`（清单校验 + 状态机 + 视图投影 + 过滤）与 `src/data/plugins.json`（12 条，四类能力全覆盖）；注入资源落 `public/plugins/` | `tests/plugins.test.ts` 30 例：内置清单 12 条全合法、8 类反例、4 转移 × 幂等、no-op 不写、孤儿记录丢弃、三态过滤；gate 绿 | — | 完成 |
 | M5-2 | 存储与协议 | `local:noahPlugins` 仓储（`createPluginRepository`）+ `plugins/get` / `plugins/action` 两型消息 + background 分发；`check-artifacts` 加四条守卫（清单已内联、注入资源落包、不含 `scripting` / host 权限 / `content_scripts`），包体上限 220 → 240 kB | `tests/plugin-storage.test.ts` 11 例（空库全 available、安装落库、重复安装 no-op 不重写 installedAt、停启、卸载清记录、未知 id 不写、孤儿丢弃、不影响 `noahSettings`、列表顺序稳定、多插件互不干扰）+ `tests/protocol.test.ts` 新增 2 例；负例实测：移走注入资源、往 manifest 塞 `scripting` 各报 1/2 项失败 | M5-1 | 完成 |
-| M5-3 | 市场详情与装删 | market 卡片读真实视图 + 状态徽章 + 详情抽屉 + 四个动作按钮 + 已安装筛选；options 加「已安装 N 个」 | 真机新增 6 项；zh/en 各一轮 | M5-2 | 待做 |
+| M5-3 | 市场详情与装删 | market 卡片读真实视图（12 张，扩展 8 + 主题 4）+ 右上角状态徽章 + 详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 / 主按钮随状态切换 + 卸载）+ 「只看已安装」筛选与双空态；options 加「已安装插件 N 个」并深链 `market.html?installed=1` | 真机 31 → 37 项（市场段 6 项 + options 1 项），zh/en 各一轮全绿；词条 83 → 101；包体 233.5 kB ≤ 240（余量 6.5 kB） | M5-2 | 完成 |
 | M5-4 | 能力：主题 + 命令 | token 覆盖应用/撤销；右键菜单按启用态动态注册 | 启用主题后四页 accent 变化、停用恢复；菜单项随状态出现/消失 | M5-3 | 待做 |
 | M5-5 | 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件 | M5-4 | 待做 |
 | M5-6 | 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前后状态区分；停用注销干净；`check-artifacts` 权限白名单同步 | M5-5 | 待做 |

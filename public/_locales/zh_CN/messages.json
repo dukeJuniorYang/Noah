@@ -179,6 +179,60 @@
   "marketCardUsers": {
     "message": "{count} 位用户"
   },
+  "marketBadgeInstalled": {
+    "message": "已安装"
+  },
+  "marketBadgeDisabled": {
+    "message": "已停用"
+  },
+  "marketFilterInstalled": {
+    "message": "只看已安装"
+  },
+  "marketInstalledEmpty": {
+    "message": "还没有安装任何插件"
+  },
+  "marketDetailVersion": {
+    "message": "版本"
+  },
+  "marketDetailAuthor": {
+    "message": "作者"
+  },
+  "marketDetailCapabilities": {
+    "message": "能力"
+  },
+  "marketDetailPermissions": {
+    "message": "权限提示"
+  },
+  "marketActionInstall": {
+    "message": "安装"
+  },
+  "marketActionEnable": {
+    "message": "启用"
+  },
+  "marketActionDisable": {
+    "message": "停用"
+  },
+  "marketActionUninstall": {
+    "message": "卸载"
+  },
+  "marketCapabilityTheme": {
+    "message": "主题配色"
+  },
+  "marketCapabilityCommand": {
+    "message": "右键命令"
+  },
+  "marketCapabilityWidget": {
+    "message": "桌面小组件"
+  },
+  "marketCapabilityInject": {
+    "message": "页面注入"
+  },
+  "marketPermissionHostAll": {
+    "message": "会读取并修改网页内容"
+  },
+  "optionsInstalledCount": {
+    "message": "已安装插件 {count} 个"
+  },
   "marketSlideOneTitle": {
     "message": "专注阅读"
   },

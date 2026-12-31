@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.9，2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v2.0，2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -240,16 +240,25 @@
 | `#undo-seconds` | options | 时长 radio 容器，内部 `input[value="3|5|10"]` | 读选中值、点击切换 |
 | `#version` | options | 版本文本 | 非空且等于 `package.json` 版本 |
 | `#open-market` | options | 「打开插件市场」按钮 | 可点，开新标签加载 `market.html` |
-| `.options__hero` / `.options__hero .options__button` / `.setting-row__icon svg` | options | 沉入层头部 / 头部「Noah 市场」按钮 / 每行 18px 图标（8 个） | hero 存在 + 按钮文案 = `marketName` + 图标数 8 |
+| `.options__hero` / `.options__hero .options__button` / `.setting-row__icon svg` | options | 沉入层头部 / 头部「Noah 市场」按钮 / 每行 18px 图标（9 个，含「已安装」行） | hero 存在 + 按钮文案 = `marketName` + 图标数 9 |
+| `#installed-count` | options | 「关于 → 已安装」右侧按钮，文案 = `已安装插件 {count} 个` | 计数与 `plugins/get` 的同源记录数一致；点击开 `market.html?installed=1` |
 | `.market__brand-name` | market | 品牌字（`Noah 市场` / `Noah Market`） | 页面已渲染 + 文案取自当前 locale（与 `marketName` 比对） |
 | `.market__tab` | market | 导航三项（顺序：发现 → 扩展 → 主题），当前项带 `.market__tab--active` | 文案取自当前 locale + 点击后分组切换 |
 | `.market__search-input` | market | 搜索框（`v-model`） | 读 `placeholder`（`marketSearchPlaceholder`）+ 输入后过滤生效 |
-| `.market__empty` | market | 无结果提示（仅筛选为空时存在） | 文案 = `marketEmpty`，清空搜索后消失 |
+| `.market__empty` | market | 无结果提示（仅筛选为空时存在） | 常规文案 = `marketEmpty`；「只看已安装」且无记录时 = `marketInstalledEmpty`；清空筛选后消失 |
 | `.hero-card__title` / `.hero-card__cta` | market | 轮播卡标题（5 个）/ 「查看详情」按钮 | 数量与文案断言 |
 | `.market__dot` | market | 圆点指示器（5 个），选中项带 `.market__dot--active` | 数量 + 首屏选中索引 0 |
 | `.shortcut__title` | market | 入口卡标题（3 个） | 数量断言 |
-| `.market__section-title` / `.market__grid` / `.market__section[data-section]` | market | 分组标题（2 个）/ 卡片网格容器 / 分组容器（`extensions` 或 `themes`） | 分组文案 + 每组卡片数（4,4）+ 导航切换后的分组 id |
-| `.ext-card__name` / `.ext-card__sub` | market | 卡片名称（8 个）/ 「作者 · 用户数」副行 | 数量 + 用户数模板取自文案表 |
+| `.market__section-title` / `.market__grid` / `.market__section[data-section]` | market | 分组标题（2 个）/ 卡片网格容器 / 分组容器（`extensions` 或 `themes`） | 分组文案 + 每组卡片数（扩展 8 / 主题 4，发现页 `8,4`）+ 导航切换后的分组 id |
+| `.ext-card__name` / `.ext-card__sub` | market | 卡片名称（12 个）/ 「作者 · 用户数」副行 | 数量 + 用户数模板取自文案表 |
+| `.ext-card[data-plugin][data-state]` | market | 卡片本体，数据属性给出清单 id 与 `available|enabled|disabled` | 读安装态；卡片 `role=button`，点击/回车/空格开详情 |
+| `.market__badge`（停用态追加 `.market__badge--off`） | market | 卡片右上角安装态角标，仅在装过时渲染 | 数量等于已安装数；文案 = `marketBadgeInstalled` / `marketBadgeDisabled` |
+| `.market__filter-installed` / `.market__filter-count` | market | 顶栏「只看已安装」胶囊 + 计数徽标，激活态追加 `--on` | 点击后卡片集合只剩已安装项；`--on` 类表示当前是否激活 |
+| `.market__detail` / `.market__detail-scrim` / `.market__detail-panel` | market | 详情抽屉（同页固定层）/ 遮罩 / 玻璃面板 | 点卡片后出现；`Esc`、遮罩点击、`.market__detail-close` 三条关闭路径 |
+| `.market__detail-name` / `.market__detail-fact dd` | market | 详情标题 / 版本与作者的取值 | 标题 = 被点卡片名；版本形如 `v2.0.1` |
+| `.market__detail-capability[data-kind]` / `.market__detail-permission` | market | 能力四行（`theme|command|widget|inject`）/ 权限提示行 | 能力 kind 顺序取自清单；`host:*` 显示为 `marketPermissionHostAll` |
+| `.market__detail-action`（带 `data-action`，卸载为 `--ghost`） | market | 详情主按钮 + 卸载按钮 | `data-action` 随状态在 `install|enable|disable` 间切换；点击后角标与按钮同步翻转 |
+| `.market__notice` | market | 后台或存储失败时的红色提示条 | 失败原因可见（读文案非空） |
 | `.newtab__brand` / `.newtab__menu-item` | newtab | 菜单栏品牌字 / 4 个菜单项（顺序：聚焦 → 启动台 → 市场 → 设置） | 页面已渲染 + 文案取自当前 locale（`newtabSpotlight` / `newtabSettings`） |
 | `.newtab__clock-date` / `.newtab__clock-time` | newtab | 菜单栏日期 / 时间 | 时间为 `hh:mm`、日期非空 |
 | `.newtab__widget` | newtab | 桌面小组件（2 个：时钟、专注） | 数量断言 |
@@ -369,3 +378,30 @@
 悬停行为口径（2026-12-31 实测，取脚本 stdout）：基准 48px，悬停项 79px（≈1.65 峰值），邻居依次被推开 49 / 52 / 60 / 73px，标签 `Gitee` 宽 118px，Dock 右缘 1214、视口 1512。截图里的鱼眼放大在 CDP 设过 `Emulation.setDeviceMetricsOverride` 后会被状态重置吃掉，**验证程序坞悬停看脚本打印的 `hover {...}` 行，不要只看 PNG**。
 
 稳定选择器不变：`.newtab__dock-label` / `.newtab__spotlight-row` / `.md-wall*` 的名字与层级都没改，`check-artifacts` 与真机 31 项断言沿用，本轮无新增断言。popup / options / market 只受壁纸云带影响（三页同样读 `.md-wall`），版式与玻璃浓度未动，复拍确认无回归。
+
+## 14. 插件市场详情与装删（v2.0）
+
+M5-1 / M5-2 落地了清单模型与存储协议，但市场页仍是写死的静态橱窗（`FEATURED` 4 项 + `THEMES` 4 项，字段只有 `name` / `author` / `users` / `tone` / `mark`，不可点击）。§14 记录 M5-3 把它换成 `plugins/get` 的真实视图，并补齐详情抽屉与装删回路。
+
+| 落点 | 改法 | 依据 |
+| --- | --- | --- |
+| 数据源 | `market/App.vue` 删掉两组写死数据，改 `usePlugins()`（`src/composables/usePlugins.ts`）+ `filterPlugins` | 界面不许自己拼 records（`docs/plugin-system.md` §7），单一数据源在后台 |
+| 分组 | 发现页两组都出（扩展 8 + 主题 4），扩展 / 主题页只出本组，组内保持清单原序 | 清单原序即策展序，不再人工排序 |
+| 安装态角标 `.market__badge` | 卡片右上角胶囊，`state !== 'available'` 才渲染：启用态 `rgba(255,255,255,.3)`，停用态 `.market__badge--off` 降到 `.14` + `--md-ink-dim` | 角标只做「装过没有」的二值提示，形态不变只变深浅，卡片上不再出现第二种形状 |
+| 已安装筛选 | 顶栏搜索框右侧胶囊 `.market__filter-installed`（计数徽标 `.market__filter-count`）；激活态 `.market__filter-installed--on` 换实心白底 + 深字 + `0 2px 8px rgba(0,0,0,.2)`，徽标同步反色为 `rgba(0,0,0,.1)` | 首版激活态只把白底从 `.16` 提到 `.34`，暗色截图对比几乎看不出差异；改实心后未激活/激活是明确的二值 |
+| 详情抽屉 `.market__detail` | 同页 `position: fixed` 覆盖层：`.market__detail-scrim`（`rgba(8,10,14,.46)` + `blur(8px)`）+ `.market__detail-panel`（560 宽 / 22 圆角 / `max-height: calc(100vh - 72px)` 内部滚动） | 市场是整页入口，导航到详情页会丢掉搜索词与滚动位置；抽屉留在同页 |
+| 面板双层底 | `background: linear-gradient(180deg, var(--md-fill-top), var(--md-fill-bottom)), rgba(20,22,28,.46)` + `backdrop-filter: blur(30px) saturate(130%) brightness(1.02)` | 单层玻璃渐变时，背后四张彩色封面会把能力列表染成绿/紫渐变（实测第一版就是这样）；压一层中性底并降饱和后回到灰玻璃 |
+| 详情内容 | 封面（复用 `.ext-card__cover` 的 tone 渐变）+ 名称 / 「作者 · 用户数」+ 双语简介 + 版本与作者两格 + 能力四行（`.market__detail-capability[data-kind]`，command/widget 右侧给本地化标题）+ 权限提示 + 主按钮 `.market__detail-action` + 卸载 ghost | 一期四类能力只声明不执行（`docs/plugin-system.md` §4），详情负责把「声明了什么」讲清楚 |
+| 主按钮状态机 | `primaryActionOf()`：`available → install` / `disabled → enable` / `enabled → disable`；装过才出现卸载 | 与 `applyPluginAction` 的转移表一一对应，界面不自己判状态 |
+| 深链 | 设置页「已安装插件 N 个」（`#installed-count`）用 `market.html?installed=1` 打开，market 侧 `onMounted` 读 `location.search` 置 `installedOnly` | 少一次点击；参数只做一次性意图，不进 URL 状态机 |
+| 键位与关闭 | `Esc`（window keydown）、遮罩点击、`.market__detail-close` 三条路径 | 详情是模态层，三种关闭都要有 |
+| 失败提示 | `.market__notice` 红条显示后台 / 存储返回的原因，成功后自动清空 | 失败时保留旧视图，避免界面与存储不一致 |
+
+选择器：新增 `.market__badge` / `--off`、`.market__filter-installed` / `--on` / `.market__filter-count`、`.market__detail*`（`scrim` / `panel` / `name` / `fact` / `capability` / `permission` / `action` / `close`）、`.market__notice`、`#installed-count`，全部记进 §7；既有 `.ext-card__name` / `.ext-card__sub` / `.market__grid` / `.market__section` 名字与层级不变，只多 `data-plugin` / `data-state` 两个数据属性供脚本读状态。
+
+真机断言 31 → 37 项：市场段新增 6 项（基线无角标、点卡开详情、详情能力与权限、安装后角标与按钮翻转、停用 / 卸载回落、只看已安装筛选与空态），options 段新增 1 项（已安装计数与 `plugins/get` 同源）。同时把市场期望从 8 张卡改成 12 张（`gridSizes` `4,4` → `8,4`，扩展页 `4` → `8`）。zh（9333）与 en（9335）各一轮全绿。
+
+两条踩坑记：
+
+- **搜索命中集合含双语简介**，所以拿首卡名前三个字符搜 `Reader Pro` 会同时命中简介里含 `read` 的 `Sunset`（2 张）。断言因此写成「命中数在 1..11 且包含被搜那张」，而不是「全部命中项都含关键字」。
+- **插件存储的真实键会掉 `local:` 前缀**（WXT `defineItem('local:noahPlugins')` 落到 `chrome.storage.local` 是 `noahPlugins`），脚本里按 `['noahPlugins', 'local:noahPlugins']` 两个候选探测，否则「卸载后记录清空」这类断言会恒真式通过。
