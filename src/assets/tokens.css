@@ -1,5 +1,13 @@
 /**
- * Noah 设计令牌：深蓝紫品牌色，明暗两套。
+ * Noah 设计令牌：Apple keynote 中性黑银 + Apple 蓝。
+ *
+ * 取自 MacDock（wanghcongcong-lulu/MacDock）的设计系统：
+ * - 官网 `website/styles.css`：纯黑底、`#121316` / `#191b20` 表面、玻璃白 4.5%、
+ *   描边白 10% / 22%、文字 `#f5f5f7`、Apple 蓝 `#0071e3` / hover `#0077ed` / sky `#2997ff`、
+ *   钛银 `#e8ecf4` / `#a1a8b8`；
+ * - 应用内 `src/app/Theme.cpp`：暗色玻璃底 rgba(20,24,34,82)、实底 rgba(28,30,38,232)、
+ *   内高光白 52%、分隔白 30%、指示色白 92%。
+ * 亮色取 macOS 系统配色（背景 `#f5f5f7`、表面白、文字 `#1d1d1f`、系统蓝 `#0071e3`）。
  *
  * 明暗切换只有两个来源：
  * 1. `<html data-theme="light|dark">`（用户显式选择）；
@@ -10,27 +18,34 @@
 :root {
   color-scheme: dark;
 
-  /* 品牌色阶 */
-  --noah-brand-900: #0b0920;
-  --noah-brand-800: #12102f;
-  --noah-brand-700: #191545;
-  --noah-brand-600: #241d63;
-  --noah-accent: #7f6bff;
-  --noah-accent-strong: #9a8bff;
-  --noah-accent-soft: rgba(127, 107, 255, 0.16);
+  /* 底色与表面 */
+  --noah-bg: #000000;
+  --noah-surface: #121316;
+  --noah-surface-hover: #191b20;
+  --noah-glass: rgba(255, 255, 255, 0.045);
+  --noah-glass-hover: rgba(255, 255, 255, 0.085);
 
-  /* 语义色 */
-  --noah-bg: #12102f;
-  --noah-surface: #1b1740;
-  --noah-surface-hover: #241f52;
-  --noah-text: #f2f0ff;
-  --noah-text-dim: rgba(242, 240, 255, 0.62);
-  --noah-line: rgba(242, 240, 255, 0.12);
-  --noah-danger: #ff8494;
+  /* 文本 */
+  --noah-text: #f5f5f7;
+  --noah-text-dim: rgba(245, 245, 247, 0.68);
+  --noah-text-muted: rgba(245, 245, 247, 0.48);
+
+  /* 描边与填充 */
+  --noah-line: rgba(255, 255, 255, 0.1);
+  --noah-line-strong: rgba(255, 255, 255, 0.22);
+  --noah-fill: rgba(120, 120, 128, 0.32);
+
+  /* 强调色：Apple 蓝 */
+  --noah-accent: #0071e3;
+  --noah-accent-hover: #0077ed;
+  --noah-accent-strong: #2997ff;
+  --noah-accent-soft: rgba(0, 113, 227, 0.16);
+  --noah-champagne: #a1a8b8;
+  --noah-danger: #ff453a;
 
   /* 尺寸与节奏 */
-  --noah-radius-sm: 8px;
-  --noah-radius-md: 12px;
+  --noah-radius-sm: 10px;
+  --noah-radius-md: 20px;
   --noah-radius-pill: 999px;
 
   --noah-space-1: 4px;
@@ -39,48 +54,61 @@
   --noah-space-4: 16px;
   --noah-space-5: 24px;
 
-  --noah-shadow-card: 0 8px 24px rgba(6, 4, 24, 0.45);
+  --noah-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.55);
+  --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --noah-font:
-    -apple-system, 'Segoe UI', 'Noto Sans SC', system-ui, 'PingFang SC', 'Microsoft YaHei',
-    sans-serif;
-  --noah-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC',
+    'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --noah-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --noah-accent: #5b46e0;
-  --noah-accent-strong: #6f5bf0;
-  --noah-accent-soft: rgba(91, 70, 224, 0.12);
-
-  --noah-bg: #f5f3ff;
+  --noah-bg: #f5f5f7;
   --noah-surface: #ffffff;
-  --noah-surface-hover: #f0ecff;
-  --noah-text: #1a1636;
-  --noah-text-dim: rgba(26, 22, 54, 0.6);
-  --noah-line: rgba(26, 22, 54, 0.12);
-  --noah-danger: #d63b57;
-
-  --noah-shadow-card: 0 8px 20px rgba(45, 32, 96, 0.12);
+  --noah-surface-hover: #ececf0;
+  --noah-glass: rgba(0, 0, 0, 0.03);
+  --noah-glass-hover: rgba(0, 0, 0, 0.06);
+  --noah-text: #1d1d1f;
+  --noah-text-dim: rgba(29, 29, 31, 0.62);
+  --noah-text-muted: rgba(29, 29, 31, 0.42);
+  --noah-line: rgba(0, 0, 0, 0.1);
+  --noah-line-strong: rgba(0, 0, 0, 0.18);
+  --noah-fill: rgba(120, 120, 128, 0.2);
+  --noah-accent: #0071e3;
+  --noah-accent-hover: #0066cc;
+  --noah-accent-strong: #0066cc;
+  --noah-accent-soft: rgba(0, 113, 227, 0.12);
+  --noah-champagne: #86868b;
+  --noah-danger: #d70015;
+  --noah-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.1);
+  --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     color-scheme: light;
 
-    --noah-accent: #5b46e0;
-    --noah-accent-strong: #6f5bf0;
-    --noah-accent-soft: rgba(91, 70, 224, 0.12);
-
-    --noah-bg: #f5f3ff;
+    --noah-bg: #f5f5f7;
     --noah-surface: #ffffff;
-    --noah-surface-hover: #f0ecff;
-    --noah-text: #1a1636;
-    --noah-text-dim: rgba(26, 22, 54, 0.6);
-    --noah-line: rgba(26, 22, 54, 0.12);
-    --noah-danger: #d63b57;
-
-    --noah-shadow-card: 0 8px 20px rgba(45, 32, 96, 0.12);
+    --noah-surface-hover: #ececf0;
+    --noah-glass: rgba(0, 0, 0, 0.03);
+    --noah-glass-hover: rgba(0, 0, 0, 0.06);
+    --noah-text: #1d1d1f;
+    --noah-text-dim: rgba(29, 29, 31, 0.62);
+    --noah-text-muted: rgba(29, 29, 31, 0.42);
+    --noah-line: rgba(0, 0, 0, 0.1);
+    --noah-line-strong: rgba(0, 0, 0, 0.18);
+    --noah-fill: rgba(120, 120, 128, 0.2);
+    --noah-accent: #0071e3;
+    --noah-accent-hover: #0066cc;
+    --noah-accent-strong: #0066cc;
+    --noah-accent-soft: rgba(0, 113, 227, 0.12);
+    --noah-champagne: #86868b;
+    --noah-danger: #d70015;
+    --noah-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.1);
+    --noah-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 }
 

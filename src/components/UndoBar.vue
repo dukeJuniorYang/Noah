@@ -27,7 +27,7 @@ const emit = defineEmits<{ undo: [] }>()
 
 .undo-bar__status {
   margin: 0;
-  color: var(--noah-text-dim);
+  color: var(--noah-text-muted);
   font-size: 12px;
   line-height: 1.4;
 }

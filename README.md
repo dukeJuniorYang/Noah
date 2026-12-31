@@ -2,7 +2,7 @@
 
 基于 [WXT](https://wxt.dev) 的浏览器扩展项目（TypeScript + Manifest V3），可选 Chromium / Firefox 目标。
 
-> 当前阶段：仓库骨架与框架分层完成，界面已按 [`docs/ui-spec.md`](docs/ui-spec.md) 重做（popup + options 整页 + 右键菜单，即改即存 + 可撤销），业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
+> 当前阶段：仓库骨架与框架分层完成，界面已按 [`docs/ui-spec.md`](docs/ui-spec.md) 重做（popup + options 整页 + 右键菜单，即改即存 + 可撤销），配色采用 Apple keynote 中性黑银 + Apple 蓝（取自 [MacDock](https://github.com/wanghcongcong-lulu/MacDock) 的设计系统，亮色取 macOS 系统配色），业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
 
 ## 技术栈
 

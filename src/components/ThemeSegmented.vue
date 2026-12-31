@@ -45,7 +45,7 @@ const LABELS: Record<ThemeMode, string> = {
   padding: 3px;
   border: 1px solid var(--noah-line);
   border-radius: var(--noah-radius-pill);
-  background: var(--noah-surface-hover);
+  background: var(--noah-glass);
 }
 
 .segmented__item {
@@ -70,5 +70,9 @@ const LABELS: Record<ThemeMode, string> = {
 .segmented__item--active {
   background: var(--noah-accent);
   color: #ffffff;
+}
+
+.segmented__item--active:hover {
+  background: var(--noah-accent-hover);
 }
 </style>
