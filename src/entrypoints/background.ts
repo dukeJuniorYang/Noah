@@ -4,11 +4,13 @@ import {
   type RequestMessage,
   type ResponseMessage,
 } from '@/core/protocol'
-import { buildPluginApiCommandChains } from '@/core/plugin-api'
+import { buildPluginApiCommandChains, planApiCall } from '@/core/plugin-api'
 import { applySettingsPatch } from '@/core/settings'
 import { currentPluginLocale } from '@/utils/locale'
 import { installContextMenus, registerContextMenuHandlers } from '@/runtime/context-menu'
 import { onRequest } from '@/runtime/messaging'
+import { createNoteRepository } from '@/runtime/note-storage'
+import { runHostService } from '@/runtime/plugin-host-services'
 import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
 
@@ -24,6 +26,7 @@ const BUILD_TARGET = {
 export default defineBackground(() => {
   const settings = createSettingsRepository()
   const plugins = createPluginRepository()
+  const notes = createNoteRepository()
 
   console.info(
     `[Noah] build target browser=${BUILD_TARGET.browser} manifest=v${BUILD_TARGET.manifestVersion}`,
@@ -85,6 +88,47 @@ export default defineBackground(() => {
         return okResponse({
           commands: buildPluginApiCommandChains(await plugins.list(), currentPluginLocale()),
         })
+
+      // 插件间 API 的服务端点：准入判定全在 `planApiCall`（纯函数），这里只把结果翻成
+      // 协议错误码并执行服务。入参不来自请求——它只能来自消费方清单里声明的 `input`。
+      case 'plugins/api': {
+        const views = await plugins.list()
+        const plan = planApiCall(views, message.consumerId, message.api)
+
+        if (!plan.ok) {
+          switch (plan.reason) {
+            case 'consumer-disabled':
+              return errorResponse('forbidden', `调用方 ${message.consumerId} 当前停用`)
+            case 'not-consumed':
+              return errorResponse('forbidden', `${message.consumerId} 未声明调用 ${message.api}`)
+            case 'not-service':
+              return errorResponse('forbidden', `${message.api} 不是服务端点，请走 plugins/action`)
+            case 'provider-disabled':
+              return errorResponse('provider_disabled', `${message.api} 的提供方当前停用`)
+            default:
+              return errorResponse('bad_request', `无法解析 ${message.consumerId} → ${message.api}`)
+          }
+        }
+
+        const result = await runHostService(plan.service, {
+          settings: await settings.read(),
+          views,
+          input: plan.input,
+          source: plan.providerId,
+          notes,
+        })
+
+        if (!result.ok) {
+          return errorResponse(
+            'bad_request',
+            result.error === 'input-required'
+              ? `${message.api} 需要消费方在清单里声明 input`
+              : `${message.api} 的服务未内置`,
+          )
+        }
+
+        return okResponse({ providerId: plan.providerId, value: result.value })
+      }
 
       default:
         return errorResponse('bad_request', '未处理的消息类型')

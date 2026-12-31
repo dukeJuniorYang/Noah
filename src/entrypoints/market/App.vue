@@ -452,8 +452,14 @@ function versionOf(view: PluginView): string {
               :key="endpoint.api"
               class="market__detail-api"
               data-api-role="provide"
+              :data-api-kind="endpoint.kind"
             >
-              <span class="market__detail-api-name">{{ endpoint.api }}</span>
+              <span class="market__detail-api-name">
+                {{ endpoint.api }}
+                <em v-if="endpoint.kind === 'service'" class="market__detail-api-kind">
+                  {{ copy.market.detail.serviceTag }}
+                </em>
+              </span>
               <span class="market__detail-api-meta">{{ localizedText(endpoint.title) }}</span>
             </li>
           </ul>
@@ -467,6 +473,7 @@ function versionOf(view: PluginView): string {
               :key="item.api"
               class="market__detail-api"
               data-api-role="consume"
+              :data-api-kind="item.kind"
             >
               <span class="market__detail-api-name">{{ item.api }}</span>
               <span class="market__detail-api-meta">{{ item.title }}</span>

@@ -1001,8 +1001,23 @@ body {
 }
 
 .market__detail-api-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   font-family: var(--noah-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
+}
+
+/* `service` 端点与 `command` 端点的差别只在这里点出来：能回值，不是只触发一个动作。 */
+.market__detail-api-kind {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--md-ink);
+  font-family: var(--noah-font-ui);
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.04em;
 }
 
 .market__detail-api-meta {

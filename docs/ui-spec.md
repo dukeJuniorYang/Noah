@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v2.2，2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v2.3，2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -476,3 +476,40 @@ zh（9333）与 en（9335）各一轮 41/41 全绿。包体 233.6 → 236.69 kB�
 ### 16.4 一条踩坑
 
 - **改写安装记录要落在真实 storage 键上**：真机脚本模拟「旧版本记录」时，必须先探测 `noahPlugins` / `local:noahPlugins` 两个键名再写（WXT 的 `defineItem('local:…')` 在真实 storage 里会去掉 `local:` 前缀），并且沿用原有 `enabled` / `installedAt`——直接写 `{ version }` 会丢掉启用态，让「更新不动启用态」这条断言失效。
+
+## 17. 插件 API 的服务端点（v2.3，M5-6）
+
+这一版把「被别的插件调用」从「触发一个菜单动作」扩出第二种形态：**服务端点**——宿主执行一件内置的事并回值。界面侧的变化很小（市场详情多一个胶囊），主要工作在校验、协议与宿主服务层。
+
+### 17.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/plugins.ts` | `PLUGIN_API_KINDS = ['command','service']`、`HOST_SERVICES = ['settings.read','theme.read','notes.append']`、`PLUGIN_API_INPUT_LIMIT = 200`；端点收成 `PluginCommandEndpoint \| PluginServiceEndpoint` 联合；`PluginApiReference` 加 `input?`；`parseEndpoint` 按 `kind` 分支（未知 kind 拒绝、service 必须在白名单内）、`parseReference` 校验 `input` 长度 |
+| `src/core/plugin-api.ts` | 解析结果带 `kind` / `service` / `input`（`action` 与 `service` 互斥，未用到的一侧为 `null`）；菜单子项与点击目标同样带三字段；新增 `planApiCall(views, consumerId, api)` 做准入判定 |
+| `src/core/plugin-host-services.ts`（新） | `HOST_SERVICE_SPECS` / `settingsSnapshot()` / `themeSnapshot()`：纯投影，`theme.read` 直接复用 `resolveThemeApplication` 保证与页面生效口径一致 |
+| `src/runtime/plugin-host-services.ts`（新） | `runHostService(service, ctx)`：把投影与 I/O 拼起来，`notes.append` 缺入参回 `input-required` |
+| `src/runtime/note-storage.ts`（新） | `local:noahNotes`（`createNoteRepository()`），上限 20 条 / 单条 ≤200 字符，带 `source` 与 `createdAt` |
+| `src/core/protocol.ts` | 新增 `plugins/api { consumerId, api }`；`ErrorCode` 扩出 `forbidden` / `provider_disabled` |
+| `background.ts` / `context-menu.ts` | background 分发 `plugins/api`（准入失败翻错误码，成功回 `{ providerId, value }`）；菜单子项按 `kind` 分流——`command` 走动作、`service` 走服务（失败只 warn，不弹窗） |
+| `market/App.vue` + `style.css` | API 行加 `data-api-kind`；`service` 端点名称后跟一枚「服务」胶囊（`.market__detail-api-kind`），与只触发动作的 `command` 区分 |
+
+### 17.2 三条口径
+
+- **服务实现只能是宿主的**：`service` 值必须落在 `HOST_SERVICES` 白名单，清单无法声明任意效果；新增服务要同时改常量、执行层与文档。
+- **入参只能由消费方预先声明**：写在 `consumes[].input`（≤200 字符），宿主按需喂给服务。这不是任意输入通道——插件无代码、宿主无提问界面，运行期自由入参等于把「写什么」交给清单之外的来源。`notes.append` 缺 `input` 时明确回 `input-required`，绝不替调用方编文案。
+- **拒绝要分得清**：`unknown-consumer` / `unknown-provider` 是「调错对象」（`bad_request`），`consumer-disabled` / `not-consumed` / `not-service` 是「没资格」（`forbidden`），`provider-disabled` 是「对方不在线」（`provider_disabled`）。混成一个码，调用方无从修正。
+
+### 17.3 断言与实测
+
+真机 44 → 47 项，market 段新增 3 项：
+
+1. **停用 → 启用后回值**：`session-saver` 调 `palette.theme`，`palette` 未启用时回 `{ ok: false, code: 'provider_disabled' }`；装 `palette` 后回 `{ providerId: 'noah.ext.palette', value: { tokens: { '--noah-accent': '#8b5cf6' }, ids: ['noah.ext.palette'] } }`。
+2. **没声明引用即 forbidden**：先 `enable` `tab-tidy`（排除「停用」这个变量），再用它调 `palette.theme` → `code === 'forbidden'`、`message` 点明「未声明调用」。
+3. **写便签真的落库**：`reader-pro` 调 `quick-note.append` → 回 `{ providerId: 'noah.ext.quick-note', value: { count, id } }`；从真实 storage 读 `noahNotes`，最新一条 `text === '读到好句子，先存一条便签'`（清单里声明的 `input`）、`source === 'noah.ext.quick-note'`。
+
+包体 246.19 → 257.57 kB（+11.38 kB，在 M5-6 的 12 kB 切片预算内）；单测 147 → 163 例；zh / en 各两轮 47/47。
+
+### 17.4 一条踩坑
+
+- **服务调用在首轮真机里一定失败**：新 profile 首轮加载的是上一次的产物（`Extensions.loadUnpacked` 落地后才生效），`plugins/api` 会回 `bad_request 未知的消息类型`。三条断言在首轮报 FAIL、第二轮全 PASS——这不是实现问题，别去改协议。判定方法：报错文案是「未知的消息类型」（连分支都没进去）而不是 `forbidden` / `provider_disabled`。

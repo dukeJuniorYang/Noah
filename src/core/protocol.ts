@@ -1,5 +1,10 @@
 import { isRecord } from './guards'
-import { PLUGIN_ACTIONS, type PluginAction } from './plugins'
+import {
+  PLUGIN_ACTIONS,
+  PLUGIN_API_NAME_PATTERN,
+  PLUGIN_ID_PATTERN,
+  type PluginAction,
+} from './plugins'
 
 /**
  * 跨上下文消息协议：类型定义 + 运行时校验，纯函数层。
@@ -7,7 +12,11 @@ import { PLUGIN_ACTIONS, type PluginAction } from './plugins'
  * 出入两侧只用这两个函数收敛，不信任入站结构。
  */
 
-export type ErrorCode = 'bad_request' | 'internal'
+/**
+ * `forbidden`：调用方没有资格做这件事（没声明引用、自身停用、端点不是服务）。
+ * `provider_disabled`：资格没问题，但提供方当前停用——调用方等它启用再试即可。
+ */
+export type ErrorCode = 'bad_request' | 'forbidden' | 'provider_disabled' | 'internal'
 
 export type RequestMessage =
   | { readonly type: 'ping' }
@@ -16,6 +25,7 @@ export type RequestMessage =
   | { readonly type: 'plugins/get' }
   | { readonly type: 'plugins/action'; readonly id: string; readonly action: PluginAction }
   | { readonly type: 'plugins/commands' }
+  | { readonly type: 'plugins/api'; readonly consumerId: string; readonly api: string }
 
 export type ResponseMessage<T = unknown> =
   | { readonly ok: true; readonly data: T }
@@ -54,6 +64,21 @@ export function parseRequest(raw: unknown): RequestMessage | null {
       return { type: 'plugins/get' }
     case 'plugins/commands':
       return { type: 'plugins/commands' }
+    case 'plugins/api': {
+      const consumerId = raw.consumerId
+      const api = raw.api
+
+      if (
+        typeof consumerId !== 'string' ||
+        !PLUGIN_ID_PATTERN.test(consumerId) ||
+        typeof api !== 'string' ||
+        !PLUGIN_API_NAME_PATTERN.test(api)
+      ) {
+        return null
+      }
+
+      return { type: 'plugins/api', consumerId, api }
+    }
     case 'plugins/action': {
       const id = raw.id
       const action = raw.action

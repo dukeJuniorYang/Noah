@@ -1,17 +1,29 @@
-import { type CommandAction, type PluginView } from './plugins'
+import {
+  type CommandAction,
+  type HostServiceId,
+  type PluginApiKind,
+  type PluginView,
+} from './plugins'
 import { buildPluginCommands, localizedText, type PluginLocale } from './plugin-abilities'
 
 /**
  * 插件间 API 的**解析层**：把 `provides` / `consumes` 声明解析成运行期可执行的东西。
  *
  * 设计前提（别绕过去）：插件不执行代码，所以「调用别人的 API」不是函数调用，而是
- * **宿主替消费方执行提供方声明的动作**。这里只做纯函数解析，绝不碰 I/O。
+ * **宿主替消费方执行提供方声明的端点**——`command` 触发宿主动作，`service` 执行宿主服务。
+ * 这里只做纯函数解析，绝不碰 I/O。
  */
 
 export interface PluginApiResolution {
   readonly api: string
   readonly providerId: string
-  readonly action: CommandAction
+  readonly kind: PluginApiKind
+  /** 仅 `command` 有值。 */
+  readonly action: CommandAction | null
+  /** 仅 `service` 有值。 */
+  readonly service: HostServiceId | null
+  /** 消费方在 `consumes` 里预先声明的入参；没声明就是 `null`。 */
+  readonly input: string | null
   readonly title: string
 }
 
@@ -83,7 +95,10 @@ export function resolvePluginApis(
       resolved.push({
         api: reference.api,
         providerId: provider.id,
-        action: endpoint.action,
+        kind: endpoint.kind,
+        action: endpoint.kind === 'command' ? endpoint.action : null,
+        service: endpoint.kind === 'service' ? endpoint.service : null,
+        input: reference.input ?? null,
         title: localizedText(endpoint.title, locale),
       })
     }
@@ -99,7 +114,10 @@ export interface PluginApiMenuChild {
   readonly menuId: string
   readonly api: string
   readonly providerId: string
-  readonly action: CommandAction
+  readonly kind: PluginApiKind
+  readonly action: CommandAction | null
+  readonly service: HostServiceId | null
+  readonly input: string | null
   readonly title: string
 }
 
@@ -119,11 +137,14 @@ export function pluginApiMenuId(consumerMenuId: string, api: string): string {
 export interface PluginApiMenuTarget {
   readonly consumerId: string
   readonly providerId: string
-  readonly action: CommandAction
   readonly api: string
+  readonly kind: PluginApiKind
+  readonly action: CommandAction | null
+  readonly service: HostServiceId | null
+  readonly input: string | null
 }
 
-/** 点击一个子菜单项 → 该执行谁的动作（提供方的 action）。 */
+/** 点击一个子菜单项 → 该执行谁的端点（`command` 走动作，`service` 走宿主服务）。 */
 export function resolvePluginApiMenuTarget(
   menuId: string,
   chains: readonly PluginApiCommandChain[],
@@ -134,8 +155,11 @@ export function resolvePluginApiMenuTarget(
         return {
           consumerId: chain.pluginId,
           providerId: child.providerId,
-          action: child.action,
           api: child.api,
+          kind: child.kind,
+          action: child.action,
+          service: child.service,
+          input: child.input,
         }
       }
     }
@@ -169,9 +193,86 @@ export function buildPluginApiCommandChains(
           menuId: pluginApiMenuId(command.menuId, item.api),
           api: item.api,
           providerId: item.providerId,
+          kind: item.kind,
           action: item.action,
+          service: item.service,
+          input: item.input,
           title: item.title,
         })) ?? [],
     }
   })
+}
+
+/**
+ * 消费方能不能调某个 API——协议入口的准入判定（纯函数，方便单测与 runtime 复用）。
+ *
+ * 五种拒绝各有含义，别合并：消费方没装/停用、没声明这条引用、提供方不存在、
+ * 提供方停用、端点不是 `service`（想拿返回值却给了动作）。
+ */
+export type ApiCallRejection =
+  | 'unknown-consumer'
+  | 'consumer-disabled'
+  | 'not-consumed'
+  | 'unknown-provider'
+  | 'provider-disabled'
+  | 'not-service'
+
+export type ApiCallPlan =
+  | {
+      readonly ok: true
+      readonly consumerId: string
+      readonly providerId: string
+      readonly api: string
+      readonly service: HostServiceId
+      readonly input: string | null
+    }
+  | { readonly ok: false; readonly reason: ApiCallRejection }
+
+export function planApiCall(
+  views: readonly PluginView[],
+  consumerId: string,
+  api: string,
+): ApiCallPlan {
+  const consumer = views.find((view) => view.id === consumerId)
+
+  // 未安装（`available`）与「装了但停用」必须分开：前者是调用方搞错了 id，
+  // 后者是调用方自己的选择，回 `forbidden` 才有意义。
+  if (!consumer || consumer.state === 'available') {
+    return { ok: false, reason: 'unknown-consumer' }
+  }
+
+  if (consumer.state !== 'enabled') {
+    return { ok: false, reason: 'consumer-disabled' }
+  }
+
+  const reference = consumer.consumes.find((item) => item.api === api)
+
+  if (!reference) {
+    return { ok: false, reason: 'not-consumed' }
+  }
+
+  const provider = views.find((view) => view.provides.some((item) => item.api === api))
+
+  if (!provider) {
+    return { ok: false, reason: 'unknown-provider' }
+  }
+
+  if (provider.state !== 'enabled') {
+    return { ok: false, reason: 'provider-disabled' }
+  }
+
+  const endpoint = provider.provides.find((item) => item.api === api)
+
+  if (!endpoint || endpoint.kind !== 'service') {
+    return { ok: false, reason: 'not-service' }
+  }
+
+  return {
+    ok: true,
+    consumerId,
+    providerId: provider.id,
+    api,
+    service: endpoint.service,
+    input: reference.input ?? null,
+  }
 }

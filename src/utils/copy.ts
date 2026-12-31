@@ -96,6 +96,7 @@ export const MESSAGE_KEYS = [
   'marketDetailProvides',
   'marketDetailConsumes',
   'marketDetailInstalledVersion',
+  'marketDetailServiceTag',
   'marketCapabilityTheme',
   'marketCapabilityCommand',
   'marketCapabilityWidget',
@@ -212,6 +213,7 @@ const FALLBACK: Record<MessageKey, string> = {
   marketDetailProvides: '对外提供的 API',
   marketDetailConsumes: '调用的其他插件',
   marketDetailInstalledVersion: '已装 {version}',
+  marketDetailServiceTag: '服务',
   marketCapabilityTheme: '主题配色',
   marketCapabilityCommand: '右键命令',
   marketCapabilityWidget: '桌面小组件',
@@ -331,6 +333,7 @@ export const copy = {
       provides: t('marketDetailProvides'),
       consumes: t('marketDetailConsumes'),
       installedVersion: t('marketDetailInstalledVersion'),
+      serviceTag: t('marketDetailServiceTag'),
     },
     actions: {
       install: t('marketActionInstall'),
