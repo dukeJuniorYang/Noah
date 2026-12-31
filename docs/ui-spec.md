@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.8，2026-12-31 MacDock 玻璃层全局化：把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v1.9，2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -353,3 +353,19 @@
 - **market**：sticky 顶栏改成全宽玻璃（不加圆角以免切边），搜索框 / 头像 / 箭钮玻璃化，轮播卡保留五种 tone 的半透明渐变，`.shortcut` 与 `.ext-card` 换玻璃卡。
 
 稳定选择器与断言点全部保留（`docs/ui-spec.md` §7 的清单不变），新增的只有 `.md-wall*` / `.md-glass*` / `.md-control` / `.newtab__island*`；真机 31 项断言与 `check-artifacts` 全部沿用，本轮无新增断言。
+
+## 13. MacDock 观感打磨（v1.9）
+
+§12 把玻璃与壁纸铺满四页之后，本轮只调观感，不动结构与选择器；改动集中在 `src/assets/macdock.css` 与 `src/entrypoints/newtab/style.css` 两个文件（+28/−11）。
+
+| 落点 | 改法 | 依据 |
+| --- | --- | --- |
+| `.md-wall__glow` 云带 | 叠两条近水平极淡暖带：`transparent 21% → rgba(255,236,226,.1) 24% → transparent 28%`、`transparent 31% → rgba(255,232,214,.07) 34% → transparent 39%`，在 `mix-blend-mode: screen` 下工作 | 雪峰与地平线之间原本是一条干净的渐变过渡，加带后出现「空气层」，与 MacDock 壁纸里云带的层次一致 |
+| `.md-wall__peaks--near` 迎光面 | 叠 `linear-gradient(104deg, rgba(255,236,214,.08) 0%, transparent 46%)` | 近山原为纯剪影；光源侧给一点受光面，山体因此有明暗两段 |
+| `.newtab__dock-label` 玻璃胶囊 | 底色改两段白 `linear-gradient(180deg, rgba(40,46,60,.82), rgba(26,30,40,.8))` + `backdrop-filter: blur(10px) saturate(170%)` + `inset 0 1px 0 rgba(255,255,255,.16)` + `0.5px` 描边 + `0 6px 18px rgba(0,0,0,.32)`；尺寸 `3px 9px`、`11px/1.35`、底距 9px；出入态 `translate(-50%, 5px) scale(.96)`，`90ms/140ms var(--nt-ease)` | 原为单色 `rgba(26,30,40,.8)`，铺在亮壁纸与湖面上发灰，与胶囊形制的程序坞不搭 |
+| 标签出现延迟 | `transition-delay: 110ms` **只写在 `:hover` / `:focus-visible` 的显示侧**，移开立即收 | 对齐 `MacDock/src/app/Config.h` 的 `DockConfig::tooltipDelayMs = 110` |
+| `.newtab__spotlight-row--active` | `background: rgba(255,255,255,.16)` + `inset 2px 0 0 var(--noah-accent, #0a84ff)` + `inset 0 1px 0 rgba(255,255,255,.14)` + `0 6px 16px rgba(0,0,0,.18)` | 原来的 `--nt-hover` 在玻璃面板上与普通行区分不开；左侧 2px 强调条给出「系统选中」的锚点 |
+
+悬停行为口径（2026-12-31 实测，取脚本 stdout）：基准 48px，悬停项 79px（≈1.65 峰值），邻居依次被推开 49 / 52 / 60 / 73px，标签 `Gitee` 宽 118px，Dock 右缘 1214、视口 1512。截图里的鱼眼放大在 CDP 设过 `Emulation.setDeviceMetricsOverride` 后会被状态重置吃掉，**验证程序坞悬停看脚本打印的 `hover {...}` 行，不要只看 PNG**。
+
+稳定选择器不变：`.newtab__dock-label` / `.newtab__spotlight-row` / `.md-wall*` 的名字与层级都没改，`check-artifacts` 与真机 31 项断言沿用，本轮无新增断言。popup / options / market 只受壁纸云带影响（三页同样读 `.md-wall`），版式与玻璃浓度未动，复拍确认无回归。
