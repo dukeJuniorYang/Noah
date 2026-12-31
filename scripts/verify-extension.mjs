@@ -12,8 +12,10 @@
  * 退出码 0 表示全部断言通过；1 表示有失败项。
  *
  * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写、
- * 插件市场页结构与文案、i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
- * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）。
+ * 插件市场页结构与文案、新标签页（菜单栏 / 时钟 / 聚焦搜索 / Dock 与空态互斥）、
+ * i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
+ * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）；
+ * 鱼眼放大比例与书签读取细节（由 tests/newtab.test.ts 断言）。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -271,9 +273,8 @@ async function evaluate(client, sessionId, expression) {
 }
 
 async function openPage(client, extensionId, path) {
-  const created = await client.send('Target.createTarget', {
-    url: `chrome-extension://${extensionId}/${path}`,
-  })
+  const url = `chrome-extension://${extensionId}/${path}`
+  const created = await client.send('Target.createTarget', { url })
   const attached = await client.send('Target.attachToTarget', {
     targetId: created.targetId,
     flatten: true,

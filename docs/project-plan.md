@@ -145,13 +145,13 @@ Noah/
 | R-13 | 产物尺寸与 manifest 关键字段有断言门禁 | 工程 | M3 | 待办 |
 | R-14 | Firefox sources zip 与商店提交流程就绪 | 官方 O14 | M3 | 待办 |
 | R-15 | 至少一个真实业务能力上线 | 用户 | M4 | 待定 |
-| R-16 | 三入口界面（popup / options / 右键菜单）+ 即改即存与撤销窗口 | 用户（2026-12-31 界面决策） | M2 前置 | 完成 |
+| R-16 | 五入口界面（popup / options / 插件市场 / 新标签页 / 右键菜单）+ 即改即存与撤销窗口 | 用户（2026-12-31 界面决策） | M2 前置 | 完成（N-20~N-24） |
 
 ### 5.3 明确不做（本方案边界）
 
-- 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
-- options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
-- 不引入 router / Pinia / UI 组件库：popup / options / market 三页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 154 kB，含图标 13 kB）。
+- 不引入 content script / sidepanel / 快捷键 / 通知：无匹配业务需求，加了只是增加攻击面与审核成本。新标签页覆盖已于 N-24 引入（`chrome_url_overrides.newtab` + `bookmarks` 只读），口径见 `docs/ui-spec.md` §4.5。
+- options、右键菜单（2026-12-31 界面决策）与新标签页（N-24）已按 `docs/ui-spec.md` 引入，不再视为范围外。
+- 不引入 router / Pinia / UI 组件库：popup / options / market / newtab 四页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 168 kB，含图标 13 kB）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -346,9 +346,9 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 26 项断言 + 存储快照复原）。
-- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态。
-- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 26 项在英文词条下全绿。
+- 命令：`npm run verify:extension`（CDP 装载 + 29 项断言 + 存储快照复原）。
+- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态、newtab 页渲染（品牌 + 时钟 + 搜索占位符 + 菜单项）、newtab Dock 与空态互斥、newtab 搜索无匹配提示。
+- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 29 项在英文词条下全绿。
 - 环境前提：Edge 路径、调试端口 9333（en 用 9335）、临时 profile；跑完清理后台 Edge（`noah-verify-profile` / `noah-verify-en`）。
 
 ### 8.3 每任务 DoD

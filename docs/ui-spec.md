@@ -307,6 +307,8 @@
 
 语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「启用 Noah / 主题 / 更多设置 · Noah 市场 / 已保存 / 已撤销 / 你好，Noah / Noah 设置 / 发现 / 精选扩展 / 查看详情 / 没有匹配的扩展或主题 / 搜索书签，回车打开 / 还没有可用的书签 / 没有匹配的书签 / 设置」变为「Enable Noah / Theme / More settings · Noah Market / Saved / Undone / Hello, Noah / Noah Settings / Discover / Featured extensions / See more / No matching extensions or themes / Search bookmarks, press Enter / No bookmarks yet / No matching bookmarks / Settings」，新标签页时钟随语言变为 `12月31日周四` / `Thu, Dec 31`，而 29 项断言全部通过、`#theme` 的 `data-value`（`auto`/`light`/`dark`）与所有稳定 id 不变。
 
+真机脚本侧配套（2026-12-31 实测踩到并修掉）：装了 `chrome_url_overrides.newtab` 之后，`Target.createTarget` 打开 `market.html` / `options.html` / `newtab.html` 时可能先落到 `newtab.html` 再导航到目标，只等 `data-noah-ready` 会读到「已就绪但错页」（表现为 `brand=null`、`dots=0`）。`openPage` 改为同时校验 `location.pathname`，超时再补一次 `Page.navigate` 兜底。
+
 ## 11. 未做与后续
 
 | 项 | 说明 | 归属 |
