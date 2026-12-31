@@ -37,6 +37,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
 | 插件模型 | `src/core/plugins.ts` | 清单校验（`parseManifest` / `parseRegistry`）、安装状态机（`pluginStateOf` / `nextPluginState` / `applyPluginAction`）、视图投影（`toPluginView(s)`）、过滤与计数；纯函数，零宿主依赖 |
 | 插件清单 | `src/data/plugins.json` | 随包发布的声明式清单（12 条：8 扩展 + 4 主题），四类能力 `theme` / `command` / `widget` / `inject`；注入资源在 `public/plugins/<id>/` |
+| 插件仓储 | `src/runtime/plugin-storage.ts` | `pluginItem`（`storage.defineItem('local:noahPlugins')`）+ `createPluginRepository`（`list` / `apply`）；清单解析失败直接抛，未知 id 返回 `null` 交消息层转 `bad_request` |
 | 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
 | 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus` 纯函数、`installContextMenus`、`registerContextMenuHandlers` / `handleContextMenuClick` |
@@ -54,6 +55,8 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | `ping` | — | `{ pong: number }` |
 | `settings/get` | — | `Settings` |
 | `settings/patch` | `patch: Record<string, unknown>` | 归一后的完整 `Settings` |
+| `plugins/get` | — | `{ plugins: PluginView[] }`（清单 + 安装态合并视图，12 条全量） |
+| `plugins/action` | `id: string`、`action: 'install' \| 'enable' \| 'disable' \| 'uninstall'` | `{ plugin: PluginView; applied: boolean }`；未知 id 回 `bad_request` |
 
 约定：
 

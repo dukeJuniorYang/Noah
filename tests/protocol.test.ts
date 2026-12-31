@@ -23,6 +23,23 @@ describe('parseRequest', () => {
     expect(parseRequest({ type: 'unknown' })).toBeNull()
     expect(parseRequest({})).toBeNull()
   })
+
+  it('plugins/get 无载荷', () => {
+    expect(parseRequest({ type: 'plugins/get' })).toEqual({ type: 'plugins/get' })
+  })
+
+  it('plugins/action 要求非空 id 与白名单动作', () => {
+    expect(
+      parseRequest({ type: 'plugins/action', id: 'noah.ext.reader-pro', action: 'install' }),
+    ).toEqual({ type: 'plugins/action', id: 'noah.ext.reader-pro', action: 'install' })
+
+    expect(parseRequest({ type: 'plugins/action', id: '', action: 'install' })).toBeNull()
+    expect(
+      parseRequest({ type: 'plugins/action', id: 'noah.ext.reader-pro', action: 'upgrade' }),
+    ).toBeNull()
+    expect(parseRequest({ type: 'plugins/action', id: 42, action: 'install' })).toBeNull()
+    expect(parseRequest({ type: 'plugins/action', action: 'install' })).toBeNull()
+  })
 })
 
 describe('响应构造', () => {
