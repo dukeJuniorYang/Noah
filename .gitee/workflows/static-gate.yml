@@ -1,0 +1,29 @@
+# Gitee Go 流水线定义（静态门禁对等 GitHub Actions 的 static gate job）
+#
+# 用法：Gitee Go 控制台新建流水线时，把本文件的 stages 部分粘进「代码视图」。
+#   - v5 OpenAPI 不提供流水线创建接口，只能控制台建；
+#   - 阶段项必须是扁平结构（列表项直接写 name/displayName/strategy/trigger/steps），
+#     不要再包一层 `stage:`，包了会被校验器判成 steps 缺失；
+#   - 源分支由控制台单独配置，建完要核对指向 main，改默认分支不会自动跟着改；
+#   - hostGroupID: gitee-go 是官方公共构建池，若报 agents not available，先到主机管理
+#     核对主机组在线状态、仓库作用域授权与配额，与脚本内容无关。
+version: '1.0'
+name: noah-static-gate
+stages:
+  - name: static-gate
+    displayName: 格式 / 静态 / 类型 / 单测
+    strategy: fast
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: gate
+        displayName: npm run gate + build
+        hostGroupID: gitee-go
+        script: |
+          set -e
+          node -v
+          npm -v
+          npm ci
+          npm run prepare
+          npm run gate
+          npm run build

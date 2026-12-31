@@ -25,7 +25,7 @@
 - [x] 真实扩展环境验证：popup ↔ background ↔ `chrome.storage` 链路（`scripts/verify-extension.mjs`，10/10 项通过）
 - [x] 远端 Issue 模板（issue forms：任务 / 缺陷 + 关闭空 Issue）与标签体系（`type` / `area` / `stage` / `status` 四组共 15 个）
 - [ ] Projects 看板四列（阻塞：当前 PAT 仅 `repo, workflow` 两个 scope，缺 `project`）
-- [ ] Gitee Go 静态门禁流水线（Gitee 侧分支保护的前置）
+- [ ] Gitee Go 静态门禁流水线（定义已入库 `.gitee/workflows/static-gate.yml`，待在控制台建流水线并核对公共池可用性；Gitee 侧分支保护的前置）
 
 ## 3. 任务台账
 

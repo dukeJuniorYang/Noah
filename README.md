@@ -88,7 +88,7 @@ Noah/
 ├── assets/                 # 参与构建的素材
 ├── docs/                   # 方案、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
-├── .gitee/workflows/       # Gitee Go 镜像流水线（预留）
+├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，与 static gate 对等）
 ├── wxt.config.ts           # 扩展清单与构建配置
 └── package.json
 ```
