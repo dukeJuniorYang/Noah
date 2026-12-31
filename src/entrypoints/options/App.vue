@@ -81,12 +81,15 @@ onMounted(async () => {
 
 <template>
   <main class="options">
-    <header class="options__header">
+    <header class="options__hero">
       <img class="options__app-icon" :src="appIcon" alt="" width="48" height="48" />
       <div class="options__heading">
         <h1 class="options__title">{{ copy.options.title }}</h1>
         <p class="options__subtitle">{{ subtitle }}</p>
       </div>
+      <button class="options__button" type="button" @click="openMarket">
+        {{ copy.market.name }}
+      </button>
     </header>
 
     <section class="options__card">
@@ -94,10 +97,22 @@ onMounted(async () => {
       <p class="options__section-hint">{{ copy.options.generalHint }}</p>
 
       <SettingRow :title="copy.options.toggle" :hint="copy.options.toggleHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M9 2.6v4.9" />
+            <path d="M13.5 4.9a5.5 5.5 0 1 1-9 0" />
+          </svg>
+        </template>
         <ToggleSwitch id="enabled" v-model="enabledModel" />
       </SettingRow>
 
       <SettingRow :title="copy.options.theme" :hint="copy.options.themeHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" />
+            <path class="options__row-icon-fill" d="M9 3a6 6 0 0 1 0 12Z" />
+          </svg>
+        </template>
         <ThemeSegmented id="theme" v-model="themeModel" />
       </SettingRow>
     </section>
@@ -107,10 +122,21 @@ onMounted(async () => {
       <p class="options__section-hint">{{ copy.options.personalHint }}</p>
 
       <SettingRow :title="copy.options.greetingToggle" :hint="copy.options.greetingHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M3 4.4h12v7.8H8.6L5.4 15v-2.8H3Z" />
+          </svg>
+        </template>
         <ToggleSwitch id="greeting-enabled" v-model="greetingEnabledModel" />
       </SettingRow>
 
       <SettingRow :title="copy.options.greetingName" :hint="copy.options.greetingNameHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="6.3" r="2.6" />
+            <path d="M4 15c0-2.7 2.2-4.3 5-4.3s5 1.6 5 4.3" />
+          </svg>
+        </template>
         <input
           id="greeting-name"
           v-model="nameDraft"
@@ -128,6 +154,12 @@ onMounted(async () => {
       <p class="options__section-hint">{{ copy.options.feedbackHint }}</p>
 
       <SettingRow :title="copy.options.undoWindow" :hint="copy.options.undoWindowHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" />
+            <path d="M9 5.6V9l2.4 1.6" />
+          </svg>
+        </template>
         <div id="undo-seconds" class="options__radios">
           <label v-for="seconds in UNDO_SECONDS" :key="seconds" class="options__radio">
             <input
@@ -148,16 +180,37 @@ onMounted(async () => {
       <p class="options__section-hint">{{ copy.options.aboutHint }}</p>
 
       <SettingRow :title="copy.market.name" :hint="copy.market.openInTab">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M3 7.2h12v7H3Z" />
+            <path d="M3 7.2 4.7 3.8h8.6L15 7.2" />
+            <path d="M7.2 14.2v-3.4h3.6v3.4" />
+          </svg>
+        </template>
         <button id="open-market" class="options__button" type="button" @click="openMarket">
           {{ copy.market.openInTab }}
         </button>
       </SettingRow>
 
       <SettingRow :title="copy.options.version">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" />
+            <path d="M9 8.2v4" />
+            <circle cx="9" cy="5.9" r="0.6" />
+          </svg>
+        </template>
         <code class="options__code" id="version">{{ version }}</code>
       </SettingRow>
 
-      <SettingRow :title="copy.options.permissions" :hint="copy.options.permissionsValue" />
+      <SettingRow :title="copy.options.permissions" :hint="copy.options.permissionsValue">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <rect x="3.8" y="8" width="10.4" height="6.6" rx="1.6" />
+            <path d="M6.4 8V6.5a2.6 2.6 0 0 1 5.2 0V8" />
+          </svg>
+        </template>
+      </SettingRow>
     </section>
 
     <UndoBar :status="statusText" :can-undo="canUndo" @undo="undo" />

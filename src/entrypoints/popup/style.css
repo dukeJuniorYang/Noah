@@ -56,8 +56,22 @@ body {
   word-break: break-word;
 }
 
-.popup__link {
+/* 头部两个次级入口并排：更多设置 · 插件市场，避免竖排把 hero 卡拉高。 */
+.popup__links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: var(--noah-space-2);
+}
+
+.popup__links-dot {
+  color: var(--noah-text-muted);
+  font-size: var(--noah-font-body);
+  line-height: 1;
+}
+
+.popup__link,
+.popup__market {
   padding: 0;
   border: 0;
   background: none;
@@ -68,7 +82,12 @@ body {
   cursor: pointer;
 }
 
-.popup__link:hover {
+.popup__link {
+  margin-top: 0;
+}
+
+.popup__link:hover,
+.popup__market:hover {
   text-decoration: underline;
 }
 

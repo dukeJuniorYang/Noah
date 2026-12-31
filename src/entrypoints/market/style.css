@@ -80,8 +80,8 @@ body {
   background: var(--noah-accent);
 }
 
-.market__tab[aria-disabled='true'] {
-  cursor: default;
+.market__tab:hover {
+  color: var(--noah-text);
 }
 
 /* 搜索框：靠右，系统搜索框口径（30 高、5 圆角、0.5px 描边）。 */
@@ -459,6 +459,14 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 搜索或分类筛选后没有命中：给一句安静的提示，不留空白页。 */
+.market__empty {
+  margin: 56px 0;
+  color: var(--noah-text-dim);
+  font-size: var(--noah-font-body);
+  text-align: center;
 }
 
 /* 窄窗口：导航让位给搜索，入口卡与网格降列，避免文字挤压。 */

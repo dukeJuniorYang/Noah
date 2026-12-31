@@ -120,6 +120,8 @@ const READ_POPUP = `(() => ({
   greeting: document.querySelector('#greeting')?.textContent?.trim() ?? null,
   labels: [...document.querySelectorAll('.popup__label')].map((node) => node.textContent.trim()),
   more: document.querySelector('.popup__link')?.textContent?.trim() ?? null,
+  market: document.querySelector('.popup__market')?.textContent?.trim() ?? null,
+  hasLinksDot: Boolean(document.querySelector('.popup__links-dot')),
   enabled: document.querySelector('#enabled')?.checked ?? null,
   theme: document.querySelector('#theme')?.dataset?.value ?? null,
   themeModes: [...document.querySelectorAll('#theme [data-mode]')].map((node) => node.dataset.mode),
@@ -129,6 +131,9 @@ const READ_POPUP = `(() => ({
 
 const READ_OPTIONS = `(() => ({
   title: document.querySelector('.options__title')?.textContent?.trim() ?? null,
+  hasHero: Boolean(document.querySelector('.options__hero')),
+  heroButton: document.querySelector('.options__hero .options__button')?.textContent?.trim() ?? null,
+  rowIcons: document.querySelectorAll('.setting-row__icon svg').length,
   hasGreetingName: Boolean(document.querySelector('#greeting-name')),
   hasUndoSegment: Boolean(document.querySelector('#undo-seconds')),
   version: document.querySelector('#version')?.textContent?.trim() ?? null,
@@ -164,6 +169,11 @@ const READ_MARKET = `(() => {
     ),
     dots: dots.length,
     activeDot: dots.findIndex((node) => node.classList.contains('market__dot--active')),
+    empty: document.querySelector('.market__empty')?.textContent?.trim() ?? null,
+    activeTab: document.querySelector('.market__tab--active')?.textContent?.trim() ?? null,
+    sectionIds: [...document.querySelectorAll('.market__section')].map((node) =>
+      node.dataset.section,
+    ),
   }
 })()`
 
@@ -201,6 +211,21 @@ const CLICK_UNDO = `(() => {
   if (!el) return false
   el.click()
   return true
+})()`
+
+const CLICK_MARKET_TAB = (index) => `(() => {
+  const el = document.querySelectorAll('.market__tab')[${index}]
+  if (!el) throw new Error('未找到市场导航项')
+  el.click()
+  return true
+})()`
+
+const SEARCH_MARKET = (value) => `(() => {
+  const el = document.querySelector('.market__search-input')
+  if (!el) throw new Error('未找到市场搜索框')
+  el.value = ${JSON.stringify(value)}
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+  return el.value
 })()`
 
 const RESTORE = (payload) => `(async () => {
@@ -375,6 +400,12 @@ async function main() {
     )
 
     record(
+      'popup 有插件市场入口',
+      initial.market === textOf(text, 'marketName') && initial.hasLinksDot === true,
+      `market=${JSON.stringify(initial.market)} dot=${initial.hasLinksDot}`,
+    )
+
+    record(
       '初始渲染与已有存储一致',
       snapshot === null ||
         (initial.theme === pickSettings(store).theme &&
@@ -503,6 +534,13 @@ async function main() {
       `title=${JSON.stringify(options.title)} 期望=${JSON.stringify(textOf(text, 'optionsTitle'))}`,
     )
     record(
+      'options 头部 hero 与行图标齐备',
+      options.hasHero === true &&
+        options.heroButton === textOf(text, 'marketName') &&
+        options.rowIcons === 8,
+      `hero=${options.hasHero} button=${JSON.stringify(options.heroButton)} icons=${options.rowIcons}`,
+    )
+    record(
       'options 页与 popup 共享同一份设置',
       options.theme === reopened.theme && options.enabled === reopened.enabled,
       `options theme=${options.theme} popup theme=${reopened.theme}`,
@@ -561,6 +599,52 @@ async function main() {
         market.cta === textOf(text, 'marketHeroCta') &&
         market.sectionTitles.join('|') === marketSectionTitles.join('|'),
       `locale=${locale} tabs=${JSON.stringify(market.tabs)} sections=${JSON.stringify(market.sectionTitles)} cta=${JSON.stringify(market.cta)}`,
+    )
+
+    await run(marketPage.sessionId, CLICK_MARKET_TAB(1))
+    await sleep(250)
+    const marketExtensions = await run(marketPage.sessionId, READ_MARKET)
+    await run(marketPage.sessionId, CLICK_MARKET_TAB(2))
+    await sleep(250)
+    const marketThemes = await run(marketPage.sessionId, READ_MARKET)
+    await run(marketPage.sessionId, CLICK_MARKET_TAB(0))
+    await sleep(250)
+    const marketBack = await run(marketPage.sessionId, READ_MARKET)
+
+    record(
+      'market 导航切换分组生效',
+      marketExtensions.gridSizes.join(',') === '4' &&
+        marketExtensions.sectionIds.join(',') === 'extensions' &&
+        marketExtensions.activeTab === marketTabs[1] &&
+        marketThemes.gridSizes.join(',') === '4' &&
+        marketThemes.sectionIds.join(',') === 'themes' &&
+        marketThemes.activeTab === marketTabs[2] &&
+        marketBack.gridSizes.join(',') === '4,4' &&
+        marketBack.activeTab === marketTabs[0],
+      `extensions=${JSON.stringify(marketExtensions.gridSizes)}/${marketExtensions.sectionIds} themes=${JSON.stringify(marketThemes.gridSizes)}/${marketThemes.sectionIds} back=${JSON.stringify(marketBack.gridSizes)}`,
+    )
+
+    const hitNeedle = market.cardNames[0].slice(0, 3)
+    await run(marketPage.sessionId, SEARCH_MARKET(hitNeedle))
+    await sleep(250)
+    const marketHit = await run(marketPage.sessionId, READ_MARKET)
+    await run(marketPage.sessionId, SEARCH_MARKET('zzzz-no-hit'))
+    await sleep(250)
+    const marketNoHit = await run(marketPage.sessionId, READ_MARKET)
+    await run(marketPage.sessionId, SEARCH_MARKET(''))
+    await sleep(250)
+    const marketReset = await run(marketPage.sessionId, READ_MARKET)
+
+    record(
+      'market 搜索过滤与空态',
+      marketHit.cardNames.length > 0 &&
+        marketHit.cardNames.length < 8 &&
+        marketHit.cardNames.every((name) => name.includes(hitNeedle)) &&
+        marketNoHit.cardNames.length === 0 &&
+        marketNoHit.empty === textOf(text, 'marketEmpty') &&
+        marketReset.cardNames.length === 8 &&
+        marketReset.empty === null,
+      `hit=${JSON.stringify(hitNeedle)}→${marketHit.cardNames.length} noHit=${marketNoHit.cardNames.length}/${JSON.stringify(marketNoHit.empty)} reset=${marketReset.cardNames.length}`,
     )
 
     const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))

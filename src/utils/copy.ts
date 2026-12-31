@@ -67,6 +67,7 @@ export const MESSAGE_KEYS = [
   'marketShortcutStartHint',
   'marketSectionFeatured',
   'marketSectionThemes',
+  'marketEmpty',
   'marketCardUsers',
   'marketSlideOneTitle',
   'marketSlideOneHint',
@@ -145,6 +146,7 @@ const FALLBACK: Record<MessageKey, string> = {
   marketShortcutStartHint: '扩展新手工具包',
   marketSectionFeatured: '精选扩展',
   marketSectionThemes: '精选主题',
+  marketEmpty: '没有匹配的扩展或主题',
   marketCardUsers: '{count} 位用户',
   marketSlideOneTitle: '专注阅读',
   marketSlideOneHint: '一键去掉页面噪音，只留正文',
@@ -241,6 +243,7 @@ export const copy = {
     ],
     sectionFeatured: t('marketSectionFeatured'),
     sectionThemes: t('marketSectionThemes'),
+    empty: t('marketEmpty'),
     users: t('marketCardUsers'),
     slides: [
       { title: t('marketSlideOneTitle'), hint: t('marketSlideOneHint') },

@@ -40,6 +40,11 @@ function openOptions(): void {
   void browser.runtime.openOptionsPage()
 }
 
+/** 插件市场是独立整页（market.html），从 popup 直接开新标签，少一次「先进设置」的绕路。 */
+function openMarket(): void {
+  void browser.tabs.create({ url: browser.runtime.getURL('/market.html') })
+}
+
 onMounted(async () => {
   await load()
   // 供真机脚本判断首屏数据已就绪（scripts/verify-extension.mjs 轮询该标记）
@@ -54,9 +59,15 @@ onMounted(async () => {
       <img class="popup__app-icon" :src="appIcon" alt="" width="64" height="64" />
       <h1 class="popup__brand">{{ copy.appName }}</h1>
       <p id="greeting" class="popup__greeting">{{ greeting }}</p>
-      <button class="popup__link" type="button" @click="openOptions">
-        {{ copy.popup.more }}
-      </button>
+      <div class="popup__links">
+        <button class="popup__link" type="button" @click="openOptions">
+          {{ copy.popup.more }}
+        </button>
+        <span class="popup__links-dot" aria-hidden="true">·</span>
+        <button class="popup__market" type="button" @click="openMarket">
+          {{ copy.market.name }}
+        </button>
+      </div>
     </header>
 
     <!-- 设置分组：图标 + 标签 + 右侧控件，行间 hairline 分隔 -->

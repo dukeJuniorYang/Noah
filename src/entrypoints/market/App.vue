@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
@@ -61,10 +61,45 @@ const THEMES: Card[] = [
   { name: 'Lavender', author: 'Noah Labs', users: 16500, tone: 'is-violet', mark: 'L' },
 ]
 
-const SECTIONS = [
-  { title: copy.market.sectionFeatured, cards: FEATURED },
-  { title: copy.market.sectionThemes, cards: THEMES },
+type MarketTab = 'discover' | 'extensions' | 'themes'
+
+type Section = { id: Exclude<MarketTab, 'discover'>; title: string; cards: Card[] }
+
+const TABS: { id: MarketTab; label: string }[] = [
+  { id: 'discover', label: copy.market.tabs.discover },
+  { id: 'extensions', label: copy.market.tabs.extensions },
+  { id: 'themes', label: copy.market.tabs.themes },
 ]
+
+const SECTIONS: Section[] = [
+  { id: 'extensions', title: copy.market.sectionFeatured, cards: FEATURED },
+  { id: 'themes', title: copy.market.sectionThemes, cards: THEMES },
+]
+
+const activeTab = ref<MarketTab>('discover')
+const query = ref('')
+
+/** 导航切分组 + 搜索按名称/作者过滤；叠加后为空则交给模板显示空态。 */
+const visibleSections = computed<Section[]>(() => {
+  const needle = query.value.trim().toLowerCase()
+
+  return SECTIONS.filter(
+    (section) => activeTab.value === 'discover' || section.id === activeTab.value,
+  )
+    .map((section) => ({
+      ...section,
+      cards: needle
+        ? section.cards.filter(
+            (card) =>
+              card.name.toLowerCase().includes(needle) ||
+              card.author.toLowerCase().includes(needle),
+          )
+        : section.cards,
+    }))
+    .filter((section) => section.cards.length > 0)
+})
+
+const hasResults = computed(() => visibleSections.value.length > 0)
 
 const activeSlide = ref(0)
 const track = ref<HTMLElement | null>(null)
@@ -109,14 +144,16 @@ function userLabel(count: number): string {
       </div>
 
       <nav class="market__tabs">
-        <button class="market__tab market__tab--active" type="button" aria-current="page">
-          {{ copy.market.tabs.discover }}
-        </button>
-        <button class="market__tab" type="button" aria-disabled="true">
-          {{ copy.market.tabs.extensions }}
-        </button>
-        <button class="market__tab" type="button" aria-disabled="true">
-          {{ copy.market.tabs.themes }}
+        <button
+          v-for="tab in TABS"
+          :key="tab.id"
+          class="market__tab"
+          :class="{ 'market__tab--active': tab.id === activeTab }"
+          type="button"
+          :aria-current="tab.id === activeTab ? 'page' : undefined"
+          @click="activeTab = tab.id"
+        >
+          {{ tab.label }}
         </button>
       </nav>
 
@@ -132,6 +169,7 @@ function userLabel(count: number): string {
           />
         </svg>
         <input
+          v-model="query"
           class="market__search-input"
           type="search"
           :placeholder="copy.market.searchPlaceholder"
@@ -194,7 +232,12 @@ function userLabel(count: number): string {
         </article>
       </section>
 
-      <section v-for="section in SECTIONS" :key="section.title" class="market__section">
+      <section
+        v-for="section in visibleSections"
+        :key="section.title"
+        class="market__section"
+        :data-section="section.id"
+      >
         <header class="market__section-head">
           <h2 class="market__section-title">{{ section.title }}</h2>
           <span class="market__section-more" aria-hidden="true">›</span>
@@ -212,6 +255,8 @@ function userLabel(count: number): string {
           </article>
         </div>
       </section>
+
+      <p v-if="!hasResults" class="market__empty">{{ copy.market.empty }}</p>
     </main>
   </div>
 </template>
