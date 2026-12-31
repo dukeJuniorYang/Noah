@@ -11,6 +11,7 @@
 
 ### Changed
 
+- CI 与本地门禁统一到九步（N-18）：`npm run gate` 由「format:check → lint → compile → test」扩为「… → build → build:firefox → zip → zip:firefox → check:artifacts」，构建与打包放在断言之前，断言才有真实产物可查；`ci.yml` 相应去掉单列的 build 步骤，只跑 `npm run prepare` + `npm run gate`，artifact 由两份扩到三份（`chrome-mv3` / `firefox-mv2` / `zips`），job 名与分支保护 context 仍为 `static gate`。
 - popup 版式改为「个人资料面板」结构（参照 macOS / Edge 面板）：头部沉入层卡片内居中 64px 圆形徽标、`Noah` 标题（17px/600）、问候（13px secondary）与「更多设置」蓝色文字链；下方分组卡改为 18px 线性图标 + 标签 + 右侧控件的两行列表（行高 40px、hairline 分隔）；新增令牌 `--noah-surface-sunken`（暗 `#232325` / 亮 `#F2F2F7`）。稳定 id（`#greeting` / `#enabled` / `#theme` / `#status` / `#undo`）与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变，真机 20 项断言沿用。
 
 ### Fixed
