@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.4，2026-12-31 popup 改为「个人资料面板」版式（居中圆形徽标卡 + 图标列表行 + 底部状态条）后重跑 gate 与真机 20/20（中文、英文各一轮）。v1.3 为 i18n 接入（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）；v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
+> 状态：v1.5，2026-12-31 新增插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页：顶栏导航 + 搜索、轮播 hero、三张入口卡、两组四列卡片网格），真机扩到 22/22（中文、英文各一轮）。v1.4 为 popup 改「个人资料面板」版式（居中圆形徽标卡 + 图标列表行 + 底部状态条）；v1.3 为 i18n 接入（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）；v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -8,20 +8,21 @@
 
 | 决策点 | 结论 | 理由 |
 | --- | --- | --- |
-| 界面范围 | popup + options 整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
+| 界面范围 | popup + options 整页 + 插件市场整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；插件市场是独立橱窗（首页版式），从设置页「关于」开新标签打开；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
 | 视觉风格 | macOS 系统设计语言（系统语义色 + 22px 控件 + Apple 图标网格） | 与浏览器宿主环境（macOS / Windows 的 Edge、Safari 扩展弹窗）观感一致；取 `labelColor` / `separatorColor` / `systemBlue` / `systemRed` 等系统语义色，控件高度 22px、圆角 5/10、正文 13px / 辅助 11px |
 | 保存交互 | 即改即存 + 可撤销 | 无「保存」按钮，降低一次多余点击；撤销窗口兜住误触 |
 | 文案 | i18n 双语（`zh_CN` 默认 + `en`），词条在 `public/_locales/<locale>/messages.json`，代码经 `src/utils/copy.ts` 的 `t(key)` 查表 | 语言跟随浏览器 UI 语言；模板与组件只认 `copy`，新增语言只加词条不改代码；`default_locale: 'zh_CN'` 保证缺词条时回落中文 |
 | 主题实现 | `html[data-theme]` + `prefers-color-scheme` | 不引入 CSS 框架；`auto` 交给系统媒体查询，两套令牌只写一次 |
 
-明确不做（本轮）：content script、sidepanel、newtab 覆盖、快捷键、通知、任何网络请求。
+明确不做（本轮）：content script、sidepanel、newtab 覆盖、快捷键、通知、任何网络请求（插件市场页是纯本地静态橱窗，不拉远端清单）。
 
 ## 2. 信息架构
 
 | 入口 | 心智定位 | 内容 | 打开方式 |
 | --- | --- | --- | --- |
 | popup | 一眼看清状态、两步改最常用项 | 居中徽标 + 品牌 + 问候 + 更多设置（头部卡）、启用开关与主题分段（图标行）、撤销条 | 点击工具栏图标 |
-| options | 完整设置 | 通用 / 个性化 / 撤销窗口 / 关于 四组 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
+| options | 完整设置 | 通用 / 个性化 / 撤销窗口 / 关于（含「打开插件市场」） | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
+| market | 插件橱窗 | 顶栏导航 + 搜索、轮播 hero、三张入口卡、精选扩展 / 精选主题两组卡片网格 | options「关于 › Noah 市场 › 打开插件市场」（`browser.tabs.create` 打开 `market.html`） |
 | 右键菜单 | 不打开界面也能改 | 启用（勾选）、主题（子菜单单选）、打开设置 | 工具栏图标右键、页面任意处右键 |
 
 信息不重复：`greetingName`、`undoSeconds` 只在 options 出现；popup 不重复展示。
@@ -88,7 +89,7 @@
 
 焦点态统一 `:focus-visible` + `--noah-focus-ring`（`0 0 0 3px` 蓝色半透明外环，替代 outline，与 macOS 焦点环一致）。
 
-## 4. 三入口交互细则
+## 4. 四入口交互细则
 
 ### 4.1 popup（`src/entrypoints/popup/`）
 
@@ -139,6 +140,21 @@
 - MV3 service worker 随时可能重启，安装逻辑为 `removeAll()` + 逐条 `create()`（单条失败只 warn），因此天然幂等。
 - 勾选态同步：`settingsItem.watch()` 触发重建——popup/options 改了设置，菜单跟着变。
 - 菜单改动**不提供撤销**（没有可点 toast 的界面），直接落库。
+
+### 4.4 market（`src/entrypoints/market/`，`market.html`）
+
+整页橱窗，版式对齐 Edge 扩展市场首页（1440 宽参考，内容区 `max-width: 1080px` 居中，左右 24px 内边距；窄于 900px 隐藏导航、入口卡与网格降列）：
+
+1. **顶栏（sticky，56px 高，`--noah-bg` + 0.5px 分隔线）**：左「24px 应用图标 + `Noah 市场`（17px/600）」；导航三项 `发现 / 扩展 / 主题`（13px，选中项提亮 + 2px 系统蓝下划线，后两项 `aria-disabled` 占位）；右侧 30px 搜索框（0.5px 描边、5px 圆角、放大镜 12px）、26px 圆形头像（`accent-soft` 底 + 单字母）、26px `⋯`。
+2. **轮播 hero**：横向 `scroll-snap` 轨道，卡片 `flex-basis: 88%`、最小高 232px、10px 圆角、彩色渐变底，卡内左侧 22px/600 标题 + 13px 副标题（限宽 60%）+ 白色「查看详情」胶囊，右侧 150px 半透明首字母大字；轨道两侧 30px 圆形箭头（0.5px 描边 + 控件阴影，压在露出卡的边缘），下方居中 5 个 6px 圆点（选中放大 1.2 倍）。
+3. **三张入口卡（`repeat(3, 1fr)`，16px 间距）**：38px 圆角渐变图标块（emoji `🔥 / 🎨 / 🚀`）+ 13px/600 标题 + 11px secondary 副标题。
+4. **两组卡片网格（`repeat(4, 1fr)`，16px 间距）**：分组标题 17px/600 + 11px 灰色 `›`；每张卡 = 116px 渐变封面（居中 34px 首字母）+ 白/深底信息区（13px/600 名称、11px secondary「作者 · 用户数」）。
+
+数据与交互约束：
+
+- 卡片与轮播全部是**本地静态数据**（`App.vue` 里的 `SLIDES / FEATURED / THEMES`），不发网络请求；文案（含用户数模板 `{count}`）走 `copy.market.*`，产品名/作者名属数据本身不翻译。
+- 页面只读设置（跟随 `theme`），不提供任何设置控件，也没有撤销链路。
+- 搜索框、导航后两项、`⋯` 为版式占位，暂不产生行为；圆点/箭头控制轮播，`scroll` 事件反向同步圆点（手动横滚不会与实际画面脱节）。
 
 ## 5. 撤销状态机
 
@@ -198,15 +214,24 @@
 | `#greeting-enabled` | options | 显示问候开关 | 可切换 |
 | `#undo-seconds` | options | 时长 radio 容器，内部 `input[value="3|5|10"]` | 读选中值、点击切换 |
 | `#version` | options | 版本文本 | 非空且等于 `package.json` 版本 |
-| `html[data-noah-ready="1"]` | popup / options | 首屏数据就绪标记 | 脚本轮询，避免与默认值比较造成假失败 |
+| `#open-market` | options | 「打开插件市场」按钮 | 可点，开新标签加载 `market.html` |
+| `.market__brand-name` | market | 品牌字（`Noah 市场` / `Noah Market`） | 页面已渲染 + 文案取自当前 locale（与 `marketName` 比对） |
+| `.market__tab` | market | 导航三项（顺序：发现 → 扩展 → 主题） | 文案取自当前 locale |
+| `.market__search-input` | market | 搜索框 | 读 `placeholder`（`marketSearchPlaceholder`） |
+| `.hero-card__title` / `.hero-card__cta` | market | 轮播卡标题（5 个）/ 「查看详情」按钮 | 数量与文案断言 |
+| `.market__dot` | market | 圆点指示器（5 个），选中项带 `.market__dot--active` | 数量 + 首屏选中索引 0 |
+| `.shortcut__title` | market | 入口卡标题（3 个） | 数量断言 |
+| `.market__section-title` / `.market__grid` | market | 分组标题（2 个）/ 卡片网格容器 | 分组文案 + 每组卡片数（4,4） |
+| `.ext-card__name` / `.ext-card__sub` | market | 卡片名称（8 个）/ 「作者 · 用户数」副行 | 数量 + 用户数模板取自文案表 |
+| `html[data-noah-ready="1"]` | popup / options / market | 首屏数据就绪标记 | 脚本轮询，避免与默认值比较造成假失败 |
 
 主题读取口径变化（相对旧版）：旧脚本读 `#theme` 的 `<select>.value`；现在读 `#theme.dataset.value`，改动用点击 `[data-mode]`，**不再派发 `change` 事件**。
 
 ## 8. 文案策略
 
-- 文案唯一来源是词条表 `public/_locales/<locale>/messages.json`（当前 `zh_CN` 与 `en`，各 43 条，键集合与占位符必须一致）。
+- 文案唯一来源是词条表 `public/_locales/<locale>/messages.json`（当前 `zh_CN` 与 `en`，各 69 条，键集合与占位符必须一致）。
 - 代码侧只经 `src/utils/copy.ts`：`t(key)` 调 `browser.i18n.getMessage`，取不到（单测 fakeBrowser、非扩展上下文、词条缺失）回落内置中文，因此模板与组件不感知语言。
-- 占位符用 `{name}` / `{seconds}` 字面量，由调用方 `replace` 填充；不用 Chrome 的 `$name$` + `placeholders`，避免同一词条在 core 纯函数里二次翻译。
+- 占位符用 `{name}` / `{seconds}` / `{count}` 字面量，由调用方 `replace` 填充；不用 Chrome 的 `$name$` + `placeholders`，避免同一词条在 core 纯函数里二次翻译。
 - `buildGreeting(name, templates)` 仍是纯函数：模板由调用方注入（`copy.greeting.*`），core 不碰 i18n。
 - 右键菜单标题同样走 `copy.menu.*` / `copy.popup.*`（`src/runtime/context-menu.ts` 的 `MENU_TITLES` 由词条组装），菜单结构、`id` 与 `data-mode` 不随语言变化。
 - manifest 的 `name` / `description` 走 `__MSG_extName__` / `__MSG_extDescription__`，`default_locale: 'zh_CN'`。
@@ -228,10 +253,11 @@
 | `src/components/SettingRow.vue` | options 行布局 |
 | `src/assets/tokens.css` | 明暗两套令牌 |
 | `src/utils/copy.ts` | i18n 查表（`t(key)` + 中文回落），`copy` 为组件/组合式唯一入口 |
-| `public/_locales/zh_CN/messages.json` | 默认语言词条（43 条） |
+| `public/_locales/zh_CN/messages.json` | 默认语言词条（69 条） |
 | `public/_locales/en/messages.json` | 英文词条（与中文键集合、占位符一一对应） |
 | `src/entrypoints/popup/` | 弹窗页（320px） |
 | `src/entrypoints/options/` | 设置整页（640px，独立标签页） |
+| `src/entrypoints/market/` | 插件市场整页（`market.html`，1080px 内容区，静态橱窗） |
 | `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听、协议分发 |
 
 ## 10. 验收
@@ -240,18 +266,20 @@
 | --- | --- | --- |
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
 | 单测 | `npm test` | 43 例（settings 17、storage 7、greeting 6、copy 6、protocol 5、env 2） |
-| 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 20/20、20/20（Edge 159 / 4402.78） |
-| 产物 | `.output/chrome-mv3` | 129 kB（图标 13 kB + 两套 `_locales` 5.8 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
+| 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 22/22、22/22（Edge 159 / 4402.78） |
+| 产物 | `.output/chrome-mv3` | 150 kB（图标 13 kB + 两套 `_locales` 9.2 kB + `market.html` 与切片 12 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` 与 `market.html` |
 
-真机 20 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、popup/options 同源、options 改时长即存、旧键清理、存储复原。
+真机 22 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、popup/options 同源、options 改时长即存、旧键清理、market 页渲染完整（5 卡轮播 + 5 圆点 + 3 入口卡 + 4×2 网格 + 用户数模板）、market 文案取自当前 locale、存储复原。
 
-语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「启用 Noah / 主题 / 更多设置 / 已保存 / 已撤销 / 你好，Noah / Noah 设置」变为「Enable Noah / Theme / More settings / Saved / Undone / Hello, Noah / Noah Settings」，而 20 项断言全部通过、`#theme` 的 `data-value`（`auto`/`light`/`dark`）与所有稳定 id 不变。
+语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「启用 Noah / 主题 / 更多设置 / 已保存 / 已撤销 / 你好，Noah / Noah 设置 / Noah 市场 / 发现 / 精选扩展 / 查看详情」变为「Enable Noah / Theme / More settings / Saved / Undone / Hello, Noah / Noah Settings / Noah Market / Discover / Featured extensions / See more」，而 22 项断言全部通过、`#theme` 的 `data-value`（`auto`/`light`/`dark`）与所有稳定 id 不变。
 
 ## 11. 未做与后续
 
 | 项 | 说明 | 归属 |
 | --- | --- | --- |
 | 更多语言 | 当前只有 `zh_CN` / `en`；新增语言只需加 `public/_locales/<locale>/messages.json`（键集合一致）+ 真机跑一轮该语言 | 按需 |
+| 市场页真实数据 | 当前是本地静态橱窗（无网络请求约束）；接真实市场清单时只换 `App.vue` 的数据源，版式与稳定选择器不变 | 市场业务切片 |
+| 市场页导航 / 搜索行为 | 「扩展」「主题」两项与搜索框是版式占位（`aria-disabled` / 只读 placeholder）；分类筛选与搜索落地需先有可筛选的数据集 | 市场业务切片 |
 | `action.default_title` | 仍是 WXT 由 entrypoint 生成的 `Noah`，未接 `__MSG_*`（品牌名两语同形，暂不影响） | 观察项 |
 | 主题 system 监听 | `auto` 已能跟随 `prefers-color-scheme`，但扩展内不监听变化事件（浏览器渲染时自然更新） | 观察项 |
 | 快捷键 | 未加 `commands`，避免新增权限与冲突 | 业务切片定后在 N-19 |
