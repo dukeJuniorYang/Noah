@@ -137,6 +137,16 @@ function userLabel(count: number): string {
 
 <template>
   <div class="market">
+    <!-- MacDock 壁纸：整页铺一张山湖底片，界面元素是浮在上面的玻璃 -->
+    <div class="md-wall" aria-hidden="true">
+      <span class="md-wall__sky" />
+      <span class="md-wall__glow" />
+      <span class="md-wall__peaks md-wall__peaks--far" />
+      <span class="md-wall__peaks md-wall__peaks--near" />
+      <span class="md-wall__reflection" />
+      <span class="md-wall__lake" />
+      <span class="md-wall__grain" />
+    </div>
     <header class="market__topbar">
       <div class="market__brand">
         <img class="market__brand-icon" :src="appIcon" alt="" width="24" height="24" />

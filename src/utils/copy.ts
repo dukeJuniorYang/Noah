@@ -79,6 +79,19 @@ export const MESSAGE_KEYS = [
   'marketSlideFourHint',
   'marketSlideFiveTitle',
   'marketSlideFiveHint',
+  'newtabSearchPlaceholder',
+  'newtabEmpty',
+  'newtabEmptyHint',
+  'newtabNoMatch',
+  'newtabSettings',
+  'newtabSpotlight',
+  'newtabLaunchpad',
+  'newtabFocusTimer',
+  'newtabFocusStart',
+  'newtabFocusPause',
+  'newtabFocusReset',
+  'newtabClose',
+  'newtabClockWidget',
 ] as const
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number]
@@ -128,7 +141,8 @@ const FALLBACK: Record<MessageKey, string> = {
   optionsSeconds: '{seconds} 秒',
   optionsVersion: '版本',
   optionsPermissions: '权限',
-  optionsPermissionsValue: 'storage：本地保存设置；contextMenus：右键菜单',
+  optionsPermissionsValue:
+    'storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）',
   menuToggle: '启用 Noah',
   menuOpenOptions: '打开设置',
   marketName: 'Noah 市场',
@@ -158,6 +172,19 @@ const FALLBACK: Record<MessageKey, string> = {
   marketSlideFourHint: '一键清掉当前站点的本地痕迹',
   marketSlideFiveTitle: '专注计时',
   marketSlideFiveHint: '番茄钟与站点白名单',
+  newtabSearchPlaceholder: '搜索书签，回车打开',
+  newtabEmpty: '还没有可用的书签',
+  newtabEmptyHint: '在浏览器书签栏添加站点后，会自动出现在下方 Dock',
+  newtabNoMatch: '没有匹配的书签',
+  newtabSettings: '设置',
+  newtabSpotlight: '聚焦',
+  newtabLaunchpad: '启动台',
+  newtabFocusTimer: '专注',
+  newtabFocusStart: '开始',
+  newtabFocusPause: '暂停',
+  newtabFocusReset: '重置',
+  newtabClose: '关闭',
+  newtabClockWidget: '时钟',
 }
 
 /** 浏览器 i18n 的词条读取（插件类型对 `@@ui_locale` 等内建键另有重载，这里统一成单签名）。 */
@@ -252,5 +279,21 @@ export const copy = {
       { title: t('marketSlideFourTitle'), hint: t('marketSlideFourHint') },
       { title: t('marketSlideFiveTitle'), hint: t('marketSlideFiveHint') },
     ],
+  },
+  /** 新标签页（`src/entrypoints/newtab/`）：菜单栏、聚焦、启动台、程序坞与桌面小组件的文案。 */
+  newtab: {
+    searchPlaceholder: t('newtabSearchPlaceholder'),
+    empty: t('newtabEmpty'),
+    emptyHint: t('newtabEmptyHint'),
+    noMatch: t('newtabNoMatch'),
+    settings: t('newtabSettings'),
+    spotlight: t('newtabSpotlight'),
+    launchpad: t('newtabLaunchpad'),
+    focusTimer: t('newtabFocusTimer'),
+    focusStart: t('newtabFocusStart'),
+    focusPause: t('newtabFocusPause'),
+    focusReset: t('newtabFocusReset'),
+    close: t('newtabClose'),
+    clockWidget: t('newtabClockWidget'),
   },
 } as const

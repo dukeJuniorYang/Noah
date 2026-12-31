@@ -54,8 +54,18 @@ onMounted(async () => {
 
 <template>
   <main class="popup">
+    <!-- MacDock 壁纸：整页铺一张山湖底片，界面元素是浮在上面的玻璃 -->
+    <div class="md-wall" aria-hidden="true">
+      <span class="md-wall__sky" />
+      <span class="md-wall__glow" />
+      <span class="md-wall__peaks md-wall__peaks--far" />
+      <span class="md-wall__peaks md-wall__peaks--near" />
+      <span class="md-wall__reflection" />
+      <span class="md-wall__lake" />
+      <span class="md-wall__grain" />
+    </div>
     <!-- 头部：居中徽标 + 品牌 + 问候 + 次级入口，对应 macOS/Edge 个人资料面板的「头像卡」版式 -->
-    <header class="popup__hero">
+    <header class="popup__hero md-glass md-rise">
       <img class="popup__app-icon" :src="appIcon" alt="" width="64" height="64" />
       <h1 class="popup__brand">{{ copy.appName }}</h1>
       <p id="greeting" class="popup__greeting">{{ greeting }}</p>
@@ -71,7 +81,7 @@ onMounted(async () => {
     </header>
 
     <!-- 设置分组：图标 + 标签 + 右侧控件，行间 hairline 分隔 -->
-    <section class="popup__card">
+    <section class="popup__card md-glass md-rise">
       <div class="popup__row">
         <svg class="popup__row-icon" viewBox="0 0 18 18" aria-hidden="true">
           <path d="M9 2.6v4.9" />
@@ -90,7 +100,7 @@ onMounted(async () => {
       </div>
     </section>
 
-    <footer class="popup__footer">
+    <footer class="popup__footer md-glass md-glass--thin">
       <UndoBar :status="statusText" :can-undo="canUndo" @undo="undo" />
     </footer>
   </main>

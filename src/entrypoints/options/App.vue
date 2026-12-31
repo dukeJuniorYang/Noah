@@ -81,7 +81,17 @@ onMounted(async () => {
 
 <template>
   <main class="options">
-    <header class="options__hero">
+    <!-- MacDock 壁纸：整页铺一张山湖底片，界面元素是浮在上面的玻璃 -->
+    <div class="md-wall" aria-hidden="true">
+      <span class="md-wall__sky" />
+      <span class="md-wall__glow" />
+      <span class="md-wall__peaks md-wall__peaks--far" />
+      <span class="md-wall__peaks md-wall__peaks--near" />
+      <span class="md-wall__reflection" />
+      <span class="md-wall__lake" />
+      <span class="md-wall__grain" />
+    </div>
+    <header class="options__hero md-glass md-rise">
       <img class="options__app-icon" :src="appIcon" alt="" width="48" height="48" />
       <div class="options__heading">
         <h1 class="options__title">{{ copy.options.title }}</h1>
@@ -92,7 +102,7 @@ onMounted(async () => {
       </button>
     </header>
 
-    <section class="options__card">
+    <section class="options__card md-glass md-rise">
       <h2 class="options__section">{{ copy.options.general }}</h2>
       <p class="options__section-hint">{{ copy.options.generalHint }}</p>
 
@@ -117,7 +127,7 @@ onMounted(async () => {
       </SettingRow>
     </section>
 
-    <section class="options__card">
+    <section class="options__card md-glass md-rise">
       <h2 class="options__section">{{ copy.options.personal }}</h2>
       <p class="options__section-hint">{{ copy.options.personalHint }}</p>
 
@@ -149,7 +159,7 @@ onMounted(async () => {
       </SettingRow>
     </section>
 
-    <section class="options__card">
+    <section class="options__card md-glass md-rise">
       <h2 class="options__section">{{ copy.options.feedback }}</h2>
       <p class="options__section-hint">{{ copy.options.feedbackHint }}</p>
 
@@ -175,7 +185,7 @@ onMounted(async () => {
       </SettingRow>
     </section>
 
-    <section class="options__card">
+    <section class="options__card md-glass md-rise">
       <h2 class="options__section">{{ copy.options.about }}</h2>
       <p class="options__section-hint">{{ copy.options.aboutHint }}</p>
 

@@ -1,0 +1,488 @@
+/**
+ * MacDock 玻璃层（共享）：把新标签页的「山湖壁纸 + 液态玻璃」语汇下沉成一份样式，
+ * 由 popup / options / market 三个入口复用（newtab 自带同款壁纸，不重复引入）。
+ *
+ * 参数口径来自 github.com/wanghcongcong-lulu/MacDock 的 `src/app/Config.h` 与 `DesignTokens.h`：
+ * - 玻璃浓度三档：菜单栏 0.16、面板 0.22、小组件 0.36；
+ * - 模糊半径：启动台 15、菜单栏 24、面板 30；
+ * - 圆角：控件 6/8、卡片 12、面板 14、程序坞 18、胶囊 999；
+ * - 动效曲线 easeOutStandard cubic-bezier(0.22, 1, 0.36, 1)。
+ *
+ * 这一层只做观感：不改任何既有选择器与断言点（.popup__* / .options__* / .market__* 全部保留），
+ * 也不引入图片或字体请求——壁纸是纯 CSS 绘制的，界面层仍然零网络。
+ */
+
+:root {
+  /* —— 玻璃三档浓度与模糊 —— */
+  --md-glass-thin: 0.16;
+  --md-glass: 0.22;
+  --md-glass-widget: 0.36;
+  --md-blur-sm: 15px;
+  --md-blur-md: 24px;
+  --md-blur-lg: 30px;
+
+  /* —— 玻璃卡的两段白：上亮下暗，模拟玻璃厚度带来的高光渐变 —— */
+  --md-fill-top: rgba(255, 255, 255, 0.26);
+  --md-fill-bottom: rgba(255, 255, 255, 0.1);
+  --md-fill-thin-top: rgba(255, 255, 255, 0.2);
+  --md-fill-thin-bottom: rgba(255, 255, 255, 0.07);
+
+  /* —— 壁纸上的文字与描边 —— */
+  --md-ink: rgba(255, 255, 255, 0.95);
+  --md-ink-dim: rgba(255, 255, 255, 0.68);
+  --md-ink-muted: rgba(255, 255, 255, 0.44);
+  --md-line: rgba(255, 255, 255, 0.2);
+  --md-line-soft: rgba(255, 255, 255, 0.13);
+  --md-hover: rgba(255, 255, 255, 0.16);
+  --md-panel: rgba(18, 22, 30, 0.44);
+  --md-panel-strong: rgba(12, 16, 24, 0.68);
+  /* 薄玻璃的暗色底衬：压住壁纸暖光，避免底栏整条发橙 */
+  --md-thin-veil: rgba(16, 21, 30, 0.26);
+
+  /* —— 形状与投影 —— */
+  --md-radius: 14px;
+  --md-radius-sm: 10px;
+  --md-radius-panel: 18px;
+  --md-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+  --md-shadow-sm: 0 10px 26px rgba(0, 0, 0, 0.26);
+  --md-inner-light: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --md-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='light'] {
+  --md-fill-top: rgba(255, 255, 255, 0.66);
+  --md-fill-bottom: rgba(255, 255, 255, 0.44);
+  --md-fill-thin-top: rgba(255, 255, 255, 0.55);
+  --md-fill-thin-bottom: rgba(255, 255, 255, 0.34);
+
+  --md-ink: rgba(18, 21, 27, 0.94);
+  --md-ink-dim: rgba(18, 21, 27, 0.62);
+  --md-ink-muted: rgba(18, 21, 27, 0.4);
+  --md-line: rgba(255, 255, 255, 0.75);
+  --md-line-soft: rgba(0, 0, 0, 0.08);
+  --md-hover: rgba(0, 0, 0, 0.06);
+  --md-panel: rgba(255, 255, 255, 0.46);
+  --md-panel-strong: rgba(255, 255, 255, 0.7);
+  --md-thin-veil: rgba(255, 255, 255, 0.42);
+
+  --md-shadow: 0 20px 50px rgba(15, 30, 45, 0.16);
+  --md-shadow-sm: 0 10px 26px rgba(15, 30, 45, 0.12);
+  --md-inner-light: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --md-fill-top: rgba(255, 255, 255, 0.66);
+    --md-fill-bottom: rgba(255, 255, 255, 0.44);
+    --md-fill-thin-top: rgba(255, 255, 255, 0.55);
+    --md-fill-thin-bottom: rgba(255, 255, 255, 0.34);
+
+    --md-ink: rgba(18, 21, 27, 0.94);
+    --md-ink-dim: rgba(18, 21, 27, 0.62);
+    --md-ink-muted: rgba(18, 21, 27, 0.4);
+    --md-line: rgba(255, 255, 255, 0.75);
+    --md-line-soft: rgba(0, 0, 0, 0.08);
+    --md-hover: rgba(0, 0, 0, 0.06);
+    --md-panel: rgba(255, 255, 255, 0.46);
+    --md-panel-strong: rgba(255, 255, 255, 0.7);
+    --md-thin-veil: rgba(255, 255, 255, 0.42);
+
+    --md-shadow: 0 20px 50px rgba(15, 30, 45, 0.16);
+    --md-shadow-sm: 0 10px 26px rgba(15, 30, 45, 0.12);
+    --md-inner-light: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+}
+
+/* 壁纸要铺到 body 之下：底色留在 html 上，body 让出透明通道 */
+html {
+  background: var(--noah-bg);
+}
+
+body {
+  background: transparent;
+  color: var(--md-ink);
+}
+
+/* —— 壁纸：夜空 / 暖光地平线 / 两层雪山 / 湖面倒影 / 水面 / 颗粒 —— */
+.md-wall {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.md-wall__sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    #0b1526 0%,
+    #16243b 12%,
+    #2a3f63 25%,
+    #566781 35%,
+    #9d7d7c 43%,
+    #cf9066 48%,
+    #ecb489 53%,
+    #a09a8d 58%,
+    #457a80 67%,
+    #1f6874 79%,
+    #10525f 90%,
+    #083844 100%
+  );
+}
+
+.md-wall__glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(78% 17% at 50% 50%, rgba(255, 214, 160, 0.52), transparent 74%),
+    radial-gradient(94% 25% at 50% 51%, rgba(255, 172, 112, 0.26), transparent 80%);
+  mix-blend-mode: screen;
+}
+
+.md-wall__peaks {
+  position: absolute;
+  right: 0;
+  left: 0;
+  -webkit-mask-image:
+    linear-gradient(180deg, #000 50%, rgba(0, 0, 0, 0.38) 78%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg, #000 50%, rgba(0, 0, 0, 0.38) 78%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.md-wall__peaks--far {
+  top: 6%;
+  height: 46%;
+  background:
+    linear-gradient(180deg, rgba(255, 228, 202, 0.52) 0%, rgba(255, 228, 202, 0) 10%),
+    linear-gradient(
+      180deg,
+      rgba(168, 158, 176, 0.9) 0%,
+      rgba(104, 118, 150, 0.92) 34%,
+      rgba(54, 70, 100, 0.95) 72%,
+      rgba(38, 50, 74, 0.97) 100%
+    );
+  clip-path: polygon(
+    0% 62%,
+    5% 54%,
+    10% 58%,
+    16% 42%,
+    22% 50%,
+    28% 38%,
+    34% 46%,
+    40% 40%,
+    46% 50%,
+    52% 42%,
+    58% 34%,
+    64% 44%,
+    70% 40%,
+    76% 48%,
+    82% 42%,
+    88% 36%,
+    94% 46%,
+    100% 42%,
+    100% 100%,
+    0% 100%
+  );
+  filter: blur(1.6px);
+  opacity: 0.92;
+}
+
+.md-wall__peaks--near {
+  top: 18%;
+  height: 36%;
+  background:
+    linear-gradient(180deg, rgba(255, 190, 132, 0.34) 0%, rgba(255, 190, 132, 0) 14%),
+    linear-gradient(180deg, #2b4058 0%, #17293d 46%, #0c1c2b 100%);
+  clip-path: polygon(
+    0% 66%,
+    6% 56%,
+    12% 60%,
+    18% 46%,
+    24% 54%,
+    30% 44%,
+    36% 52%,
+    42% 46%,
+    48% 56%,
+    54% 48%,
+    60% 40%,
+    66% 50%,
+    72% 44%,
+    78% 54%,
+    84% 46%,
+    90% 56%,
+    96% 48%,
+    100% 54%,
+    100% 100%,
+    0% 100%
+  );
+  filter: blur(0.6px);
+}
+
+.md-wall__reflection {
+  position: absolute;
+  top: 52%;
+  right: 0;
+  left: 0;
+  height: 15%;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 186, 132, 0.32) 0%,
+      rgba(120, 150, 160, 0.18) 34%,
+      rgba(24, 78, 92, 0) 100%
+    ),
+    linear-gradient(180deg, rgba(30, 52, 70, 0.46) 0%, rgba(20, 44, 60, 0) 62%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, transparent 96%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, transparent 96%);
+  filter: blur(3.4px);
+  opacity: 0.62;
+}
+
+.md-wall__lake {
+  position: absolute;
+  inset: 52% 0 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 6px),
+    linear-gradient(
+      180deg,
+      rgba(9, 52, 62, 0) 0%,
+      rgba(8, 58, 68, 0.3) 38%,
+      rgba(6, 42, 52, 0.64) 100%
+    );
+  opacity: 0.92;
+}
+
+/* 山脚雾带：让山体落到水面上而不是悬空 */
+.md-wall__lake::before {
+  content: '';
+  position: absolute;
+  top: -7%;
+  right: 0;
+  left: 0;
+  height: 19%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0));
+  filter: blur(9px);
+}
+.md-wall__grain {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 0.5px, transparent 0.6px);
+  background-size: 3px 3px;
+  opacity: 0.34;
+  mix-blend-mode: overlay;
+}
+
+/* —— 亮色壁纸：同一个构图换成「清晨」配色 —— */
+:root[data-theme='light'] .md-wall__sky {
+  background: linear-gradient(
+    180deg,
+    #adbdd6 0%,
+    #c2d3e4 16%,
+    #dcdad4 34%,
+    #efd3b7 46%,
+    #f4c8a2 52%,
+    #d5d2c4 60%,
+    #a4c7c6 72%,
+    #79b2b4 88%,
+    #5c9fa4 100%
+  );
+}
+
+:root[data-theme='light'] .md-wall__glow {
+  background: radial-gradient(50% 20% at 50% 52%, rgba(255, 238, 209, 0.72), transparent 72%);
+}
+
+:root[data-theme='light'] .md-wall__lake {
+  opacity: 0.58;
+}
+
+:root[data-theme='light'] .md-wall__peaks--far {
+  background: linear-gradient(
+    180deg,
+    rgba(176, 182, 196, 0.92) 0%,
+    rgba(134, 146, 166, 0.95) 30%,
+    rgba(104, 118, 138, 0.97) 100%
+  );
+  opacity: 0.82;
+}
+
+:root[data-theme='light'] .md-wall__peaks--near {
+  background:
+    linear-gradient(180deg, rgba(255, 214, 176, 0.46) 0%, rgba(255, 214, 176, 0) 17%),
+    linear-gradient(180deg, #8b9db2 0%, #74879d 42%, #5b6f86 100%);
+}
+
+:root[data-theme='light'] .md-wall__reflection {
+  opacity: 0.4;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .md-wall__sky {
+    background: linear-gradient(
+      180deg,
+      #adbdd6 0%,
+      #c2d3e4 16%,
+      #dcdad4 34%,
+      #efd3b7 46%,
+      #f4c8a2 52%,
+      #d5d2c4 60%,
+      #a4c7c6 72%,
+      #79b2b4 88%,
+      #5c9fa4 100%
+    );
+  }
+
+  :root:not([data-theme='dark']) .md-wall__glow {
+    background: radial-gradient(50% 20% at 50% 52%, rgba(255, 238, 209, 0.72), transparent 72%);
+  }
+
+  :root:not([data-theme='dark']) .md-wall__lake {
+    opacity: 0.58;
+  }
+
+  :root:not([data-theme='dark']) .md-wall__peaks--far {
+    background: linear-gradient(
+      180deg,
+      rgba(176, 182, 196, 0.92) 0%,
+      rgba(134, 146, 166, 0.95) 30%,
+      rgba(104, 118, 138, 0.97) 100%
+    );
+    opacity: 0.82;
+  }
+
+  :root:not([data-theme='dark']) .md-wall__peaks--near {
+    background:
+      linear-gradient(180deg, rgba(255, 214, 176, 0.46) 0%, rgba(255, 214, 176, 0) 17%),
+      linear-gradient(180deg, #8b9db2 0%, #74879d 42%, #5b6f86 100%);
+  }
+
+  :root:not([data-theme='dark']) .md-wall__reflection {
+    opacity: 0.4;
+  }
+}
+
+/* —— 玻璃材质：三档浓度共用一套做法（两段白 + 背景模糊 + 内高光 + 外投影） —— */
+.md-glass {
+  border: 0.5px solid var(--md-line-soft);
+  border-radius: var(--md-radius);
+  background: linear-gradient(180deg, var(--md-fill-top), var(--md-fill-bottom));
+  -webkit-backdrop-filter: blur(var(--md-blur-lg)) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(var(--md-blur-lg)) saturate(180%) brightness(1.04);
+  box-shadow: var(--md-shadow), var(--md-inner-light);
+}
+
+.md-glass--thin {
+  background:
+    linear-gradient(180deg, var(--md-thin-veil), transparent),
+    linear-gradient(180deg, var(--md-fill-thin-top), var(--md-fill-thin-bottom));
+  -webkit-backdrop-filter: blur(var(--md-blur-md)) saturate(170%) brightness(1.02);
+  backdrop-filter: blur(var(--md-blur-md)) saturate(170%) brightness(1.02);
+}
+
+.md-glass--widget {
+  border-radius: var(--md-radius);
+  background: linear-gradient(180deg, var(--md-fill-top), var(--md-fill-bottom));
+  -webkit-backdrop-filter: blur(var(--md-blur-lg)) saturate(175%) brightness(1.03);
+  backdrop-filter: blur(var(--md-blur-lg)) saturate(175%) brightness(1.03);
+}
+
+/* 玻璃上的次级控件（按钮 / 输入框）：薄玻璃 + 描边，避免实心块压住壁纸 */
+.md-control {
+  border: 0.5px solid var(--md-line);
+  border-radius: 8px;
+  background: var(--md-fill-thin-bottom);
+  color: var(--md-ink);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+}
+
+.md-control:hover {
+  background: var(--md-hover);
+}
+
+/* 玻璃容器内的系统控件：把实心灰换成玻璃白，让开关 / 分段 / 按钮随壁纸透光。
+   只覆盖控件用的那几个变量，文字色仍由页面自己决定，避免整页文字被一起改掉。 */
+.md-glass,
+.md-glass--thin,
+.md-glass--widget,
+.md-control {
+  --noah-fill: rgba(255, 255, 255, 0.22);
+  --noah-glass-hover: rgba(255, 255, 255, 0.18);
+  --noah-line: rgba(255, 255, 255, 0.18);
+  --noah-line-strong: rgba(255, 255, 255, 0.3);
+  --noah-button-bg: rgba(255, 255, 255, 0.18);
+  --noah-button-bg-hover: rgba(255, 255, 255, 0.3);
+  --noah-button-bg-active: rgba(255, 255, 255, 0.38);
+  --noah-seg-active-bg: rgba(255, 255, 255, 0.88);
+  /* 分段控件选中段变白后，文字改用深色，否则深色壁纸上会看不清 */
+  --segmented-active-ink: rgba(20, 23, 29, 0.92);
+  /* 深色玻璃上 #0A84FF 会发闷，链接与强调色统一提到更亮的蓝 */
+  --noah-accent: #6fb8ff;
+}
+
+:root[data-theme='light'] .md-glass,
+:root[data-theme='light'] .md-glass--thin,
+:root[data-theme='light'] .md-glass--widget,
+:root[data-theme='light'] .md-control {
+  --noah-fill: rgba(0, 0, 0, 0.1);
+  --noah-glass-hover: rgba(0, 0, 0, 0.08);
+  --noah-line: rgba(0, 0, 0, 0.1);
+  --noah-line-strong: rgba(0, 0, 0, 0.18);
+  --noah-button-bg: rgba(255, 255, 255, 0.72);
+  --noah-button-bg-hover: rgba(255, 255, 255, 0.92);
+  --noah-button-bg-active: rgba(236, 236, 239, 0.96);
+  --noah-seg-active-bg: #ffffff;
+  --segmented-active-ink: rgba(18, 21, 27, 0.9);
+  --noah-accent: #007aff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .md-glass,
+  :root:not([data-theme='dark']) .md-glass--thin,
+  :root:not([data-theme='dark']) .md-glass--widget,
+  :root:not([data-theme='dark']) .md-control {
+    --noah-fill: rgba(0, 0, 0, 0.1);
+    --noah-glass-hover: rgba(0, 0, 0, 0.08);
+    --noah-line: rgba(0, 0, 0, 0.1);
+    --noah-line-strong: rgba(0, 0, 0, 0.18);
+    --noah-button-bg: rgba(255, 255, 255, 0.72);
+    --noah-button-bg-hover: rgba(255, 255, 255, 0.92);
+    --noah-button-bg-active: rgba(236, 236, 239, 0.96);
+    --noah-seg-active-bg: #ffffff;
+    --segmented-active-ink: rgba(18, 21, 27, 0.9);
+    --noah-accent: #007aff;
+  }
+}
+
+/* 壁纸上的文字要有一层极轻的暗影，玻璃与亮天空下都可读 */
+.md-on-wall {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+/* 入场动效统一曲线（MacDock easeOutStandard）；偏好减少动效时整体停用 */
+@keyframes md-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.md-rise {
+  animation: md-rise 320ms var(--md-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-rise {
+    animation: none;
+  }
+}
