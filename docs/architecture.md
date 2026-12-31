@@ -35,6 +35,8 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 界面文案 | `src/utils/copy.ts` + `public/_locales/*/messages.json` | `t(key)` 查 `browser.i18n.getMessage` 并回落中文；`copy.*` 是组件/组合式唯一文案入口；两套词条 key 与占位符必须一致（`tests/copy.test.ts` 守） |
 | 通用守卫 | `src/core/guards.ts` | `isRecord` 等结构判定 |
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
+| 插件模型 | `src/core/plugins.ts` | 清单校验（`parseManifest` / `parseRegistry`）、安装状态机（`pluginStateOf` / `nextPluginState` / `applyPluginAction`）、视图投影（`toPluginView(s)`）、过滤与计数；纯函数，零宿主依赖 |
+| 插件清单 | `src/data/plugins.json` | 随包发布的声明式清单（12 条：8 扩展 + 4 主题），四类能力 `theme` / `command` / `widget` / `inject`；注入资源在 `public/plugins/<id>/` |
 | 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
 | 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus` 纯函数、`installContextMenus`、`registerContextMenuHandlers` / `handleContextMenuClick` |

@@ -1,0 +1,19 @@
+/*
+ * Reader Pro 的注入样式：随扩展打包，由宿主在启用时通过 scripting 注册。
+ * 一期只声明、不注册（manifest 尚无 scripting 权限），所以这份文件此刻只是产物内的一份资源。
+ */
+
+/* 广告位与推荐模块：常见容器类名 + 属性选择器，命中即折叠，不留白 */
+html[data-noah-reader] [class*='ad-slot'],
+html[data-noah-reader] [class*='advert'],
+html[data-noah-reader] [id^='google_ads'],
+html[data-noah-reader] [aria-label='advertisement'] {
+  display: none !important;
+}
+
+/* 正文可读性：收紧行宽与行高，避免长行横跨整屏 */
+html[data-noah-reader] article {
+  max-width: 68ch;
+  margin-inline: auto;
+  line-height: 1.75;
+}
