@@ -1,0 +1,210 @@
+# Noah 界面与交互规格（UI Spec）
+
+> 状态：v1.0，2026-12-31 落地并真机验证（`npm run verify:extension` 17/17）。
+> 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
+> 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
+
+## 1. 范围与已定决策
+
+| 决策点 | 结论 | 理由 |
+| --- | --- | --- |
+| 界面范围 | popup + options 整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
+| 视觉风格 | 深蓝紫品牌色（沿用图标色系） | 与 `public/icon-*.png` 同源，商店页与界面观感一致 |
+| 保存交互 | 即改即存 + 可撤销 | 无「保存」按钮，降低一次多余点击；撤销窗口兜住误触 |
+| 文案 | 本轮单语中文，集中在 `src/utils/copy.ts` | i18n（N-13）时只换该文件为 `t(key)` 查表，模板与组件零改动 |
+| 主题实现 | `html[data-theme]` + `prefers-color-scheme` | 不引入 CSS 框架；`auto` 交给系统媒体查询，两套令牌只写一次 |
+
+明确不做（本轮）：content script、sidepanel、newtab 覆盖、快捷键、通知、任何网络请求。
+
+## 2. 信息架构
+
+| 入口 | 心智定位 | 内容 | 打开方式 |
+| --- | --- | --- | --- |
+| popup | 一眼看清状态、两步改最常用项 | 品牌 + 问候、启用开关、主题分段、更多设置、撤销条 | 点击工具栏图标 |
+| options | 完整设置 | 通用 / 个性化 / 撤销窗口 / 关于 四组 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
+| 右键菜单 | 不打开界面也能改 | 启用（勾选）、主题（子菜单单选）、打开设置 | 工具栏图标右键、页面任意处右键 |
+
+信息不重复：`greetingName`、`undoSeconds` 只在 options 出现；popup 不重复展示。
+
+## 3. 视觉令牌（`src/assets/tokens.css`）
+
+组件只引用 `--noah-*` 变量，不写死颜色值。
+
+| 令牌 | 暗色（默认） | 亮色 | 用途 |
+| --- | --- | --- | --- |
+| `--noah-bg` | `#12102f` | `#f5f3ff` | 页面底色 |
+| `--noah-surface` | `#1b1740` | `#ffffff` | 卡片 |
+| `--noah-surface-hover` | `#241f52` | `#f0ecff` | 分段控件底、输入框 |
+| `--noah-text` | `#f2f0ff` | `#1a1636` | 主文本 |
+| `--noah-text-dim` | 白 62% | 深紫 60% | 说明文本、状态 |
+| `--noah-line` | 白 12% | 深紫 12% | 分隔线、边框 |
+| `--noah-accent` | `#7f6bff` | `#5b46e0` | 主色（开关开启、选中段） |
+| `--noah-accent-strong` | `#9a8bff` | `#6f5bf0` | 强调文本、链接 |
+| `--noah-accent-soft` | 紫 16% | 紫 12% | 光晕、撤销按钮底 |
+| `--noah-danger` | `#ff8494` | `#d63b57` | 失败态 |
+
+尺寸与节奏：圆角 `8/12/999px`；间距 `4/8/12/16/24px`；字体 `-apple-system, "Segoe UI", "Noto Sans SC", system-ui`；等宽 `ui-monospace`。卡片阴影 `0 8px 24px rgba(6,4,24,.45)`（亮色减弱）。
+
+明暗解析顺序（唯一来源）：
+
+1. `html[data-theme="light|dark"]` → 用户显式选择，由 `useThemeMode` 写入；
+2. 无该属性（`theme = auto`）→ `@media (prefers-color-scheme)` 决定。
+
+焦点态统一 `:focus-visible` 2px `--noah-accent-strong` outline。
+
+## 4. 三入口交互细则
+
+### 4.1 popup（`src/entrypoints/popup/`）
+
+结构自上而下：
+
+1. **hero**：`NOAH` 小标签 + `#greeting` 问候（`greetingEnabled = false` 时显示「问候已关闭」）；渐变底 + 光晕。
+2. **card**：`启用 Noah` 行（右侧 `ToggleSwitch`）、`主题` 行（右侧三段 `ThemeSegmented`）。
+3. **footer**：`更多设置` 文字按钮（`browser.runtime.openOptionsPage()`）+ `UndoBar`。
+
+交互规则：
+
+- 任何控件改动 → 立即发 `settings/patch` → 成功后状态文案「已保存」并出现「撤销」；失败显示「保存失败：<原因>」并回读真实值。
+- 无「保存」按钮、无 modal、无 loading 骨架；首屏先渲染默认值，数据回来后覆盖。
+- 宽度固定 320px，高度随内容自适应。
+
+### 4.2 options（`src/entrypoints/options/`）
+
+单列 640px 居中，四张卡片：
+
+| 分组 | 字段 | 控件 | 说明 |
+| --- | --- | --- | --- |
+| 通用 | 启用 Noah | 开关 | 关闭后界面操作与右键菜单不再生效 |
+| | 主题 | 三段分段 | 跟随系统 / 浅色 / 深色 |
+| 个性化 | 显示问候 | 开关 | 关闭后 popup hero 显示「问候已关闭」 |
+| | 称呼 | 文本输入（≤32 字） | `change`（失焦/回车）才落库，避免逐字写盘；空值回落 `Noah` |
+| 撤销窗口 | 可撤销时长 | 三个 radio（3/5/10 秒） | 改动后立即生效（下一次改动按新时长计时） |
+| 关于 | 版本 / 权限 | 只读 | 版本取 `browser.runtime.getManifest().version`；权限说明与 `wxt.config.ts` 同步 |
+
+底部同样有 `UndoBar`。整页以**独立标签页**打开（`<meta name="manifest.open_in_tab" content="true">`，WXT 从 entrypoint HTML 的 meta 生成 `options_ui`；在 `wxt.config.ts` 里写 `options_ui` 会被 entrypoint 生成逻辑覆盖，勿用）。
+
+### 4.3 右键菜单（`src/runtime/context-menu.ts`）
+
+| id | 类型 | 标题 | 动作 |
+| --- | --- | --- | --- |
+| `noah:toggle` | checkbox | 启用 Noah | 取反 `enabled` |
+| `noah:theme` | 父项 | 主题 | — |
+| `noah:theme:auto` | radio | 跟随系统 | `theme = auto` |
+| `noah:theme:light` | radio | 浅色 | `theme = light` |
+| `noah:theme:dark` | radio | 深色 | `theme = dark` |
+| `noah:separator` | separator | — | — |
+| `noah:options` | normal | 打开设置 | `openOptionsPage()` |
+
+约束：
+
+- `contexts: ['action', 'page']`；需要 manifest 权限 `contextMenus`。
+- MV3 service worker 随时可能重启，安装逻辑为 `removeAll()` + 逐条 `create()`（单条失败只 warn），因此天然幂等。
+- 勾选态同步：`settingsItem.watch()` 触发重建——popup/options 改了设置，菜单跟着变。
+- 菜单改动**不提供撤销**（没有可点 toast 的界面），直接落库。
+
+## 5. 撤销状态机
+
+```
+            patch()                成功
+  idle ───────────────► saving ───────────► saved ──(undoSeconds 到)──► idle
+   ▲                     │                  │
+   │                     │失败              │undo()
+   │                     ▼                  ▼
+   └──────────────── failed（回读真实值）  undone ──(1.5s)──► idle
+```
+
+规则：
+
+1. `patch` 成功才生成反向 patch：`buildUndoPatch(previous, patch)` 只取「patch 里出现且是合法设置键」的旧值（纯函数，`src/core/settings.ts`）。
+2. 窗口长度取**服务端返回的最新** `undoSeconds`；改时长本身也走同一流程，下一次改动立即按新时长计时。
+3. 任何新改动都会重置窗口并覆盖反向 patch（只保留最后一次改动可撤销）。
+4. 撤销执行后清空反向 patch（不产生"撤销的撤销"），状态显示「已撤销」1.5 秒。
+5. 失败（消息异常/结构非法）→ 回读一次真实设置，界面以库为准。
+6. 页面卸载时清理计时器。
+
+## 6. 数据模型
+
+`src/core/settings.ts`：
+
+| 字段 | 类型 | 默认 | 归一规则 |
+| --- | --- | --- | --- |
+| `enabled` | boolean | `true` | 非布尔 → 默认 |
+| `theme` | `auto｜light｜dark` | `auto` | 不在白名单 → `auto` |
+| `greetingEnabled` | boolean | `true` | 非布尔 → 默认 |
+| `greetingName` | string（≤32） | `Noah` | 去首尾空白；空串或超长 → `Noah` |
+| `undoSeconds` | `3｜5｜10` | `5` | 不在集合 → `5` |
+
+存储（`src/runtime/storage.ts`）：
+
+- 键：`local:noahSettings`（`storage.defineItem` 去掉前缀后落盘名 `noahSettings`），`fallback: DEFAULT_SETTINGS`。
+- 迁移：`noah:settings` → `local:noahSettings`，仅在"新键未写入"（`getItem` 返回 `null`）时回填，随后始终删除旧键；返回 `migrated｜noop`，background 启动时执行并留痕。
+- 读写都过 `normalizeSettings`：存储不决定语义。
+
+协议（`src/core/protocol.ts`）：`ping`、`settings/get`、`settings/patch` 三型不变；`settings/patch` 返回**归一后的完整 Settings**，供界面直接覆盖本地状态。
+
+## 7. 稳定 id 契约
+
+真机脚本（`scripts/verify-extension.mjs`）与未来的 E2E 都依赖这些选择器，改动需同步脚本与本文。
+
+| 选择器 | 页面 | 元素 | 断言用途 |
+| --- | --- | --- | --- |
+| `.popup__brand` | popup | 品牌字 `Noah` | 界面已渲染 |
+| `#greeting` | popup | 问候文本 | 文案随设置变化、不被其他 patch 清空 |
+| `#enabled` | popup / options | `input[type=checkbox]`（`ToggleSwitch` 透传 id 到内部 input） | 读 `.checked`、`click()` 切换 |
+| `#theme` | popup / options | 分段容器，`data-value` = 当前值 | 读 `dataset.value`；子按钮 `[data-mode="auto|light|dark"]` 可点 |
+| `#status` | popup / options | 状态文本（`role=status`） | 成功时以「已保存」开头；失败以「保存失败」开头 |
+| `#undo` | popup / options | 撤销按钮（仅窗口内存在） | 存在性 + `click()` |
+| `#greeting-name` | options | 称呼输入框 | 可读写 |
+| `#greeting-enabled` | options | 显示问候开关 | 可切换 |
+| `#undo-seconds` | options | 时长 radio 容器，内部 `input[value="3|5|10"]` | 读选中值、点击切换 |
+| `#version` | options | 版本文本 | 非空且等于 `package.json` 版本 |
+| `html[data-noah-ready="1"]` | popup / options | 首屏数据就绪标记 | 脚本轮询，避免与默认值比较造成假失败 |
+
+主题读取口径变化（相对旧版）：旧脚本读 `#theme` 的 `<select>.value`；现在读 `#theme.dataset.value`，改动用点击 `[data-mode]`，**不再派发 `change` 事件**。
+
+## 8. 文案策略
+
+- 全部中文文案集中在 `src/utils/copy.ts`（`copy.popup.*`、`copy.options.*`、`copy.greeting.*`）。
+- `buildGreeting(name, templates)` 是纯函数：模板由调用方注入（`{name}` 占位），core 不碰 i18n。
+- 右键菜单标题暂留在 `src/runtime/context-menu.ts` 的 `MENU_TITLES`（宿主侧，不参与 Vite 模板），N-13 一并迁到 `browser.i18n`。
+
+## 9. 落点清单
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/core/settings.ts` | 五字段模型、`normalizeSettings`、`applySettingsPatch`、`buildUndoPatch`、`isDefaultSettings` |
+| `src/core/greeting.ts` | `buildGreeting(name, templates)` 纯函数 |
+| `src/runtime/storage.ts` | `settingsItem`、`createSettingsRepository`、`migrateLegacySettings` |
+| `src/runtime/context-menu.ts` | 菜单树纯函数、安装、点击处理 |
+| `src/composables/useSettings.ts` | 即改即存 + 撤销状态机、状态文案 |
+| `src/composables/useThemeMode.ts` | `theme` → `html[data-theme]` |
+| `src/components/ToggleSwitch.vue` | 开关（id 透传到内部 input） |
+| `src/components/ThemeSegmented.vue` | 三段主题控件（容器 `data-value`、子项 `data-mode`） |
+| `src/components/UndoBar.vue` | `#status` + `#undo` |
+| `src/components/SettingRow.vue` | options 行布局 |
+| `src/assets/tokens.css` | 明暗两套令牌 |
+| `src/utils/copy.ts` | 中文文案表 |
+| `src/entrypoints/popup/` | 弹窗页（320px） |
+| `src/entrypoints/options/` | 设置整页（640px，独立标签页） |
+| `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听、协议分发 |
+
+## 10. 验收
+
+| 层 | 命令 | 结果（2026-12-31） |
+| --- | --- | --- |
+| 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
+| 单测 | `npm test` | 37 例（settings 17、storage 7、greeting 6、protocol 5、env 2） |
+| 真机 | `npm run verify:extension` | 17/17（Edge 159 / 4402.78，端口 9333） |
+| 产物 | `.output/chrome-mv3` | 136 kB，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
+
+真机 17 项覆盖：新界面结构、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、popup/options 同源、options 改时长即存、旧键清理、存储复原。
+
+## 11. 未做与后续
+
+| 项 | 说明 | 归属 |
+| --- | --- | --- |
+| i18n | `copy.ts` 换成 `browser.i18n` 查表；`_locales` 两套；manifest 走 `__MSG_*` | N-13 |
+| 主题 system 监听 | `auto` 已能跟随 `prefers-color-scheme`，但扩展内不监听变化事件（浏览器渲染时自然更新） | 观察项 |
+| 快捷键 | 未加 `commands`，避免新增权限与冲突 | 业务切片定后在 N-19 |
+| 右键菜单真机断言 | CDP 无法列菜单项，当前靠 background 启动无异常 + 人工目视 | R2 真机目视 |
+| 动画令牌 | 未引入过渡曲线/时长令牌；仅开关与分段有 120ms 过渡 | 与 I3.1 动效令牌一并考虑 |

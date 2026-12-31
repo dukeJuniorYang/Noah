@@ -116,8 +116,8 @@ Noah/
 
 | 域 | 内容 | 现状 |
 | --- | --- | --- |
-| F1 设置与状态 | 三字段设置（enabled/theme/greetingName）+ 归一 + 持久化 | 已实现 |
-| F2 界面 | popup（Vue 3 SFC），四要素：问候、启用开关、主题选择、状态提示 | 已实现，文案硬编码 |
+| F1 设置与状态 | 五字段设置（enabled/theme/greetingEnabled/greetingName/undoSeconds）+ 归一 + 持久化 + 旧键迁移 | 已实现 |
+| F2 界面 | popup（320px）+ options 整页 + 右键菜单，深蓝紫令牌，即改即存 + 可撤销 | 已实现，单语中文集中在 `copy.ts` |
 | F3 后台协议 | 三型消息 + 统一响应形状 | 已实现 |
 | F4 存储演进 | 版本化、迁移、watch、批量读写 | **缺口** |
 | F5 品牌与分发 | 图标、zip、sources、submit | **部分缺口** |
@@ -145,11 +145,13 @@ Noah/
 | R-13 | 产物尺寸与 manifest 关键字段有断言门禁 | 工程 | M3 | 待办 |
 | R-14 | Firefox sources zip 与商店提交流程就绪 | 官方 O14 | M3 | 待办 |
 | R-15 | 至少一个真实业务能力上线 | 用户 | M4 | 待定 |
+| R-16 | 三入口界面（popup / options / 右键菜单）+ 即改即存与撤销窗口 | 用户（2026-12-31 界面决策） | M2 前置 | 完成 |
 
 ### 5.3 明确不做（本方案边界）
 
-- 不引入 content script / options / sidepanel 入口：无匹配业务需求，加了只是增加攻击面与审核成本。
-- 不引入 router / Pinia / UI 组件库：popup 单页四要素，Vue 原生足够，多余依赖会推高包体（当前 67.2 kB）。
+- 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
+- options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
+- 不引入 router / Pinia / UI 组件库：popup 与 options 两页，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 136 kB，含图标 35 kB）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -162,18 +164,19 @@ Noah/
 
 ```
 Noah/
-  wxt.config.ts            srcDir: 'src' + modules + manifest + webExt
+  wxt.config.ts            srcDir: 'src' + modules + manifest（permissions: storage, contextMenus）
   web-ext.config.ts        本机 Edge 路径（gitignore，不入库）
   src/
     entrypoints/
-      background.ts
+      background.ts        迁移 + 右键菜单 + 协议分发
       popup/{index.html, main.ts, App.vue, style.css}
-    components/            Vue 展示组件（自动导入）
-    composables/           Vue 组合式函数（自动导入，如 useSettings）
-    utils/                 通用工具（自动导入，无宿主依赖）
+      options/{index.html, main.ts, App.vue, style.css}   独立标签页设置页
+    components/            ToggleSwitch / ThemeSegmented / UndoBar / SettingRow
+    composables/           useSettings（即改即存+撤销）、useThemeMode
+    utils/                 copy.ts：界面中文文案集中表
     core/                  纯函数领域层（显式 import，禁框架禁宿主）
-    runtime/               唯一碰 browser.* 的适配层
-    assets/                走构建流程的资源
+    runtime/               storage / messaging / context-menu，唯一碰 browser.* 的适配层
+    assets/                tokens.css（明暗两套设计令牌）
   public/
     icon-{16,32,48,96,128}.png
     _locales/zh_CN/messages.json
@@ -195,33 +198,31 @@ Noah/
 
 **新增约束**：`core/` 不得直接调用 `browser.i18n`（i18n 属宿主能力）。文案模板由调用方注入，`buildGreeting(name, t?)` 保持纯函数——否则 core 的单测会需要 mock 宿主，破坏现有零依赖优势。
 
-### 6.3 存储设计（M2 核心）
+### 6.3 存储设计（已落地 2026-12-31）
 
-**现状**：`src/runtime/storage.ts` 手写 `browser.storage.local.get/set`，键 `noah:settings`，归一在读取时做。
+**实现**（`src/runtime/storage.ts`）：
 
-**目标**：
-- 用 `import { storage } from 'wxt/utils/storage'`（re-export `@wxt-dev/storage`，本地已确认）。
-- `settingsItem = storage.defineItem<Settings>('local:noahSettings', { fallback: DEFAULT_SETTINGS })`。
-- 归一仍在 `core/settings.ts`（`normalizeSettings`），由 repository 调用，保持"存储不决定语义"。
-- **键迁移（必做，否则存量数据丢失）**：`noah:settings` → `local:noahSettings`，一次、幂等，放 `runtime/storage.ts`：
+- 用 `import { storage } from 'wxt/utils/storage'`（re-export `@wxt-dev/storage`）。
+- `settingsItem = storage.defineItem<Settings>('local:noahSettings', { fallback: DEFAULT_SETTINGS })`，落盘名去前缀为 `noahSettings`。
+- 归一仍在 `core/settings.ts`，由 repository 调用，保持「存储不决定语义」。
+- 键迁移（已实现，幂等）：`noah:settings` → `local:noahSettings`；**仅当新键未写入**（`storage.getItem` 返回 `null`）时回填归一值，随后始终 `browser.storage.local.remove(LEGACY_SETTINGS_KEY)`；返回 `migrated｜noop`。
 
 ```ts
-const LEGACY_KEY = 'noah:settings'
+export async function migrateLegacySettings(): Promise<'migrated' | 'noop'> {
+  const legacy = await browser.storage.local.get(LEGACY_SETTINGS_KEY)
+  if (legacy[LEGACY_SETTINGS_KEY] === undefined) return 'noop'
 
-export async function migrateLegacyKey(): Promise<void> {
-  const current = await settingsItem.getValue()
-  const legacy = await browser.storage.local.get(LEGACY_KEY)
-  const raw = legacy[LEGACY_KEY]
-  if (raw == null) return
-  // 仅当新键仍是 fallback 原值时才回填，避免覆盖用户新写入
-  if (isSameAsDefault(current)) await settingsItem.setValue(normalizeSettings(raw))
-  await browser.storage.local.remove(LEGACY_KEY)
+  const current = await storage.getItem<Settings>(SETTINGS_STORAGE_KEY)
+  if (current == null) await settingsItem.setValue(normalizeSettings(legacy[LEGACY_SETTINGS_KEY]))
+
+  await browser.storage.local.remove(LEGACY_SETTINGS_KEY)
+  return 'migrated'
 }
 ```
 
-- `background.ts` 启动时 `await migrateLegacyKey()`，失败只 warn 不阻断。
-- 单测（fakeBrowser）：① 有旧键 → 回填新键并删旧键；② 无旧键 → 不写；③ 新键已是用户值 → 不覆盖。
-- 可选（不进 M2）：`version: 1` + `migrations` 留给未来字段变更；`watch` 用于 popup 与 background 状态同步。
+- `background.ts` 启动时先迁移再装右键菜单，失败不阻断；`settingsItem.watch()` 用于联动菜单勾选态。
+- 单测（fakeBrowser 7 例）：空存储回默认、脏数据归一、写入归一落库、迁移三态、幂等。
+- 旧实现的 `StorageAreaLike` 端口与 `createBrowserSettingsRepository` 已删除，文档与代码同步。
 
 ### 6.4 协议设计（保留自研）
 
@@ -247,13 +248,15 @@ export async function migrateLegacyKey(): Promise<void> {
 | greetingEmpty | Hello from Noah | Hello from Noah |
 | greetingWithName | 你好，{0} | Hello, {0} |
 
-- 主题选项当前直接渲染 `auto/light/dark` 原值：i18n 后 `<option :value="mode">{{ t('theme' + mode) }}</option>`，**value 不变**，保证验证脚本与存储值不受影响。
-- 验证脚本 `verify-extension.mjs` 的 `status === '已保存'` 硬编码改为从 `public/_locales/zh_CN/messages.json` 读期望值，避免语言切换时假失败。
+- 主题选择是**三段按钮**（`#theme` 容器 `data-value` + 子项 `[data-mode]`），不是 `<select>`；i18n 后按钮文案走 `t('theme' + mode)`，`data-mode` 值不变，保证验证脚本与存储值不受影响。
+- 界面文案当前集中在 `src/utils/copy.ts`；N-13 时把该文件替换为 `browser.i18n.getMessage` 查表，模板与组件零改动。`buildGreeting(name, templates)` 的模板由调用方注入，core 不碰 i18n。
+- 验证脚本 `verify-extension.mjs` 的「已保存」断言仍直接比对中文；N-13 起改为从 `public/_locales/zh_CN/messages.json` 读期望值，避免语言切换时假失败。
 
 ### 6.6 manifest / 图标 / 权限（M1）
 
 - 图标：`public/icon-16/32/48/96/128.png`（WXT 按文件名自动生成 `manifest.icons`，MV2 额外生成 `browser_action.default_icon`）。
-- 权限维持 `['storage']`，新增须在 PR 说明用途（现有注释已约定）。
+- 权限 `['storage', 'contextMenus']`（2026-12-31 因界面重设计新增 `contextMenus`），新增须在 PR 说明用途（`wxt.config.ts` 已有注释约定）。
+- 设置页以独立标签页打开：在 `src/entrypoints/options/index.html` 写 `<meta name="manifest.open_in_tab" content="true" />`，WXT 据此生成 `options_ui`；直接写在 `wxt.config.ts` 的 `manifest.options_ui` 会被 entrypoint 生成逻辑覆盖。
 - `version` 继续取 `package.json`（0.1.0）；升版只在发布任务里做，日常 PR 不动。
 - manifest 保持静态对象，不提前改成函数（无浏览器分支需求）。
 
@@ -280,7 +283,8 @@ export default defineWebExtConfig({
 ## 7. 里程碑与任务台账
 
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
-> **当前进度（2026-12-31）**：**M1 已全部合入**——N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标，manifest 已有 `icons`）、N-10（`dev:edge` + `dev:browser` 两步回路，HMR 双向实测）、N-11（`WxtVitest` + `fakeBrowser`，20 测）。下一步进 M2（N-12 存储迁移优先）。
+> **当前进度（2026-12-31）**：M1 已全部合入——N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标）、N-10（`dev:edge` + `dev:browser` 两步回路，HMR 双向实测）、N-11（`WxtVitest` + `fakeBrowser`）。
+> **M2 前置的界面重设计已合入**（N-20，规格见 `docs/ui-spec.md`）：popup 重做 + options 新建 + 右键菜单、五字段设置、即改即存与撤销窗口；存储换 `wxt/utils/storage` 与旧键迁移随同落地（即原 N-12），`useSettings` 拆分（原 N-14）。gate 全绿、37 单测、真机 17/17。下一步：N-13 i18n，随后 N-15 多目标与 M3。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -293,12 +297,13 @@ export default defineWebExtConfig({
 
 ### M2 官方能力落地（R-10 ~ R-12）
 
-| 编号 | 任务 | 动作 | 验收 | 依赖 |
-| --- | --- | --- | --- | --- |
-| N-12 | 存储换官方 API | `runtime/storage.ts` 改 `storage.defineItem('local:noahSettings', { fallback })`；加 `migrateLegacyKey()`；background 启动调用 | 新装写入 `local:noahSettings`；**旧键存在时自动迁移并删除旧键**（fakeBrowser 三例覆盖）；真机验证脚本存储快照仍复原 | N-11 |
-| N-13 | i18n 启用 | `default_locale` + 两套 `messages.json`；`App.vue` 文案走 `browser.i18n.getMessage`；主题 option 显示本地化文本但 value 不变 | 中文系统下 popup 文案与现在一致；改成 en 后文案变化且 `#theme` 的 value 仍是 `auto/light/dark`；验证脚本按 locale 读期望值 | N-11 |
-| N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 状态）、`components/ThemeSelect.vue`；`App.vue` 改为组合使用 | 不再手写 `import { ref, onMounted }`；`gate` 通过；视觉与 id 契约不变 | N-08 |
-| N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 |
+| 编号 | 任务 | 动作 | 验收 | 依赖 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| N-12 | 存储换官方 API | `runtime/storage.ts` 改 `storage.defineItem('local:noahSettings', { fallback })`；加 `migrateLegacySettings()`；background 启动调用 | 新装写入 `local:noahSettings`；**旧键存在时自动迁移并删除旧键**（fakeBrowser 三例覆盖）；真机验证脚本存储快照仍复原 | N-11 | 完成（随 N-20） |
+| N-13 | i18n 启用 | `default_locale` + 两套 `messages.json`；`src/utils/copy.ts` 换成 `browser.i18n` 查表；主题按钮显示本地化文本但 `data-mode` 不变 | 中文系统下界面文案与现在一致；改成 en 后文案变化且 `#theme` 的 `data-value` 仍是 `auto/light/dark`；验证脚本按 locale 读期望值 | N-11 | 待办 |
+| N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 撤销）、`components/{ToggleSwitch,ThemeSegmented,UndoBar,SettingRow}.vue`；`App.vue` 改为组合使用 | 不再手写 `onMounted` 取数；`gate` 通过；视觉与 id 契约不变 | N-08 | 完成（随 N-20） |
+| N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 | 待办 |
+| N-20 | 界面重设计 | popup 重做（hero + 两项 + 更多设置 + 撤销条）、options 整页四组、右键菜单（启用/主题/打开设置）、深蓝紫令牌 + 明暗两套、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
 
 ### M3 验证与分发（R-13 ~ R-14）
 
@@ -329,8 +334,9 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 10 项断言 + 存储快照复原）。
-- M2 后新增断言：manifest 含 `icons`；`#status` 文案与 `zh_CN/messages.json` 一致。
+- 命令：`npm run verify:extension`（CDP 装载 + 17 项断言 + 存储快照复原）。
+- 覆盖：popup 结构、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与同源、options 改撤销时长、旧键清理。
+- M2 后新增断言：manifest 含 `icons` 与 `contextMenus`；`#status` 文案与 `zh_CN/messages.json` 一致。
 - 环境前提：Edge 路径、调试端口 9333、临时 profile；跑完清理后台 Edge（`noah-verify-profile`）。
 
 ### 8.3 每任务 DoD

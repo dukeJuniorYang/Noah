@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 真实浏览器环境验证：popup ↔ background ↔ chrome.storage 链路。
+ * 真实浏览器环境验证：popup ↔ options ↔ background ↔ storage 链路。
  *
  * 前置条件：
  *   1. 已 `npm run build`，产物在 .output/chrome-mv3；
@@ -11,14 +11,17 @@
  * 用法：node scripts/verify-extension.mjs [--port 9333] [--extension .output/chrome-mv3]
  * 退出码 0 表示全部断言通过；1 表示有失败项。
  *
- * 覆盖范围：改动即落库、patch 不全量覆盖、关闭重开仍能回读。
- * 不覆盖：默认值口径（由 tests/settings.test.ts 断言 DEFAULT_SETTINGS 与归一规则）。
+ * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写。
+ * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）。
  */
 import { resolve } from 'node:path'
 
 const DEFAULT_PORT = 9333
 const DEFAULT_EXTENSION = '.output/chrome-mv3'
-const STORAGE_KEY = 'noah:settings'
+/** `wxt/utils/storage` 的键去掉 `local:` 前缀后落盘。 */
+const STORAGE_KEY_CANDIDATES = ['noahSettings', 'local:noahSettings']
+const LEGACY_KEY = 'noah:settings'
+const UNDO_SECONDS = [3, 5, 10]
 
 function parseArgs(argv) {
   const args = { port: DEFAULT_PORT, extension: DEFAULT_EXTENSION }
@@ -37,6 +40,14 @@ function parseArgs(argv) {
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+
+/** 存储里取设置对象：兼容带前缀与不带前缀两种键名。 */
+function pickSettings(store) {
+  for (const key of STORAGE_KEY_CANDIDATES) {
+    if (store && store[key] !== undefined) return store[key]
+  }
+  return null
+}
 
 function createClient(wsUrl) {
   const ws = new WebSocket(wsUrl)
@@ -71,42 +82,63 @@ function createClient(wsUrl) {
   return { ws, opened, send }
 }
 
-const READ_DOM = `(() => ({
-  greeting: document.querySelector('#greeting')?.textContent ?? null,
+const READ_POPUP = `(() => ({
+  brand: document.querySelector('.popup__brand')?.textContent?.trim() ?? null,
+  greeting: document.querySelector('#greeting')?.textContent?.trim() ?? null,
   enabled: document.querySelector('#enabled')?.checked ?? null,
-  theme: document.querySelector('#theme')?.value ?? null,
-  status: document.querySelector('#status')?.textContent ?? null,
-  themeOptions: [...document.querySelectorAll('#theme option')].map((node) => node.value),
+  theme: document.querySelector('#theme')?.dataset?.value ?? null,
+  themeModes: [...document.querySelectorAll('#theme [data-mode]')].map((node) => node.dataset.mode),
+  status: document.querySelector('#status')?.textContent?.trim() ?? null,
+  undoVisible: Boolean(document.querySelector('#undo')),
+}))()`
+
+const READ_OPTIONS = `(() => ({
+  hasGreetingName: Boolean(document.querySelector('#greeting-name')),
+  hasUndoSegment: Boolean(document.querySelector('#undo-seconds')),
+  version: document.querySelector('#version')?.textContent?.trim() ?? null,
+  theme: document.querySelector('#theme')?.dataset?.value ?? null,
+  enabled: document.querySelector('#enabled')?.checked ?? null,
+  undoSeconds: document.querySelector('#undo-seconds input:checked')?.value ?? null,
 }))()`
 
 const READ_STORAGE = `(async () => (await chrome.storage.local.get(null)))()`
 
-const PING_BACKGROUND = `(async () => {
-  const reply = await chrome.runtime.sendMessage({ type: 'ping' })
-  return reply
-})()`
+const PING_BACKGROUND = `(async () => await chrome.runtime.sendMessage({ type: 'ping' }))()`
 
 const SET_THEME = (value) => `(() => {
-  const el = document.querySelector('#theme')
-  el.value = ${JSON.stringify(value)}
-  el.dispatchEvent(new Event('change', { bubbles: true }))
-  return el.value
+  const el = document.querySelector('#theme [data-mode="${value}"]')
+  if (!el) throw new Error('未找到主题按钮：${value}')
+  el.click()
+  return true
 })()`
 
 const SET_ENABLED = (value) => `(() => {
   const el = document.querySelector('#enabled')
-  el.checked = ${value ? 'true' : 'false'}
-  el.dispatchEvent(new Event('change', { bubbles: true }))
+  if (!el) throw new Error('未找到启用开关')
+  if (el.checked !== ${value ? 'true' : 'false'}) el.click()
   return el.checked
 })()`
 
-const RESTORE = (snapshot) => `(async () => {
-  if (${JSON.stringify(snapshot)} === null) {
-    await chrome.storage.local.remove(${JSON.stringify(STORAGE_KEY)})
-    return 'removed'
-  }
-  await chrome.storage.local.set(${JSON.stringify(snapshot)})
-  return 'restored'
+const SET_UNDO_SECONDS = (value) => `(() => {
+  const el = document.querySelector('#undo-seconds input[value="${value}"]')
+  if (!el) throw new Error('未找到撤销时长选项：${value}')
+  el.click()
+  return el.checked
+})()`
+
+const CLICK_UNDO = `(() => {
+  const el = document.querySelector('#undo')
+  if (!el) return false
+  el.click()
+  return true
+})()`
+
+const RESTORE = (payload) => `(async () => {
+  const payload = ${JSON.stringify(payload)}
+  await chrome.storage.local.remove(${JSON.stringify(STORAGE_KEY_CANDIDATES)})
+  await chrome.storage.local.remove(${JSON.stringify(LEGACY_KEY)})
+  if (payload) await chrome.storage.local.set(payload)
+  return payload ? 'restored' : 'cleared'
 })()`
 
 async function evaluate(client, sessionId, expression) {
@@ -122,17 +154,34 @@ async function evaluate(client, sessionId, expression) {
   return result.result.value
 }
 
-async function openPopup(client, extensionId) {
+async function openPage(client, extensionId, path) {
   const created = await client.send('Target.createTarget', {
-    url: `chrome-extension://${extensionId}/popup.html`,
+    url: `chrome-extension://${extensionId}/${path}`,
   })
   const attached = await client.send('Target.attachToTarget', {
     targetId: created.targetId,
     flatten: true,
   })
   await client.send('Runtime.enable', {}, attached.sessionId)
-  await sleep(1200)
-  return { targetId: created.targetId, sessionId: attached.sessionId }
+  await sleep(600)
+  const page = { targetId: created.targetId, sessionId: attached.sessionId }
+  await waitForReady(client, page.sessionId)
+  return page
+}
+
+/** 等首屏数据加载完成（后台首次冷启动可能要秒级），避免与默认值比较造成假失败。 */
+async function waitForReady(client, sessionId, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const ready = await evaluate(
+      client,
+      sessionId,
+      `document.documentElement.dataset.noahReady === '1'`,
+    ).catch(() => false)
+    if (ready) return true
+    await sleep(150)
+  }
+  return false
 }
 
 async function loadExtension(client, extensionPath) {
@@ -151,7 +200,7 @@ async function loadExtension(client, extensionPath) {
       ),
     ]
     for (const candidate of candidates) {
-      const probe = await openPopup(client, candidate)
+      const probe = await openPage(client, candidate, 'popup.html')
       const found = await evaluate(
         client,
         probe.sessionId,
@@ -183,36 +232,44 @@ async function main() {
   }
 
   let page = null
+  let optionsPage = null
   let snapshot
 
   try {
     const loaded = await loadExtension(client, extensionPath)
     console.log(`扩展 ID：${loaded.id}（${loaded.mode}）`)
 
-    page = await openPopup(client, loaded.id)
+    page = await openPage(client, loaded.id, 'popup.html')
 
-    const rawSnapshot = await run(page.sessionId, READ_STORAGE)
-    snapshot = rawSnapshot[STORAGE_KEY] ?? null
-    const initial = await run(page.sessionId, READ_DOM)
+    const store = await run(page.sessionId, READ_STORAGE)
+    snapshot = pickSettings(store)
+      ? Object.fromEntries(
+          STORAGE_KEY_CANDIDATES.filter((key) => store[key] !== undefined).map((key) => [
+            key,
+            store[key],
+          ]),
+        )
+      : null
+    const initial = await run(page.sessionId, READ_POPUP)
 
     record(
-      'popup 初始渲染结构合理',
-      Array.isArray(initial.themeOptions) &&
-        initial.themeOptions.length === 3 &&
-        initial.themeOptions.includes('auto') &&
+      'popup 新界面结构完整',
+      initial.brand === 'Noah' &&
+        Array.isArray(initial.themeModes) &&
+        initial.themeModes.join(',') === 'auto,light,dark' &&
         typeof initial.enabled === 'boolean' &&
+        ['auto', 'light', 'dark'].includes(initial.theme) &&
         typeof initial.greeting === 'string' &&
         initial.greeting.length > 0,
-      `theme=${initial.theme} enabled=${initial.enabled} status=${JSON.stringify(initial.status)}`,
+      `brand=${initial.brand} theme=${initial.theme} modes=${JSON.stringify(initial.themeModes)} status=${JSON.stringify(initial.status)}`,
     )
 
     record(
       '初始渲染与已有存储一致',
       snapshot === null ||
-        (initial.theme === snapshot.theme && initial.enabled === snapshot.enabled),
-      snapshot === null
-        ? '存储为空，走默认值'
-        : `存储 theme=${snapshot.theme} enabled=${snapshot.enabled}`,
+        (initial.theme === pickSettings(store).theme &&
+          initial.enabled === pickSettings(store).enabled),
+      snapshot === null ? '存储为空，走默认值' : `存储 theme=${pickSettings(store).theme}`,
     )
 
     const pong = await run(page.sessionId, PING_BACKGROUND)
@@ -222,57 +279,90 @@ async function main() {
       JSON.stringify(pong),
     )
 
-    const targetTheme = initial.theme === 'dark' ? 'light' : 'dark'
+    const originalTheme = initial.theme
+    const targetTheme = originalTheme === 'dark' ? 'light' : 'dark'
     await run(page.sessionId, SET_THEME(targetTheme))
-    await sleep(800)
-    const afterThemeDom = await run(page.sessionId, READ_DOM)
-    const afterThemeStore = (await run(page.sessionId, READ_STORAGE))[STORAGE_KEY] ?? null
+    await sleep(600)
+    const afterThemeDom = await run(page.sessionId, READ_POPUP)
+    const afterThemeStore = pickSettings(await run(page.sessionId, READ_STORAGE))
 
     record(
-      '改主题后状态提示已保存',
+      '点主题分段后状态提示已保存',
       afterThemeDom.status === '已保存',
       `status=${JSON.stringify(afterThemeDom.status)}`,
     )
     record(
-      '改主题后写入存储',
-      Boolean(afterThemeStore) && afterThemeStore.theme === targetTheme,
-      `存储 theme=${afterThemeStore ? afterThemeStore.theme : 'null'}`,
+      '改主题后写入存储且界面同步',
+      Boolean(afterThemeStore) &&
+        afterThemeStore.theme === targetTheme &&
+        afterThemeDom.theme === targetTheme,
+      `存储 theme=${afterThemeStore ? afterThemeStore.theme : 'null'} 界面 theme=${afterThemeDom.theme}`,
     )
     record(
       '改主题不清空其他字段',
       Boolean(afterThemeStore) &&
         typeof afterThemeStore.greetingName === 'string' &&
-        afterThemeDom.greeting === initial.greeting,
-      `greeting=${JSON.stringify(afterThemeDom.greeting)} 存储 greetingName=${afterThemeStore ? afterThemeStore.greetingName : 'null'}`,
-    )
-
-    const targetEnabled = !afterThemeStore.enabled
-    await run(page.sessionId, SET_ENABLED(targetEnabled))
-    await sleep(800)
-    const afterToggleDom = await run(page.sessionId, READ_DOM)
-    const afterToggleStore = (await run(page.sessionId, READ_STORAGE))[STORAGE_KEY] ?? null
-
-    record(
-      '改勾选后状态提示已保存',
-      afterToggleDom.status === '已保存',
-      `status=${JSON.stringify(afterToggleDom.status)}`,
+        typeof afterThemeStore.greetingEnabled === 'boolean' &&
+        initial.greeting === afterThemeDom.greeting,
+      `greeting=${JSON.stringify(afterThemeDom.greeting)}`,
     )
     record(
-      '改勾选后写入存储且保留主题',
+      '改动后出现撤销入口',
+      afterThemeDom.undoVisible === true,
+      `undo=${afterThemeDom.undoVisible}`,
+    )
+
+    const undoSecurity = await run(page.sessionId, CLICK_UNDO)
+    await sleep(600)
+    const afterUndoDom = await run(page.sessionId, READ_POPUP)
+    const afterUndoStore = pickSettings(await run(page.sessionId, READ_STORAGE))
+
+    record(
+      '撤销回滚主题与存储',
+      undoSecurity === true &&
+        afterUndoStore?.theme === originalTheme &&
+        afterUndoDom.theme === originalTheme,
+      `存储 theme=${afterUndoStore ? afterUndoStore.theme : 'null'} 界面 theme=${afterUndoDom.theme}`,
+    )
+    record(
+      '撤销后状态提示已撤销',
+      typeof afterUndoDom.status === 'string' && afterUndoDom.status.includes('撤销'),
+      `status=${JSON.stringify(afterUndoDom.status)}`,
+    )
+
+    // 撤销窗口内连续操作：撤销后立刻再改一次主题，后续断言以落库值为准
+    await run(page.sessionId, SET_THEME(targetTheme))
+    await sleep(600)
+
+    const currentEnabled = (await run(page.sessionId, READ_POPUP)).enabled
+    await run(page.sessionId, SET_ENABLED(!currentEnabled))
+    await sleep(600)
+    const afterToggleDom = await run(page.sessionId, READ_POPUP)
+    const afterToggleStore = pickSettings(await run(page.sessionId, READ_STORAGE))
+
+    record(
+      '切换开关后写入存储且保留主题',
       Boolean(afterToggleStore) &&
-        afterToggleStore.enabled === targetEnabled &&
+        afterToggleStore.enabled === !currentEnabled &&
         afterToggleStore.theme === targetTheme,
       `存储 enabled=${afterToggleStore ? afterToggleStore.enabled : 'null'} theme=${afterToggleStore ? afterToggleStore.theme : 'null'}`,
     )
+    record(
+      '开关状态与界面一致',
+      afterToggleDom.enabled === !currentEnabled,
+      `界面 enabled=${afterToggleDom.enabled}`,
+    )
 
     await client.send('Target.closeTarget', { targetId: page.targetId })
-    page = await openPopup(client, loaded.id)
-    const reopened = await run(page.sessionId, READ_DOM)
-    const reopenedStore = (await run(page.sessionId, READ_STORAGE))[STORAGE_KEY] ?? null
+    page = await openPage(client, loaded.id, 'popup.html')
+    const reopened = await run(page.sessionId, READ_POPUP)
+    const reopenedStore = pickSettings(await run(page.sessionId, READ_STORAGE))
 
     record(
       '重开 popup 回读已落库的值',
-      reopened.theme === reopenedStore.theme && reopened.enabled === reopenedStore.enabled,
+      Boolean(reopenedStore) &&
+        reopened.theme === reopenedStore.theme &&
+        reopened.enabled === reopenedStore.enabled,
       `渲染 theme=${reopened.theme} enabled=${reopened.enabled}`,
     )
     record(
@@ -281,11 +371,53 @@ async function main() {
       `status=${JSON.stringify(reopened.status)}`,
     )
 
-    const restoreResult = await run(page.sessionId, RESTORE(snapshot))
+    // 设置页（options 以独立标签页打开）
+    optionsPage = await openPage(client, loaded.id, 'options.html')
+    const options = await run(optionsPage.sessionId, READ_OPTIONS)
+
+    record(
+      'options 页渲染完整',
+      options.hasGreetingName === true &&
+        options.hasUndoSegment === true &&
+        typeof options.version === 'string' &&
+        options.version.length > 0 &&
+        ['auto', 'light', 'dark'].includes(options.theme) &&
+        UNDO_SECONDS.includes(Number(options.undoSeconds)),
+      `version=${options.version} theme=${options.theme} undoSeconds=${options.undoSeconds}`,
+    )
+    record(
+      'options 页与 popup 共享同一份设置',
+      options.theme === reopened.theme && options.enabled === reopened.enabled,
+      `options theme=${options.theme} popup theme=${reopened.theme}`,
+    )
+
+    const targetUndoSeconds = UNDO_SECONDS.find(
+      (seconds) => seconds !== Number(options.undoSeconds),
+    )
+    await run(optionsPage.sessionId, SET_UNDO_SECONDS(targetUndoSeconds))
+    await sleep(600)
+    const afterUndoSecondsStore = pickSettings(await run(optionsPage.sessionId, READ_STORAGE))
+    record(
+      'options 页改撤销时长即时落库',
+      afterUndoSecondsStore?.undoSeconds === targetUndoSeconds,
+      `存储 undoSeconds=${afterUndoSecondsStore ? afterUndoSecondsStore.undoSeconds : 'null'}`,
+    )
+
+    const finalStore = await run(optionsPage.sessionId, READ_STORAGE)
+    record(
+      '旧键 noah:settings 已清理',
+      finalStore[LEGACY_KEY] === undefined,
+      `legacy=${JSON.stringify(finalStore[LEGACY_KEY] ?? null)}`,
+    )
+
+    const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))
     console.log(`存储恢复：${restoreResult}`)
   } finally {
     if (page) {
       await client.send('Target.closeTarget', { targetId: page.targetId }).catch(() => {})
+    }
+    if (optionsPage) {
+      await client.send('Target.closeTarget', { targetId: optionsPage.targetId }).catch(() => {})
     }
     client.ws.close()
   }

@@ -2,7 +2,7 @@
 
 基于 [WXT](https://wxt.dev) 的浏览器扩展项目（TypeScript + Manifest V3），可选 Chromium / Firefox 目标。
 
-> 当前阶段：仓库骨架初始化完成，业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
+> 当前阶段：仓库骨架与框架分层完成，界面已按 [`docs/ui-spec.md`](docs/ui-spec.md) 重做（popup + options 整页 + 右键菜单，即改即存 + 可撤销），业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
 
 ## 技术栈
 
@@ -50,7 +50,7 @@ npm run dev:browser
 
 - `dev:browser` 用 CDP `Extensions.loadUnpacked` 装载 `.output/edge-mv3-dev`，再打开 `popup.html`；浏览器与 dev server 保持运行，改 `App.vue` 由 HMR 直接推送（实测：改标题 4 秒内 DOM 更新，回滚同样即时）。
 - 浏览器配置在 `web-ext.config.ts`（不入库，见 `.gitignore`）：`binaries.edge` 指 Edge、profile 固定 `.wxt/chrome-data`、调试端口 9334、`--enable-unsafe-extension-debugging`。
-- 生产产物仍以 `verify:extension`（CDP 装载 + 10 项断言）为准，两条路径互不依赖。
+- 生产产物仍以 `verify:extension`（CDP 装载 + 17 项断言）为准，两条路径互不依赖。
 
 ## 本地门禁
 
@@ -91,27 +91,28 @@ npm run verify:extension
 
 - 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
 - Edge 159 起不再接受 `--load-extension` 侧载，必须带 `--enable-unsafe-extension-debugging`，否则装载会被拒。
-- 断言链：初始渲染结构 → 初始渲染与存储一致 → background 有响应 → 改主题落库 → 不清空其他字段 → 改勾选落库 → 关闭重开回读 → 无读取失败。
-- 跑完会把 `noah:settings` 复原成运行前的快照，可反复执行；全部通过时输出 `结果：10/10 项通过`、退出码 0。
-- 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量。
+- 断言链（17 项）：popup 新结构 → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整 → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理。
+- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：17/17 项通过`、退出码 0。
+- 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量；界面 id 契约见 `docs/ui-spec.md` §7。
+- 右键菜单项无法经 CDP 列举，靠 background 启动无异常 + 人工目视（登记在 `docs/ui-spec.md` §11）。
 
 ## 目录结构
 
 ```text
 Noah/
 ├── src/                    # 源码根（wxt.config.ts 设 srcDir: 'src'）
-│   ├── entrypoints/        # 扩展入口（background / popup，popup 界面为 App.vue）
-│   ├── components/         # Vue 展示组件（约定目录，自动导入）
-│   ├── composables/        # Vue 组合式函数（约定目录，自动导入）
-│   ├── utils/              # 通用工具（约定目录，自动导入）
-│   ├── core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
-│   ├── runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
-│   └── assets/             # 参与构建的素材
+│   ├── entrypoints/        # 扩展入口：background.ts、popup/、options/
+│   ├── components/         # Vue 展示组件：ToggleSwitch / ThemeSegmented / UndoBar / SettingRow
+│   ├── composables/        # useSettings（即改即存 + 撤销）、useThemeMode
+│   ├── utils/              # copy.ts：界面中文文案集中表
+│   ├── core/               # 纯函数层：设置模型、消息协议、问候、纯数据变换（零宿主依赖）
+│   ├── runtime/            # 适配层：storage / messaging / context-menu，唯一触碰 browser.* 的地方
+│   └── assets/             # tokens.css：明暗两套设计令牌
 ├── public/                 # 静态资源（图标、_locales 等，按文件名自动进 manifest）
 ├── modules/                # 本地 WXT 模块（预留）
-├── tests/                  # 单测（外部依赖用内存替身）
-├── scripts/                # 真机验证脚本（CDP 装载扩展 + popup 链路断言）
-├── docs/                   # 方案、ADR、架构、里程碑与任务台账
+├── tests/                  # 单测（外部依赖用 fakeBrowser）
+├── scripts/                # 真机验证脚本（CDP 装载扩展 + 三入口链路断言）
+├── docs/                   # 方案、UI 规格、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
 ├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，与 static gate 对等）
 ├── wxt.config.ts           # 扩展清单与构建配置
@@ -141,6 +142,7 @@ Noah/
 ## 文档索引
 
 - [主方案 v2.0（需求台账、官方口径对齐、M1~M4 任务）](docs/project-plan.md)
+- [界面与交互规格（三入口、设计令牌、撤销状态机、id 契约）](docs/ui-spec.md)
 - [通用开发方案（含托管选型、元文件、门禁、台账、验收口径）](docs/local-dev-general-plan.md)
 - [架构与分层（依赖方向、消息协议、设置归一）](docs/architecture.md)
 - [文档总览](docs/README.md)

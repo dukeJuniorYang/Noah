@@ -1,75 +1,72 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 
+import ThemeSegmented from '@/components/ThemeSegmented.vue'
+import ToggleSwitch from '@/components/ToggleSwitch.vue'
+import UndoBar from '@/components/UndoBar.vue'
+import { useSettings } from '@/composables/useSettings'
+import { useThemeMode } from '@/composables/useThemeMode'
 import { buildGreeting } from '@/core/greeting'
-import { THEME_MODES, type Settings, type ThemeMode } from '@/core/settings'
-import { request } from '@/runtime/messaging'
+import type { ThemeMode } from '@/core/settings'
+import { copy } from '@/utils/copy'
 
-const themeModes = THEME_MODES
+const { settings, statusText, canUndo, load, patch, undo } = useSettings()
 
-const greeting = ref('')
-const enabled = ref(true)
-const theme = ref<ThemeMode>('auto')
-const status = ref('')
+useThemeMode(settings)
 
-function render(settings: Settings): void {
-  greeting.value = buildGreeting(settings.greetingName)
-  enabled.value = settings.enabled
-  theme.value = settings.theme
-}
+const greeting = computed(() =>
+  settings.value.greetingEnabled
+    ? buildGreeting(settings.value.greetingName, {
+        empty: copy.greeting.empty,
+        withName: copy.greeting.withName,
+      })
+    : copy.greeting.disabled,
+)
 
-async function patchSettings(patch: Record<string, unknown>): Promise<void> {
-  const response = await request<Settings>({ type: 'settings/patch', patch })
+const enabledModel = computed({
+  get: () => settings.value.enabled,
+  set: (value: boolean) => void patch({ enabled: value }),
+})
 
-  if (response.ok) {
-    render(response.data)
-    status.value = '已保存'
+const themeModel = computed({
+  get: () => settings.value.theme,
+  set: (value: ThemeMode) => void patch({ theme: value }),
+})
 
-    return
-  }
-
-  status.value = `保存失败：${response.message}`
-}
-
-function onToggleEnabled(event: Event): void {
-  const target = event.target as HTMLInputElement
-
-  void patchSettings({ enabled: target.checked })
-}
-
-function onChangeTheme(event: Event): void {
-  const target = event.target as HTMLSelectElement
-
-  void patchSettings({ theme: target.value as ThemeMode })
+function openOptions(): void {
+  void browser.runtime.openOptionsPage()
 }
 
 onMounted(async () => {
-  const response = await request<Settings>({ type: 'settings/get' })
-
-  if (response.ok) {
-    render(response.data)
-
-    return
-  }
-
-  status.value = `读取失败：${response.message}`
+  await load()
+  // 供真机脚本判断首屏数据已就绪（scripts/verify-extension.mjs 轮询该标记）
+  document.documentElement.dataset.noahReady = '1'
 })
 </script>
 
 <template>
   <main class="popup">
-    <h1 class="popup__title">Noah</h1>
-    <p id="greeting" class="popup__text">{{ greeting }}</p>
-    <label class="popup__row">
-      <input id="enabled" type="checkbox" :checked="enabled" @change="onToggleEnabled" />
-      <span>启用扩展</span>
-    </label>
-    <label class="popup__row">
-      <span>主题</span>
-      <select id="theme" :value="theme" @change="onChangeTheme">
-        <option v-for="mode in themeModes" :key="mode" :value="mode">{{ mode }}</option>
-      </select>
-    </label>
-    <p id="status" class="popup__status">{{ status }}</p>
+    <header class="popup__hero">
+      <h1 class="popup__brand">{{ copy.appName }}</h1>
+      <p id="greeting" class="popup__greeting">{{ greeting }}</p>
+    </header>
+
+    <section class="popup__card">
+      <div class="popup__row">
+        <span class="popup__label">{{ copy.popup.toggle }}</span>
+        <ToggleSwitch id="enabled" v-model="enabledModel" />
+      </div>
+      <div class="popup__row">
+        <span class="popup__label">{{ copy.popup.theme }}</span>
+        <ThemeSegmented id="theme" v-model="themeModel" />
+      </div>
+    </section>
+
+    <footer class="popup__footer">
+      <button class="popup__link" type="button" @click="openOptions">
+        {{ copy.popup.more }}
+      </button>
+      <UndoBar :status="statusText" :can-undo="canUndo" @undo="undo" />
+    </footer>
   </main>
 </template>

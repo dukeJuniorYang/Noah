@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
 | M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 完成（N-08~N-11 全部合入） |
-| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化 | 未开始 |
+| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）已合入 | 进行中（N-12 / N-14 完成，N-13 / N-15 待办） |
 | M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 未开始 |
 | M4 | 业务能力 | 首个业务切片（N-03） | 方向待定 |
 
@@ -46,10 +46,11 @@
 | N-09 | 图标落地：`public/icon-{16,32,48,96,128}.png` | N-08 | 产物 manifest 含 5 个尺寸 `icons`；真机扩展页显示图标 | 完成 |
 | N-10 | Edge 开发回路：`web-ext.config.ts`（gitignore）+ `dev:edge` + `dev:browser`（CDP 装载 dev 产物） | N-08 | `dev:edge` 起 dev server；`dev:browser` 装 `.output/edge-mv3-dev` 并打开 popup；改 `App.vue` 后 popup 4 秒内更新（双向验证） | 完成 |
 | N-11 | 单测接官方环境：`WxtVitest()` + `fakeBrowser` | N-07 | 20 例全绿；`@/` 别名与 `import.meta.env.*` 用例通过；手写内存替身已删 | 完成 |
-| N-12 | 存储换官方 API + 键迁移 | N-11 | 写入 `local:noahSettings`；旧键 `noah:settings` 自动迁移并删除（三例单测） | 未开始 |
-| N-13 | i18n：`default_locale` + 两套 `messages.json` | N-11 | 中文文案与现状一致；切 en 后文案变化且 `#theme` value 不变 | 未开始 |
-| N-14 | 组合式函数与组件拆分（`useSettings` / `ThemeSelect`） | N-08 | 不再手写 `ref`/`onMounted` import；id 契约不变 | 未开始 |
+| N-12 | 存储换官方 API + 键迁移 | N-11 | 写入 `local:noahSettings`；旧键 `noah:settings` 自动迁移并删除（fakeBrowser 7 例覆盖含幂等） | 完成（随 N-20） |
+| N-13 | i18n：`default_locale` + 两套 `messages.json` | N-11 | 中文文案与现状一致；切 en 后文案变化且 `#theme` 的 `data-value` 不变 | 未开始 |
+| N-14 | 组合式函数与组件拆分（`useSettings` + 4 个展示组件 + `useThemeMode`） | N-08 | 不再手写取数与状态；id 契约不变 | 完成（随 N-20） |
 | N-15 | 多目标固化：`import.meta.env` 记录 + Firefox 构建进 CI | N-08 | 两个目标均构建成功；CI 出两份 artifact | 未开始 |
+| N-20 | 界面重设计：popup 重做 + options 整页 + 右键菜单 + 深蓝紫令牌 + 即改即存/撤销 | N-08 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | 完成 |
 | N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
 | N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
 | N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
@@ -59,8 +60,8 @@
 ## 4. 暂缓边界
 
 - 商店签名、自动发布与审核材料：M3 之后（`wxt submit` 需开发者账号与密钥），且需商业版节奏对齐。
-- 暗色主题适配：首个业务切片稳定后再补（i18n 已从暂缓转为 M2 的 N-13）。
-- content script / options / sidepanel 入口：无匹配业务需求前不引入，避免增加权限面与审核成本。
+- 暗色主题适配：已在 N-20 完成（深蓝紫令牌 + 明暗两套 + `auto` 跟随系统）。
+- content script / sidepanel / newtab 入口：无匹配业务需求前不引入，避免增加权限面与审核成本；options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`）。
 - 跨设备 / 云同步：涉及服务端，单独里程碑，不混入扩展切片验收。
 
 ## 5. 仓库沿革
@@ -70,6 +71,7 @@
 | 2026-12-31 | 删除 Gitee `futbyte/SyncDock` | 项目前身（公开仓），`master` 7 个提交 |
 | 2026-12-31 | 删除 Gitee `futbyte/PluginDock` | 项目前身（私有仓），空仓、0 提交 |
 | 2026-12-31 | 新建 GitHub `dukeJuniorYang/Noah` + Gitee `futbyte/Noah` | 均为公开仓，默认分支 `main`，首推 `99720b2` |
+| 2026-12-31 | 界面重设计（N-20）合入 | popup 重做 + options 整页 + 右键菜单，五字段设置、即改即存/撤销；规格见 `docs/ui-spec.md`，gate 绿、37 单测、真机 17/17 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

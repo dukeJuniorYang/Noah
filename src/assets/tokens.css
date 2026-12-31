@@ -1,0 +1,102 @@
+/**
+ * Noah 设计令牌：深蓝紫品牌色，明暗两套。
+ *
+ * 明暗切换只有两个来源：
+ * 1. `<html data-theme="light|dark">`（用户显式选择）；
+ * 2. `prefers-color-scheme`（theme = auto 时）。
+ * 组件只使用 `--noah-*` 变量，不写死颜色。
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* 品牌色阶 */
+  --noah-brand-900: #0b0920;
+  --noah-brand-800: #12102f;
+  --noah-brand-700: #191545;
+  --noah-brand-600: #241d63;
+  --noah-accent: #7f6bff;
+  --noah-accent-strong: #9a8bff;
+  --noah-accent-soft: rgba(127, 107, 255, 0.16);
+
+  /* 语义色 */
+  --noah-bg: #12102f;
+  --noah-surface: #1b1740;
+  --noah-surface-hover: #241f52;
+  --noah-text: #f2f0ff;
+  --noah-text-dim: rgba(242, 240, 255, 0.62);
+  --noah-line: rgba(242, 240, 255, 0.12);
+  --noah-danger: #ff8494;
+
+  /* 尺寸与节奏 */
+  --noah-radius-sm: 8px;
+  --noah-radius-md: 12px;
+  --noah-radius-pill: 999px;
+
+  --noah-space-1: 4px;
+  --noah-space-2: 8px;
+  --noah-space-3: 12px;
+  --noah-space-4: 16px;
+  --noah-space-5: 24px;
+
+  --noah-shadow-card: 0 8px 24px rgba(6, 4, 24, 0.45);
+  --noah-font:
+    -apple-system, 'Segoe UI', 'Noto Sans SC', system-ui, 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  --noah-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --noah-accent: #5b46e0;
+  --noah-accent-strong: #6f5bf0;
+  --noah-accent-soft: rgba(91, 70, 224, 0.12);
+
+  --noah-bg: #f5f3ff;
+  --noah-surface: #ffffff;
+  --noah-surface-hover: #f0ecff;
+  --noah-text: #1a1636;
+  --noah-text-dim: rgba(26, 22, 54, 0.6);
+  --noah-line: rgba(26, 22, 54, 0.12);
+  --noah-danger: #d63b57;
+
+  --noah-shadow-card: 0 8px 20px rgba(45, 32, 96, 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+
+    --noah-accent: #5b46e0;
+    --noah-accent-strong: #6f5bf0;
+    --noah-accent-soft: rgba(91, 70, 224, 0.12);
+
+    --noah-bg: #f5f3ff;
+    --noah-surface: #ffffff;
+    --noah-surface-hover: #f0ecff;
+    --noah-text: #1a1636;
+    --noah-text-dim: rgba(26, 22, 54, 0.6);
+    --noah-line: rgba(26, 22, 54, 0.12);
+    --noah-danger: #d63b57;
+
+    --noah-shadow-card: 0 8px 20px rgba(45, 32, 96, 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--noah-font);
+  color: var(--noah-text);
+  background: var(--noah-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--noah-accent-strong);
+  outline-offset: 2px;
+}
