@@ -14,7 +14,7 @@ export type PluginTone = (typeof PLUGIN_TONES)[number]
 export const PLUGIN_CATEGORIES = ['theme', 'extension'] as const
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number]
 
-export const PLUGIN_ACTIONS = ['install', 'enable', 'disable', 'uninstall'] as const
+export const PLUGIN_ACTIONS = ['install', 'enable', 'disable', 'uninstall', 'update'] as const
 export type PluginAction = (typeof PLUGIN_ACTIONS)[number]
 
 /** 三种可见状态：未安装 / 已启用 / 已停用；停用不丢记录。 */
@@ -49,6 +49,17 @@ export type HostPermissionScope = (typeof HOST_PERMISSION_SCOPES)[number]
 
 export const PLUGIN_ID_PATTERN = /^[a-z0-9]+(\.[a-z0-9-]+)+$/
 export const PLUGIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/
+
+/**
+ * 插件间 API 的契约版本：清单可以声明自己按哪一版契约写的。
+ *
+ * 只有等于宿主当前版本的清单才会被接受——旧宿主遇到更高版本必须拒绝，
+ * 而不是「尽力解释」，否则会把未定义字段当成已定义字段执行。
+ */
+export const PLUGIN_API_VERSION = 1
+
+/** API 名字：`<提供方命名空间>.<方法>`，命名空间必须等于提供方 id 的最后一段。 */
+export const PLUGIN_API_NAME_PATTERN = /^[a-z0-9-]+\.[a-z0-9-]+$/
 
 /** `<all_urls>` 或 `scheme://host/path` 形式的 match pattern。 */
 const MATCH_PATTERN = /^(<all_urls>|(https?|file|ftp|\*):\/\/\S+)$/
@@ -106,6 +117,24 @@ export interface InjectCapability {
 export type PluginCapability =
   ThemeCapability | CommandCapability | WidgetCapability | InjectCapability
 
+/**
+ * 对外暴露的一个 API 端点。
+ *
+ * 一期 API 的「实现」只能是宿主预定义动作——插件不提供代码，所以 API 的效果就是
+ * 让宿主执行 `action`。将来要扩展成 host service 时，在这里加 `kind` 而不是改协议。
+ */
+export interface PluginApiEndpoint {
+  readonly api: string
+  readonly kind: 'command'
+  readonly action: CommandAction
+  readonly title: LocalizedText
+}
+
+/** 对别人 API 的一次引用：只写名字，解析交给宿主（见 `core/plugin-api.ts`）。 */
+export interface PluginApiReference {
+  readonly api: string
+}
+
 export interface PluginManifest {
   readonly id: string
   readonly name: string
@@ -118,6 +147,10 @@ export interface PluginManifest {
   readonly mark: string
   readonly capabilities: readonly PluginCapability[]
   readonly permissions: readonly string[]
+  /** 清单按哪一版插件 API 契约写的；不等于宿主的 `PLUGIN_API_VERSION` 即拒绝。 */
+  readonly apiVersion: number
+  readonly provides: readonly PluginApiEndpoint[]
+  readonly consumes: readonly PluginApiReference[]
 }
 
 export interface PluginRecord {
@@ -131,10 +164,16 @@ export interface PluginStore {
   readonly records: Readonly<Record<string, PluginRecord>>
 }
 
-/** 给界面的合并视图：清单字段 + 安装态。界面不许自己拼 records。 */
+/**
+ * 给界面的合并视图：清单字段 + 安装态。
+ *
+ * `version` 是**包内清单版本**，`installedVersion` 是**用户实际装下的版本**——两者不等
+ * 就说明扩展升级带来了新版本，界面据此显示「可更新」（见 `isUpdateAvailable`）。
+ */
 export interface PluginView extends PluginManifest {
   readonly state: PluginState
   readonly installedAt: number | null
+  readonly installedVersion: string | null
 }
 
 export const EMPTY_PLUGIN_STORE: PluginStore = { schemaVersion: PLUGIN_STORE_VERSION, records: {} }
@@ -145,6 +184,28 @@ function isBoundedString(value: unknown, max: number): value is string {
 
 function isLocalizedText(value: unknown): value is LocalizedText {
   return isRecord(value) && isBoundedString(value.zh, 120) && isBoundedString(value.en, 120)
+}
+
+/**
+ * 语义化版本比较（只处理 `x.y.z` 三段数字，与 `PLUGIN_VERSION_PATTERN` 同一口径）。
+ *
+ * 返回 -1 / 0 / 1。插件独立更新靠它判定方向：清单版本高于已装版本才是「有更新」，
+ * 相等是「已最新」，更低就是**降级**，不自动处理（记录保持原样，等用户重装）。
+ */
+export function comparePluginVersion(left: string, right: string): number {
+  const parse = (value: string) => value.split('.').map((part) => Number(part) || 0)
+  const a = parse(left)
+  const b = parse(right)
+
+  for (let index = 0; index < 3; index += 1) {
+    const diff = (a[index] ?? 0) - (b[index] ?? 0)
+
+    if (diff !== 0) {
+      return diff > 0 ? 1 : -1
+    }
+  }
+
+  return 0
 }
 
 function isTone(value: unknown): value is PluginTone {
@@ -271,6 +332,51 @@ function parseCapability(raw: unknown): CapabilityResult {
 
 type ManifestResult = { ok: true; manifest: PluginManifest } | { ok: false; error: string }
 
+/** 提供方的命名空间 = id 的最后一段；`noah.ext.tab-tidy` → `tab-tidy`。 */
+export function pluginNamespaceOf(id: string): string {
+  return id.split('.').pop() ?? id
+}
+
+type EndpointResult = { ok: true; endpoint: PluginApiEndpoint } | { ok: false; error: string }
+
+/** 单个 API 端点校验：名字前缀必须是自己的命名空间，否则等于冒用别人的 API。 */
+function parseEndpoint(raw: unknown, id: string): EndpointResult {
+  if (!isRecord(raw) || typeof raw.api !== 'string' || !PLUGIN_API_NAME_PATTERN.test(raw.api)) {
+    return { ok: false, error: `${id} 的 provides.api 必须是 <命名空间>.<方法>` }
+  }
+
+  const namespace = pluginNamespaceOf(id)
+
+  if (!raw.api.startsWith(`${namespace}.`) || raw.api.length === namespace.length + 1) {
+    return { ok: false, error: `${id} 只能提供 ${namespace}.* 命名空间下的 API，实际 ${raw.api}` }
+  }
+
+  if (raw.kind !== 'command') {
+    return { ok: false, error: `${id} 的 API ${raw.api} 暂时只支持 kind=command` }
+  }
+
+  if (!isCommandAction(raw.action) || !isLocalizedText(raw.title)) {
+    return { ok: false, error: `${id} 的 API ${raw.api} 需要合法 action 与双语 title` }
+  }
+
+  return {
+    ok: true,
+    endpoint: { api: raw.api, kind: 'command', action: raw.action, title: raw.title },
+  }
+}
+
+/** 单个 API 引用校验：只存名字，能否解析取决于别的插件，交给注册表级校验。 */
+function parseReference(
+  raw: unknown,
+  id: string,
+): { ok: true; api: string } | { ok: false; error: string } {
+  if (!isRecord(raw) || typeof raw.api !== 'string' || !PLUGIN_API_NAME_PATTERN.test(raw.api)) {
+    return { ok: false, error: `${id} 的 consumes.api 必须是 <命名空间>.<方法>` }
+  }
+
+  return { ok: true, api: raw.api }
+}
+
 /**
  * 由 inject 的 matches 求实际需要的最小 host 范围。
  *
@@ -395,6 +501,56 @@ export function parseManifest(raw: unknown): ManifestResult {
     return { ok: false, error: scopeError }
   }
 
+  const apiVersion = raw.apiVersion === undefined ? PLUGIN_API_VERSION : raw.apiVersion
+
+  if (apiVersion !== PLUGIN_API_VERSION) {
+    return {
+      ok: false,
+      error: `${id} 的 apiVersion=${String(apiVersion)} 与宿主契约 ${PLUGIN_API_VERSION} 不一致`,
+    }
+  }
+
+  const providesSource = raw.provides === undefined ? [] : raw.provides
+  const consumesSource = raw.consumes === undefined ? [] : raw.consumes
+
+  if (!Array.isArray(providesSource) || !Array.isArray(consumesSource)) {
+    return { ok: false, error: `${id} 的 provides / consumes 必须是数组` }
+  }
+
+  const provides: PluginApiEndpoint[] = []
+  const seenApis = new Set<string>()
+
+  for (const item of providesSource) {
+    const parsedEndpoint = parseEndpoint(item, id)
+
+    if (!parsedEndpoint.ok) {
+      return { ok: false, error: parsedEndpoint.error }
+    }
+
+    if (seenApis.has(parsedEndpoint.endpoint.api)) {
+      return { ok: false, error: `${id} 重复提供同一条 API：${parsedEndpoint.endpoint.api}` }
+    }
+
+    seenApis.add(parsedEndpoint.endpoint.api)
+    provides.push(parsedEndpoint.endpoint)
+  }
+
+  const consumes: PluginApiReference[] = []
+
+  for (const item of consumesSource) {
+    const parsedReference = parseReference(item, id)
+
+    if (!parsedReference.ok) {
+      return { ok: false, error: parsedReference.error }
+    }
+
+    if (provides.some((endpoint) => endpoint.api === parsedReference.api)) {
+      return { ok: false, error: `${id} 不能引用自己提供的 API：${parsedReference.api}` }
+    }
+
+    consumes.push({ api: parsedReference.api })
+  }
+
   return {
     ok: true,
     manifest: {
@@ -409,6 +565,9 @@ export function parseManifest(raw: unknown): ManifestResult {
       mark: raw.mark,
       capabilities,
       permissions,
+      apiVersion,
+      provides,
+      consumes,
     },
   }
 }
@@ -443,7 +602,39 @@ export function parseRegistry(raw: unknown): RegistryResult {
     plugins.push(parsed.manifest)
   })
 
+  errors.push(...pluginApiLinkErrors(plugins))
+
   return errors.length > 0 ? { ok: false, errors } : { ok: true, plugins }
+}
+
+/**
+ * 注册表级 API 交叉校验：`consumes` 必须能解析到某条 `provides`。
+ *
+ * 断链在**构建期**就该炸——插件随包发布，装到用户机器上才发现「调用了一个不存在的 API」
+ * 是不可接受的。
+ *
+ * 不做「同名 API 被两家提供」的判重：命名空间被绑成提供方 id 的最后一段，两家不可能合法地
+ * 声明同一个名字，这类重复在 `parseRegistry` 的 id 重复检查里已经先一步炸掉。
+ */
+function pluginApiLinkErrors(plugins: readonly PluginManifest[]): string[] {
+  const errors: string[] = []
+  const provided = new Set<string>()
+
+  for (const plugin of plugins) {
+    for (const endpoint of plugin.provides) {
+      provided.add(endpoint.api)
+    }
+  }
+
+  for (const plugin of plugins) {
+    for (const reference of plugin.consumes) {
+      if (!provided.has(reference.api)) {
+        errors.push(`${plugin.id} 引用了无人提供的 API：${reference.api}`)
+      }
+    }
+  }
+
+  return errors
 }
 
 /** 由「清单 + 安装记录」推导当前状态；没有记录即未安装。 */
@@ -472,6 +663,9 @@ export function nextPluginState(current: PluginState, action: PluginAction): Plu
       return current === 'enabled' ? 'disabled' : current
     case 'uninstall':
       return 'available'
+    case 'update':
+      // 更新只抬版本线，不改启用态：停用的插件装完新版本仍应停着。
+      return current
   }
 }
 
@@ -487,6 +681,11 @@ export function applyPluginAction(
   now: number,
 ): PluginStore {
   const current = pluginStateOf(manifest, store.records)
+
+  if (action === 'update') {
+    return applyPluginUpdate(store, manifest, current)
+  }
+
   const next = nextPluginState(current, action)
 
   if (next === current) {
@@ -511,6 +710,45 @@ export function applyPluginAction(
   return { schemaVersion: PLUGIN_STORE_VERSION, records }
 }
 
+/**
+ * 独立更新的落地点：只把记录里的 `version` 抬到清单版本。
+ *
+ * 三种情况都是 no-op：没装过（更新不等于安装，得先装）、已是最新、清单版本更低（不自动降级）。
+ * `enabled` 与 `installedAt` 原样保留——更新不该打扰用户装好之后的启用状态与排序。
+ */
+function applyPluginUpdate(
+  store: PluginStore,
+  manifest: PluginManifest,
+  current: PluginState,
+): PluginStore {
+  if (current === 'available') {
+    return store
+  }
+
+  const previous = store.records[manifest.id]
+
+  if (!previous || comparePluginVersion(manifest.version, previous.version) <= 0) {
+    return store
+  }
+
+  return {
+    schemaVersion: PLUGIN_STORE_VERSION,
+    records: {
+      ...store.records,
+      [manifest.id]: { ...previous, version: manifest.version },
+    },
+  }
+}
+
+/** 装着的旧版本 ≠ 包内清单版本，就是「可更新」；未安装不算。 */
+export function isUpdateAvailable(view: PluginView): boolean {
+  if (view.state === 'available' || view.installedVersion === null) {
+    return false
+  }
+
+  return comparePluginVersion(view.version, view.installedVersion) > 0
+}
+
 /** 清单 + 记录 → 界面视图；`installedAt` 只在装有记录时有值。 */
 export function toPluginView(manifest: PluginManifest, store: PluginStore): PluginView {
   const record = store.records[manifest.id]
@@ -519,6 +757,7 @@ export function toPluginView(manifest: PluginManifest, store: PluginStore): Plug
     ...manifest,
     state: pluginStateOf(manifest, store.records),
     installedAt: record?.installedAt ?? null,
+    installedVersion: record?.version ?? null,
   }
 }
 

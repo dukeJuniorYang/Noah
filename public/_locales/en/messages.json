@@ -215,6 +215,21 @@
   "marketActionUninstall": {
     "message": "Uninstall"
   },
+  "marketActionUpdate": {
+    "message": "Update"
+  },
+  "marketBadgeUpdate": {
+    "message": "Update available"
+  },
+  "marketDetailProvides": {
+    "message": "APIs it provides"
+  },
+  "marketDetailConsumes": {
+    "message": "Plugins it calls"
+  },
+  "marketDetailInstalledVersion": {
+    "message": "Installed {version}"
+  },
   "marketCapabilityTheme": {
     "message": "Theme colors"
   },

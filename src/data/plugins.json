@@ -12,7 +12,9 @@
     "users": 128000,
     "tone": "is-blue",
     "mark": "R",
+    "apiVersion": 1,
     "permissions": ["host:all"],
+    "consumes": [{ "api": "quick-note.capture" }],
     "capabilities": [
       {
         "kind": "command",
@@ -41,6 +43,15 @@
     "users": 64200,
     "tone": "is-green",
     "mark": "T",
+    "apiVersion": 1,
+    "provides": [
+      {
+        "api": "tab-tidy.sweep",
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "整理标签范围", "en": "Tidy tab scope" }
+      }
+    ],
     "capabilities": [
       {
         "kind": "command",
@@ -113,6 +124,8 @@
     "users": 18900,
     "tone": "is-ink",
     "mark": "S",
+    "apiVersion": 1,
+    "consumes": [{ "api": "tab-tidy.sweep" }],
     "capabilities": [
       {
         "kind": "command",
@@ -139,6 +152,15 @@
     "users": 15200,
     "tone": "is-amber",
     "mark": "Q",
+    "apiVersion": 1,
+    "provides": [
+      {
+        "api": "quick-note.capture",
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "记一条便签", "en": "Capture a note" }
+      }
+    ],
     "capabilities": [
       { "kind": "widget", "widget": "note", "title": { "zh": "便签", "en": "Notes" } },
       {

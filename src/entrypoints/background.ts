@@ -4,7 +4,7 @@ import {
   type RequestMessage,
   type ResponseMessage,
 } from '@/core/protocol'
-import { buildPluginCommands } from '@/core/plugin-abilities'
+import { buildPluginApiCommandChains } from '@/core/plugin-api'
 import { applySettingsPatch } from '@/core/settings'
 import { currentPluginLocale } from '@/utils/locale'
 import { installContextMenus, registerContextMenuHandlers } from '@/runtime/context-menu'
@@ -83,7 +83,7 @@ export default defineBackground(() => {
       // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。
       case 'plugins/commands':
         return okResponse({
-          commands: buildPluginCommands(await plugins.list(), currentPluginLocale()),
+          commands: buildPluginApiCommandChains(await plugins.list(), currentPluginLocale()),
         })
 
       default:

@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v2.1，2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v2.2，2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -442,3 +442,37 @@ zh（9333）与 en（9335）各一轮 41/41 全绿。包体 233.6 → 236.69 kB�
 
 - **别在页面里用仓储的 `watch()`**：`plugin-theme` 最初引 `pluginItem.watch`，把随包清单（7.8 kB）连同 `core/plugins` 一起链进四个页面 chunk，`Σ Total size` 一次涨到 263 kB（+23 kB，超切片预算）。改成原生 `storage.onChanged` + `isPluginStoreChange()` 只判键名后回到 242 kB。键名常量因此从 `runtime/plugin-storage.ts` 上移到 `core/plugins.ts`（`PLUGIN_STORAGE_KEY` / `PLUGIN_STORAGE_KEY_ALIASES`），仓储只做 re-export。
 - **扩展刷新后第一次跑脚本可能仍旧版**：新构建的 background 若没被重新加载，`plugins/commands` 会回 `未知的消息类型`，表现为命令断言拿到空数组。先跑一次 `node scripts/verify-extension.mjs --port <port>` 触发 `Extensions.loadUnpacked`，再跑第二轮即为最终结果（本版即如此：第一轮 40/41、第二轮 41/41）。
+
+## 16. 独立更新与插件间 API（v2.2，M5-5）
+
+这一版给市场补上「更新」这一动作，并把「插件调用别的插件」落成宿主中介的声明式协作；`widget` 与 `inject` 仍在后续切片。
+
+### 16.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/plugins.ts` | `PLUGIN_ACTIONS` 加 `update`；新增 `comparePluginVersion()` / `isUpdateAvailable()` / `applyPluginUpdate()`；`PluginView` 加 `installedVersion`；清单接受 `apiVersion` / `provides` / `consumes` 并在 `parseRegistry` 做注册表级断链校验 |
+| `src/core/plugin-api.ts`（新） | `resolvePluginApis()` 把 `consumes` 解析到提供方端点（断链分 `provider-disabled` / `missing-provider`）、`buildPluginApiCommandChains()` 出「顶层项 + 子项」、`resolvePluginApiMenuTarget()` 反查该执行谁的动作 |
+| `src/runtime/context-menu.ts` | `buildContextMenus(settings, chains)`；有 API 子项的插件项变成父项，子项 id 为 `noah:plugin:<消费方>:api:<api>`；点击先按子项 id 分流，再落回插件 id；动作执行收敛到 `executeCommandAction()` |
+| `src/composables/usePlugins.ts` | `updatableCount` / `canUpdate()` / `toggleActionOf()` / `apiBindingOf()`；`primaryActionOf()` 改为**可更新优先**（更新占主按钮，启用/停用退成 ghost） |
+| `market/App.vue` + `style.css` | 卡片角标可更新时改强调色实心胶囊（`data-update="1"`）；「只看已安装」后跟 `↑N`；详情多一行「v新 · 已装 v旧」与两段 API 列表（断链项虚线框） |
+
+### 16.2 三条口径
+
+- **更新只抬版本线**：`update` 不是状态转移，只把记录 `version` 改成清单版本；`enabled` 与 `installedAt` 原样保留——更新不该顺手启用被停掉的插件，也不该改变主题叠放顺序。未安装、已最新、清单版本更低三种情况都是 no-op（`applied=false`，不写存储）。
+- **可更新由 core 判定**：界面不比版本字符串，只用 `isUpdateAvailable(view)`；`installedVersion` 与 `version` 并列暴露，前者是装下的、后者是包内的。
+- **子项只在提供方 enabled 时出现**：提供方停用即从菜单摘掉子项（顶层项留着，它自己的动作还能用）；断链（引用无人提供的 API）在构建期就被 `parseRegistry` 拒绝，不会等到用户点空菜单。
+
+### 16.3 断言与实测
+
+真机 41 → 44 项，market 段新增 3 项：
+
+1. **API 子项随提供方启停**：装 `tab-tidy`（提供 `tab-tidy.sweep`）+ 装 `session-saver`（消费它）→ `plugins/commands` 里 `session-saver` 的 `children` 恰一项、`api === 'tab-tidy.sweep'`、`menuId === noah:plugin:noah.ext.session-saver:api:tab-tidy.sweep`；停用 `tab-tidy` → `children` 为空数组。
+2. **卡片标可更新**：把 `tab-tidy` 记录版本改写成 `0.0.1` 后刷新市场页 → 视图 `installedVersion === '0.0.1'`、`version` 仍是清单版本、卡片 `data-update === '1'`、角标文案为「可更新」。
+3. **更新只抬版本**：发 `plugins/action { action: 'update' }` → `applied === true`，再读视图 `installedVersion` 等于清单版本且 `state` 仍是 `disabled`。
+
+包体 236.69 → 246.19 kB（+12.59 kB，在 M5-5 的 14 kB 切片预算内）；单测 125 → 147 例。
+
+### 16.4 一条踩坑
+
+- **改写安装记录要落在真实 storage 键上**：真机脚本模拟「旧版本记录」时，必须先探测 `noahPlugins` / `local:noahPlugins` 两个键名再写（WXT 的 `defineItem('local:…')` 在真实 storage 里会去掉 `local:` 前缀），并且沿用原有 `enabled` / `installedAt`——直接写 `{ version }` 会丢掉启用态，让「更新不动启用态」这条断言失效。

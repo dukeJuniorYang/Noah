@@ -44,6 +44,9 @@
 | `mark` | string | 是 | 1 个字符或 1 个 emoji | 封面字标 |
 | `capabilities` | Capability[] | 是 | 1~4 项，`kind` 不重复 | 见 §4 |
 | `permissions` | string[] | 否 | 只能是 `host:all` / `host:https`，且必须与 `inject.matches` 严格一致 | 等级声明，**不是授权依据**；真实授权范围由 `matches` 求出（见 §8.1） |
+| `apiVersion` | number | 否 | 缺省 = `1`，必须**恰好等于** `PLUGIN_API_VERSION` | 插件间 API 的契约版本；不等即拒绝，不做「尽力解释」（见 §3.1） |
+| `provides` | ApiEndpoint[] | 否 | `api` 形如 `<命名空间>.<方法>`，命名空间**必须**是本插件 `id` 的最后一段；`kind` 现阶段只能是 `command` | 对外暴露的 API 端点（见 §3.1） |
+| `consumes` | `{ api: string }[]` | 否 | 每条都必须能在注册表里解析到某条 `provides`，且不能引用自己的 | 本插件要调用的别人 API 的引用（见 §3.1） |
 
 校验规则（`parseRegistry` 全部检查，任一失败整体拒绝并报错，不做「跳过坏条目」）：
 
@@ -51,7 +54,19 @@
 2. `capabilities` 非空、`kind` 不重复、每类能力自身字段齐全。
 3. `inject` 能力的 `scripts` / `styles` 路径必须以 `/` 开头（包内绝对路径），且 `matches` 非空、每项是合法 match pattern。
 4. 权限声明与能力实际范围严格一致（`hostScopeOf`）：声明 inject 就必须恰有一项 host 声明且等于 `matches` 求出的范围；没有 inject 就不许有任何 host 声明；白名单外取值一律拒。
-5. 未知字段忽略（向前兼容），未知 `kind` 视为错误（避免旧宿主误执行新能力）。
+5. `apiVersion` 不等于宿主契约即拒；`provides` 内部不得重名、不得冒用别人命名空间；`consumes` 不得引用自己提供的 API；**注册表级**还要求每条 `consumes` 都能解析到某条 `provides`，断链不允许进包。
+6. 未知字段忽略（向前兼容），未知 `kind` 视为错误（避免旧宿主误执行新能力）。
+
+### 3.1 插件间 API：命名空间即所有权
+
+插件不执行代码，所以「A 调用 B 的 API」在模型里只能是**宿主替 A 执行 B 声明的动作**。为了让这条关系可校验，命名空间被绑死到提供方：
+
+- `noah.ext.tab-tidy` 只能提供 `tab-tidy.*`（`pluginNamespaceOf(id)` 取 id 最后一段），因此两个插件**无法合法地**声明同名 API，不需要额外的重名判重。
+- 端点现阶段只有一种 `kind`：`command`，即「宿主执行 `action`（四个预定义动作之一）」。将来扩成 host service 时加 `kind`，不改协议。
+- 消费方只写 `{ "api": "tab-tidy.sweep" }`，**解析在运行期**：提供方必须 `enabled` 才有可执行项；提供方在但被停用记为 `provider-disabled`（正常状态，详情用虚线标「现在调不通」）；提供方不存在则构建期就已拒绝。
+- 解析全在 `src/core/plugin-api.ts`（纯函数）：`resolvePluginApis(views, locale)` → 绑定表，`buildPluginApiCommandChains()` → 右键菜单树，`resolvePluginApiMenuTarget()` → 点击落到谁的动作。
+
+内置的示例链条（真实数据，不是假想）：`noah.ext.tab-tidy` 提供 `tab-tidy.sweep` → `noah.ext.session-saver` 消费；`noah.ext.quick-note` 提供 `quick-note.capture` → `noah.ext.reader-pro` 消费。
 
 示例（一个主题插件 + 一个带注入的扩展插件）：
 
@@ -106,7 +121,7 @@
 
 ## 5. 状态机
 
-三个状态、四条转移，全部幂等：
+三个状态、四条转移，全部幂等；`update` 是**第五条动作但不改状态**——它只把记录版本抬到清单版本：
 
 ```
             install                disable
@@ -115,6 +130,8 @@ available ──────────▶ enabled ─────────�
     │                    │  └─────── enable ──────┘
     │                    │
     └──── uninstall ─────┴────────────────────────┘
+
+update（仅 enabled / disabled）：version := 清单版本，enabled 与 installedAt 不变
 ```
 
 | 当前 | 动作 | 结果 | 副作用 |
@@ -123,11 +140,21 @@ available ──────────▶ enabled ─────────�
 | `enabled` | `disable` | `disabled` | 记录 `enabled: false`；撤销该插件全部能力 |
 | `disabled` | `enable` | `enabled` | 记录 `enabled: true`；重新应用能力 |
 | `enabled` / `disabled` | `uninstall` | `available` | 删除记录；撤销能力；清掉该插件的注入注册 |
-| `available` | `disable` / `enable` / `uninstall` | 不变 | 返回 `no-op`，不写存储 |
+| `enabled` / `disabled` | `update` | 不变 | 记录 `version` 抬到清单版本（`enabled` / `installedAt` 原样保留）；未安装、已最新、或清单版本更低时都是 no-op |
+| `available` | `disable` / `enable` / `uninstall` / `update` | 不变 | 返回 `no-op`，不写存储 |
 | `enabled` | `install` / `enable` | 不变 | 幂等，不重复写入 |
 | `disabled` | `install` | `enabled` | 视为重装并启用（保留 `installedAt`） |
 
 状态推导是高纯度函数：`nextPluginState(current, action)` 与 `reduce(records, action)` 都在 `src/core/plugins.ts`，runtime 只负责 I/O。
+
+### 5.1 独立更新（版本线独立，分发仍随扩展）
+
+「每个插件都能独立更新」在「零网络 + MV3 禁远程代码」下只有一种自洽解：**版本线独立，分发仍随扩展**。
+
+- 包内清单的 `version` 是**最新版**；存储记录的 `version` 是**用户装下的版本**。扩展整体发布时清单版本抬升，宿主下次读视图就发现「装着的旧于清单」，`isUpdateAvailable(view)` 为真。
+- 用户点「更新」只发 `plugins/action { action: 'update' }`：把记录 `version` 改成清单版本，`enabled` 与 `installedAt` 都不动——更新不该顺手启用一个被用户停掉的插件，也不该改变主题叠放顺序。
+- 不自动更新：抬版本是发布方的动作，落地是用户显式点击的动作，中间没有静默路径。
+- 预览层：`PluginView.installedVersion` 暴露「装着的版本」，与 `version`（清单版本）并列，界面不自己比字符串。
 
 ## 6. 存储 schema 与迁移
 
@@ -152,11 +179,10 @@ type PluginStore = { schemaVersion: 1; records: Record<string, PluginRecord> }
 | 类型 | 请求 | 响应 | 说明 |
 | --- | --- | --- | --- |
 | `plugins/get` | `{}` | `{ plugins: PluginView[] }` | 注册表与安装态合并后的视图，市场页与 options 都读它 |
-| `plugins/action` | `{ id: string; action: 'install' \| 'enable' \| 'disable' \| 'uninstall' }` | `{ plugin: PluginView; applied: boolean }` | `id` 必须在注册表内，否则入站校验直接拒绝；`applied=false` 表示是 no-op |
+| `plugins/action` | `{ id: string; action: 'install' \| 'enable' \| 'disable' \| 'uninstall' \| 'update' }` | `{ plugin: PluginView; applied: boolean }` | `id` 必须在注册表内，否则入站校验直接拒绝；`applied=false` 表示是 no-op（`update` 的「已最新 / 未安装 / 版本更低」三种情况都走这里） |
+| `plugins/commands` | `{}` | `{ commands: PluginApiCommandChain[] }` | 已启用插件当前应出现在右键菜单里的项（`menuId` / `pluginId` / `action` / `title` / `children`）。菜单本身不可枚举，这型消息是它的可观测代理；`children` 就是跨插件 API 子项 |
 
-| `plugins/commands` | `{}` | `{ commands: PluginCommandItem[] }` | 已启用插件当前应出现在右键菜单里的命令项（`menuId` / `pluginId` / `action` / `title`）。菜单本身不可枚举，这型消息是它的可观测代理，也是将来界面展示命令的入口 |
-
-`PluginView` = 清单字段 + `state`（`available` / `enabled` / `disabled`）+ `installedAt?`。**界面层拿不到原始 `records`**，避免 UI 自己拼状态。
+`PluginView` = 清单字段 + `state`（`available` / `enabled` / `disabled`）+ `installedAt`（未装为 `null`）+ `installedVersion`（未装为 `null`）。**界面层拿不到原始 `records`**，避免 UI 自己拼状态；「是否可更新」也由 core 的 `isUpdateAvailable(view)` 判，界面不比版本字符串。
 
 ### 7.2 core 纯函数（零宿主依赖）
 
@@ -167,6 +193,12 @@ nextPluginState(current: PluginState, action: PluginAction): PluginState   // �
 applyAction(store: PluginStore, manifest: PluginManifest, action: PluginAction, now: number): PluginStore
 toView(manifest: PluginManifest, store: PluginStore): PluginView
 filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'themes'; query?: string; installedOnly?: boolean }): PluginView[]
+comparePluginVersion(left: string, right: string): -1 | 0 | 1               // 三段数字比较
+isUpdateAvailable(view: PluginView): boolean                                // 装着的旧于清单版本
+// §3.1 的 API 解析（src/core/plugin-api.ts）
+resolvePluginApis(views, locale): PluginApiBinding[]                        // 解析 + 断链分类
+buildPluginApiCommandChains(views, locale): PluginApiCommandChain[]         // 顶层项 + 子项
+resolvePluginApiMenuTarget(menuId, chains): PluginApiMenuTarget | null      // 子项 → 谁的动作
 ```
 
 这套函数的约束：**不读存储、不发消息、不碰 DOM**。runtime/entrypoints 只做转接，因此全部可单测，也与 `src/core` 边界规则一致。
@@ -212,7 +244,7 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 | 页 | 变化 | 稳定选择器 |
 | --- | --- | --- |
-| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__notice`；卡片加 `data-plugin` / `data-state` |
+| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`） | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | **已落地（M5-4）**：右键菜单「打开插件市场」之后多一段分隔符 + 每个已启用命令插件一项，标题取自清单双语 `title`，点击执行预定义动作 | — |
 | options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选） | `#open-market` 不变，新增 `#installed-count` |
 | newtab | 一期不动（二期小组件落在这里） | — |
@@ -227,7 +259,8 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 | ✅ M5-3 市场详情与装删 | market 卡片读真实视图、状态徽章、详情抽屉、四个动作按钮、已安装筛选、options 计数行 | 真机 31 → 37 项：市场段 6 项新增（基线无角标、点卡开详情、详情能力与权限、安装后角标与按钮翻转、停用/卸载回落、只看已安装筛选与空态），options 段 1 项新增（计数与 `plugins/get` 同源）；期望从 8 张卡改 12 张；zh/en 各一轮全绿 | M5-2 |
 | M5-4 能力：主题 + 命令 | token 覆盖应用/撤销；右键菜单动态注册 | 启用主题插件后四页 accent 变化；停用即恢复；菜单项出现/消失与真机断言 | M5-3 |
 | ✅ M5-4 能力：主题 + 命令 | `src/core/plugin-abilities.ts`（token 合并 / 命令项翻译 / 菜单 id 反解）、`src/runtime/plugin-theme.ts`（`applyThemeToRoot` + `mountPluginTheme`，四页入口调一次）、`context-menu.ts` 扩出插件命令段与 `runPluginCommand`、`plugins/commands` 消息、`src/utils/locale.ts` | 真机 37 → 41 项：主题基线 / 启用生效（`data-plugin-theme` + 内联三 token）/ 停用撤销 / 命令启用即出项·停用即消失；`tests/plugin-abilities.test.ts` 11 例；zh / en 各一轮全绿；包体 +3.09 kB（切片预算 6 kB 内） | M5-3 |
-| M5-5 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-4 |
+| M5-5 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-6 |
+| ✅ M5-5 独立更新 + 插件间 API | **独立更新**：`PLUGIN_ACTIONS` 加 `update`、`comparePluginVersion` / `isUpdateAvailable`、`PluginView.installedVersion`、`applyPluginUpdate`（只抬版本、保 `enabled` / `installedAt`）、市场卡片「可更新」角标与详情「更新」主按钮 | 单测 125 → 147 例（+`update` 三种 no-op、版本比较 4 例、API 声明 4 例反例、跨插件解析 9 例）；真机 41 → 44 项（API 子项随提供方启停、卡片标可更新、`update` 只抬版本保停用态）；包体 +12.59 kB（切片预算 14 kB 内） | M5-4 |
 | M5-6 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前标「待授权」；授权后目标页生效；停用注销干净；**只需把 `PLUGIN_ABILITY_GATES.inject` 翻成 `true`**，`check-artifacts` 的权限断言自动由「禁 scripting」变「必须有 scripting + optional_host 恰为 `<all_urls>`」 | M5-5 |
 
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
@@ -243,13 +276,15 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 | 注入能力的权限范围过大 | 用户信任受损 | 用 `optional_host_permissions`，默认不授权；详情页明确写「会读取并修改网页内容」 |
 | 清单 `permissions` 与 `matches` 不一致（少报或虚报） | 授权范围失真，详情页提示与实际不符 | **授权范围以 `matches` 为准**，`hostScopeOf` 严格比对，`parseRegistry` 直接拒绝（M5-0 已落地 + 6 例单测） |
 | 包体在二期逐切片膨胀，上限永远够用 | 无意识胖化，加载变慢 | 除总上限外增设「相对基线增长」断言与切片预算表（§13），gate 每次打印余量 |
+| 跨插件 API 的消费方假定提供方一定在跑 | 用户看到点了没反应的菜单项 | 子项只给「提供方 `enabled`」的解析成功项；提供方停用即摘掉子项（真机断言覆盖），断链在 `parseRegistry` 就拒绝 |
+| 更新被误当成「静默热更新」 | 用户以为插件会在后台自己变 | 口径写死为「版本线独立、分发随扩展」（§5.1）：抬版本是发布方动作，落地必须用户点「更新」，没有任何自动路径 |
 
 ## 12. 与既有文档的关系
 
 | 文件 | 关系 |
 | --- | --- |
 | `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 已落 `ui-spec` §14（版式、选择器与两条踩坑），M5-4 已落 §15（能力执行层、断言与两条踩坑） |
-| `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行；M5-4 补 `plugin-abilities` / `plugin-theme` / `locale` 三行并改写 `context-menu` |
+| `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行；M5-4 补 `plugin-abilities` / `plugin-theme` / `locale` 三行并改写 `context-menu`；M5-5 补 `plugin-api` 一行并改写 `context-menu` 的菜单树 |
 | `docs/project-plan.md` | M5 台账写入 §7；§11-3 的 N-19 候选由本方向取代 |
 | `docs/checklists/roadmap.md` | 按 M5 切片重排 |
 
@@ -261,10 +296,10 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 当前包体 | chrome 236.69 kB / firefox 236.78 kB（27 文件） | 含随包清单约 7.8 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB |
-| 总上限 `TOTAL_SIZE_LIMIT_KB` | 240 → **260 kB** | 余量 23.3 kB |
-| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 16 kB` 即失败；当前 +3.09 kB |
-| 切片预算 | M5-4 主题+命令 6 kB（**已用 3.09**）、M5-5 小组件 6 kB、M5-6 注入 4 kB | 合计 16 kB，与增长上限对齐；超出即在报告里点名，便于定位是哪层吃掉的 |
+| 当前包体 | chrome 246.19 kB / firefox 246.28 kB（27 文件） | 含随包清单约 9 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 260 → **272 kB** | 余量 25.81 kB（留给 M5-6 注入） |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 22 kB` 即失败；当前 +12.59 kB |
+| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（**已用 12.59**）、M5-6 注入 4 kB | 合计 24 kB ≥ 增长上限 22 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的） |
 
 为什么是「增长守卫」而不是单纯上限：只设上限时，每个切片涨几 kB 都能过，累积到某一轮突然撞墙才被动返工。把基线写进脚本后，任何一轮都能看到「相对交付基线涨了多少」，膨胀变成显式决策。
 
