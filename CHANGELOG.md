@@ -11,6 +11,8 @@
 - 设置持久化：存储键 `noah:settings`，读写两侧统一归一（主题白名单、名称长度上限、缺省回落）。
 - 分层边界门禁：ESLint `no-restricted-imports` 禁止 `src/core` 依赖 `wxt` / DOM / 适配层。
 - 单测扩到 18 例（设置归一、协议校验、仓储替身、文案生成）。
+- 真机验证脚本 `scripts/verify-extension.mjs`：CDP `Extensions.loadUnpacked` 装载产物，断言 `popup → background → chrome.storage` 的初始渲染、改主题落库、改勾选落库、关闭重开回读，跑完复原存储快照；入口 `npm run verify:extension`（10/10 项通过）。
+- ESLint 为 `scripts/**/*.mjs` 补 Node 全局声明，验证脚本不参与扩展运行时与 `src/core` 边界规则。
 
 ## [0.1.0] - 2026-12-31
 

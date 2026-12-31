@@ -53,6 +53,28 @@ npm run test
 
 门禁口径：格式 → 静态 → 类型 → 单测。CI 复跑同一入口，不另写判断。
 
+## 真机验证
+
+单测只覆盖纯函数与替身，设置链路还要在真实扩展环境跑一遍。先构建，再带调试端口启动浏览器，最后跑脚本：
+
+```powershell
+npm run build
+```
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9333 --user-data-dir="$env:TEMP\noah-verify-profile" --enable-unsafe-extension-debugging about:blank
+```
+
+```powershell
+npm run verify:extension
+```
+
+- 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
+- Edge 159 起不再接受 `--load-extension` 侧载，必须带 `--enable-unsafe-extension-debugging`，否则装载会被拒。
+- 断言链：初始渲染结构 → 初始渲染与存储一致 → background 有响应 → 改主题落库 → 不清空其他字段 → 改勾选落库 → 关闭重开回读 → 无读取失败。
+- 跑完会把 `noah:settings` 复原成运行前的快照，可反复执行；全部通过时输出 `结果：10/10 项通过`、退出码 0。
+- 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量。
+
 ## 目录结构
 
 ```text
@@ -61,7 +83,7 @@ Noah/
 ├── src/core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
 ├── src/runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
 ├── tests/                  # 单测（外部依赖用内存替身）
-├── scripts/                # 回归脚本 / 环境准备（当前预留）
+├── scripts/                # 真机验证脚本（CDP 装载扩展 + popup 链路断言）
 ├── public/                 # 静态资源（图标等）
 ├── assets/                 # 参与构建的素材
 ├── docs/                   # 方案、ADR、架构、里程碑与任务台账

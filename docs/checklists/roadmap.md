@@ -7,8 +7,8 @@
 
 | 里程碑 | 主题 | 内容 | 状态 |
 | --- | --- | --- | --- |
-| M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 本地与远端均已建，分支保护与 Gitee 流水线待办 |
-| M1 | 扩展基础能力 | 首个业务切片：领域纯函数 → 宿主接线 → 单测回归（框架层已就位） | 框架完成，切片待定 |
+| M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
+| M1 | 扩展基础能力 | 首个业务切片：领域纯函数 → 宿主接线 → 单测回归（框架层已就位并经真机验证） | 框架完成，切片待定 |
 | M2 | 工程化收口 | 依赖白名单与许可证扫描、分层边界门禁、覆盖率基线、打包与分发 | 未开始 |
 
 ## 2. M0 收尾清单
@@ -22,6 +22,7 @@
 - [x] CI 首跑通过（GitHub Actions `ci` / push main 绿）
 - [x] 配置 `main` 分支保护：必过 `static gate`（strict）、禁强推、禁删默认分支、对话解决、含管理员
 - [x] Gitee 镜像同步（`git push gitee main` 已通）
+- [x] 真实扩展环境验证：popup ↔ background ↔ `chrome.storage` 链路（`scripts/verify-extension.mjs`，10/10 项通过）
 - [ ] Gitee Go 静态门禁流水线
 - [ ] 远端 Issue 模板、标签体系与 Projects 看板四列
 
@@ -32,6 +33,7 @@
 | N-01 | 扩展入口骨架：`entrypoints/background.ts` + `entrypoints/popup/` | — | `npm run build` 产出可加载的 MV3 包 | 完成 |
 | N-02 | 纯函数层基线与单测：`src/core/greeting.ts` | N-01 | `buildGreeting` 3 个用例通过 | 完成 |
 | N-05 | 框架分层：`src/core`（设置模型 / 消息协议）+ `src/runtime`（storage / messaging 适配）+ 入口接线 | N-01 | 分层边界规则拦住宿主依赖；18 个单测全绿；构建 5.52 kB | 完成 |
+| N-06 | 真机验证脚本：CDP 装载扩展 + popup 链路断言 + 存储快照复原 | N-05 | `npm run verify:extension` 10/10 项通过，可重复执行且不改动环境 | 完成 |
 | N-03 | 首个业务切片（待定方向） | M1 | 待切片评审后补验收点 | 未开始 |
 | N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M2 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始 |
 
