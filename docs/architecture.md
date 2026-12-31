@@ -1,27 +1,27 @@
 # 架构与分层
 
-> 状态：框架层已落地并经真机验证（2026-12-31），业务切片尚未开始。
+> 状态：框架层已落地并经真机验证，界面层已切 Vue 3（2026-12-31），业务切片尚未开始。
 > 决策依据：`docs/decisions/0001-技术栈与仓结构.md`；门禁口径见 `docs/local-dev-general-plan.md` §3.2。
 
 ## 1. 分层与依赖方向
 
 ```text
-entrypoints/          入口层：只做接线与渲染，不写业务判断
+entrypoints/          入口层：只做接线与渲染（Vue 组件在此），不写业务判断
       ↓ 依赖 src/runtime + src/core
 src/runtime/          适配层：storage / messaging，唯一触碰 browser.* 的地方
       ↓ 依赖 src/core
-src/core/             纯函数层：设置模型、消息协议、纯数据变换；零宿主依赖
+src/core/             纯函数层：设置模型、消息协议、纯数据变换；零宿主依赖、零框架依赖
 ```
 
 依赖只能向下，不允许反向：
 
 | 层 | 允许依赖 | 禁止 |
 | --- | --- | --- |
-| `entrypoints/` | `src/runtime`、`src/core` | 直接调 `browser.storage`、写存业务校验 |
+| `entrypoints/` | `vue`、`src/runtime`、`src/core` | 直接调 `browser.storage`、写存业务校验 |
 | `src/runtime/` | `src/core`，以及 `browser.*` | 写业务决策、解析界面、反向依赖 `entrypoints` |
-| `src/core/` | 仅相对路径的 `src/core` 内部模块 | 任何 `wxt/*`、`browser`、DOM、`src/runtime` |
+| `src/core/` | 仅相对路径的 `src/core` 内部模块 | 任何 `wxt/*`、`vue`、`browser`、DOM、`src/runtime` |
 
-边界由 `eslint.config.js` 的 `no-restricted-imports` 强制（`src/core/**` 规则块），`npm run lint` 即会失败，不靠人记。
+边界由 `eslint.config.js` 的 `no-restricted-imports` 强制（`src/core/**` 规则块，`vue` 与 `wxt` 同列禁止），`npm run lint` 即会失败，不靠人记。界面框架选型见 ADR-0002。
 
 ## 2. 现有接缝
 
@@ -33,7 +33,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 设置持久化 | `src/runtime/storage.ts` | `SettingsRepository` 端口 + `browser.storage.local` 适配器，存储键 `noah:settings` |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
 | 后台接线 | `entrypoints/background.ts` | 注册 handler，分发 `ping` / `settings/get` / `settings/patch` |
-| 弹窗 | `entrypoints/popup/` | 读设置渲染，改动即回写 |
+| 弹窗 | `entrypoints/popup/` | `main.ts` 只挂载，界面与设置往返在 `App.vue`（Vue 3 组件） |
 
 ## 3. 消息协议
 
@@ -60,7 +60,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 
 1. 纯决策（校验、归一、状态机）→ `src/core/`，配单测。
 2. 外部依赖（storage、消息、网络）→ 先定端口接口，再在 `src/runtime/` 写适配器，替身放 `tests/`。
-3. 界面与接线 → `entrypoints/`，不写业务判断。
+3. 界面与接线 → `entrypoints/`，可用 Vue 组件（`<script setup lang="ts">`），不写业务判断。
 4. 每层改动都要过 `npm run gate`；新增依赖需过许可证口径（宽松许可）。
 
 ## 6. 真机验证

@@ -6,6 +6,10 @@
 
 ### Added
 
+- 界面层采用 Vue 3.5（`@wxt-dev/module-vue`）：popup 改为 `App.vue`（`<script setup lang="ts">`），`main.ts` 只做挂载；保留 `#greeting` / `#enabled` / `#theme` / `#status` 四个 id，真机验证脚本无需改动，Vue 版实测 10/10 通过。
+- 类型门禁从 `tsc --noEmit` 换成 `vue-tsc --noEmit`（探针实测能报 `.vue` 内的类型错误），新增 `eslint-plugin-vue`（`flat/essential`，排版仍归 Prettier）。
+- `src/core` 的边界规则把 `vue` 与 `wxt` 同列禁止，`src/core/boundary-probe.ts` 探针实测报 `no-restricted-imports`。
+- ADR-0002 记录选型与代价：产物从 5.53 kB 增至 67.2 kB。
 - 框架分层：`src/core`（设置模型、消息协议、结构守卫，零宿主依赖）+ `src/runtime`（settings 仓储与消息通道适配器）+ `entrypoints` 接线。
 - 消息协议三型：`ping` / `settings/get` / `settings/patch`，入站统一校验、出站异常收敛为失败响应。
 - 设置持久化：存储键 `noah:settings`，读写两侧统一归一（主题白名单、名称长度上限、缺省回落）。

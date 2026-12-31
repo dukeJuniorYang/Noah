@@ -10,6 +10,7 @@
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分、M0 收尾清单、任务台账与暂缓边界 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |
+| [`decisions/0002-界面层采用-vue.md`](decisions/0002-界面层采用-vue.md) | ADR-0002：界面层采用 Vue 3、框架只入 `entrypoints`、`compile` 换 `vue-tsc`、ESLint 取 `flat/essential` 的理由与体积代价 |
 
 ## 维护约定
 

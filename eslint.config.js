@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import pluginVue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
@@ -7,10 +8,30 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  ...pluginVue.configs['flat/essential'],
   {
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
+    },
+  },
+  {
+    // .vue 的 <script setup lang="ts">：解析交给 typescript-eslint，并补宿主全局。
+    // 只取 flat/essential，模板排版归 Prettier，避免两套风格规则互相打架。
+    files: ['**/*.vue'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        chrome: 'readonly',
+        console: 'readonly',
+        Event: 'readonly',
+        HTMLInputElement: 'readonly',
+        HTMLSelectElement: 'readonly',
+      },
+      parserOptions: {
+        parser: tseslint.parser,
+      },
     },
   },
   {
@@ -27,7 +48,7 @@ export default tseslint.config(
     },
   },
   {
-    // 分层边界：core 是纯函数层，不得依赖宿主（wxt / browser）与适配层。
+    // 分层边界：core 是纯函数层，不得依赖宿主（wxt / browser / vue）与适配层。
     files: ['src/core/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -35,8 +56,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['wxt', 'wxt/*', '**/runtime/*', '**/entrypoints/*'],
-              message: 'core 层不得依赖宿主或适配层，保持纯函数可在 Node 下单测',
+              group: ['wxt', 'wxt/*', 'vue', 'vue/*', '**/runtime/*', '**/entrypoints/*'],
+              message: 'core 层不得依赖宿主、框架或适配层，保持纯函数可在 Node 下单测',
             },
           ],
         },

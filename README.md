@@ -9,9 +9,10 @@
 | 项 | 选型 |
 | --- | --- |
 | 扩展框架 | WXT 0.21（Vite 驱动，MV3） |
-| 语言 | TypeScript（strict） |
+| 界面 | Vue 3.5（`@wxt-dev/module-vue`，仅用于 `entrypoints/`） |
+| 语言 | TypeScript（strict，类型门禁用 `vue-tsc`） |
 | 单测 | Vitest |
-| 格式 / 静态 | Prettier / ESLint（flat config + typescript-eslint） |
+| 格式 / 静态 | Prettier / ESLint（flat config + typescript-eslint + eslint-plugin-vue） |
 | 包管理 | npm（Node >= 22） |
 | CI | GitHub Actions（主），Gitee 镜像后置 |
 
@@ -79,7 +80,7 @@ npm run verify:extension
 
 ```text
 Noah/
-├── entrypoints/            # 扩展入口（background / popup）
+├── entrypoints/            # 扩展入口（background / popup，popup 界面为 App.vue）
 ├── src/core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
 ├── src/runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
 ├── tests/                  # 单测（外部依赖用内存替身）
