@@ -17,9 +17,19 @@ export default defineConfig({
     default_locale: 'zh_CN',
     // storage: 设置持久化（src/runtime/storage.ts）必需；
     // contextMenus: action/page 右键菜单（src/runtime/context-menu.ts）必需；
-    // bookmarks: 新标签页 Dock 读取书签树（src/runtime/bookmarks.ts）必需，只读不写。
+    // bookmarks: 新标签页 Dock 读取书签树（src/runtime/bookmarks.ts）必需，只读不写；
+    // scripting: 插件注入能力（src/runtime/plugin-inject.ts）必需，**只在 MV3 目标声明**——
+    //   Firefox 目标是 MV2，没有 scripting API，注入能力在那边保持挂起（见 docs §8.2）。
     // 新增权限须在 PR 说明用途。
-    permissions: ['storage', 'contextMenus', 'bookmarks'],
+    permissions: [
+      'storage',
+      'contextMenus',
+      'bookmarks',
+      ...(browser === 'firefox' ? [] : ['scripting']),
+    ],
+    // 注入的 host 授权一律走 optional：启用注入型插件时由用户手势授权，
+    // 未授权则能力挂起并在详情页标「待授权」，任何阶段都不声明必授的 host_permissions。
+    ...(browser === 'firefox' ? {} : { optional_host_permissions: ['<all_urls>'] }),
     // 新标签页入口（src/entrypoints/newtab/，产物 newtab.html）接管浏览器默认新标签页。
     // 只想按 URL 打开、不接管默认新标签页时，删掉这一段即可。
     chrome_url_overrides: {

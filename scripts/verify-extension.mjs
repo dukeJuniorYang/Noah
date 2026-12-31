@@ -411,8 +411,8 @@ const REWRITE_PLUGIN_VERSION = (id, version) => `(async () => {
   return { key, version: records[${JSON.stringify(id)}].version }
 })()`
 
-/** 读市场卡片上的角标（可更新标记走 `data-update`，与「已安装 / 已停用」区分开）。 */
-const READ_PLUGIN_CARD = (id) => `(() => {
+/** 读市场卡片上的角标（可更新标记走 `data-update`，与「已安装 / 已停用」区分开）。 */ const READ_PLUGIN_CARD =
+  (id) => `(() => {
   const card = document.querySelector('[data-plugin="${id}"]')
   if (!card) return null
   const badge = card.querySelector('[data-update], .market__badge')
@@ -421,6 +421,53 @@ const READ_PLUGIN_CARD = (id) => `(() => {
     update: badge?.getAttribute('data-update') ?? null,
     badge: badge?.textContent?.trim() ?? null,
   }
+})()`
+
+/** 按插件 id 点开详情抽屉（卡片带 `data-plugin`），比按下标点更抗筛选态变化。 */
+const OPEN_DETAIL_BY_ID = (id) => `(() => {
+  const el = document.querySelector('[data-plugin="${id}"]')
+  if (!el) throw new Error('未找到插件卡片：${id}')
+  el.click()
+  return true
+})()`
+
+/** 关掉详情抽屉；没开时静默返回 false（`CLOSE_DETAIL` 找不到按钮会抛异常）。 */
+const CLOSE_DETAIL_SAFE = `(() => {
+  const el = document.querySelector('.market__detail-close')
+  if (!el) return false
+  el.click()
+  return true
+})()`
+
+/**
+ * 读详情里「注入」能力那一行的状态（M5-8）。
+ *
+ * `data-inject-state` 是能力级判定（none / pending / ready / unsupported），
+ * `data-inject-flag` 是那一枚状态胶囊，两者都要读——只读文案会在改词条时误判。
+ */
+const READ_INJECT_ROW = `(() => {
+  const row = document.querySelector('.market__detail-capability[data-kind="inject"]')
+  if (!row) return null
+  const flag = row.querySelector('[data-inject-flag]')
+  return {
+    state: row.getAttribute('data-inject-state'),
+    flag: flag?.getAttribute('data-inject-flag') ?? null,
+    text: flag?.textContent?.trim() ?? null,
+  }
+})()`
+
+/** 浏览器当前是否已授 `<all_urls>`：注入授权是 optional，未授权应为 false。 */
+const READ_ALL_URLS_GRANTED = `(async () => {
+  if (!chrome.permissions?.contains) return { supported: false, granted: null }
+  const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] })
+  return { supported: true, granted }
+})()`
+
+/** 当前已注册的动态 content script：只认我们自己的 `noah:plugin:` 前缀。 */
+const READ_REGISTERED_SCRIPTS = `(async () => {
+  if (!chrome.scripting?.getRegisteredContentScripts) return { supported: false, ids: [] }
+  const items = await chrome.scripting.getRegisteredContentScripts()
+  return { supported: true, ids: items.map((item) => item.id) }
 })()`
 
 async function evaluate(client, sessionId, expression) {
@@ -1141,12 +1188,62 @@ async function main() {
       `api=${JSON.stringify(appended?.data)} last=${JSON.stringify(lastNote)} notes=${notes.length}`,
     )
 
+    // 注入能力（M5-8）：注册只发生在「已启用 + 已授权」，未授权时能力挂起而不是静默注入。
+    // 注意 CDP 点不了浏览器的权限弹窗，所以真机只覆盖「未授权挂起」这一支；
+    // 「点允许之后注册真的生效」由 tests/plugin-inject.test.ts 的 fake registry 覆盖。
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.reader-pro', 'install'))
+    await sleep(300)
+    // 市场页的视图是 `load()` 时取的快照，直连消息不会刷新它：reload 后再开详情，
+    // 读到的才是「已启用 + 待授权」的真实投影，否则会读到安装前的 available 视图。
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.reader-pro'))
+    await sleep(400)
+    const injectRow = await run(marketPage.sessionId, READ_INJECT_ROW)
+    const allUrls = await run(marketPage.sessionId, READ_ALL_URLS_GRANTED)
+    const registeredBefore = await run(marketPage.sessionId, READ_REGISTERED_SCRIPTS)
+
+    record(
+      '注入能力：未授权时详情标「待授权」，授权状态仍是 false',
+      injectRow?.state === 'pending' &&
+        injectRow?.flag === 'pending' &&
+        injectRow?.text === textOf(text, 'marketDetailInjectPending') &&
+        allUrls?.supported === true &&
+        allUrls?.granted === false,
+      `row=${JSON.stringify(injectRow)} allUrls=${JSON.stringify(allUrls)}`,
+    )
+
+    record(
+      '注入能力：已启用但未授权不注册 content script',
+      registeredBefore?.supported === true &&
+        !registeredBefore.ids.some((id) => id.startsWith('noah:plugin:')),
+      `ids=${JSON.stringify(registeredBefore?.ids)}`,
+    )
+
+    // 非注入型插件（palette）：详情里不该出现注入状态行，否则等于给每个插件都标「待授权」。
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.palette', 'install'))
+    await sleep(300)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.palette'))
+    await sleep(400)
+    const paletteInjectRow = await run(marketPage.sessionId, READ_INJECT_ROW)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    record(
+      '注入能力：非注入型插件详情不出现注入状态行',
+      paletteInjectRow === null,
+      `row=${JSON.stringify(paletteInjectRow)}`,
+    )
+
+    // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
+
     await run(
       marketPage.sessionId,
       `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}); return true })()`,
     )
-
-    // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 
     // 新标签页（chrome_url_overrides.newtab → newtab.html）：菜单栏 + 小组件 + 程序坞 + 聚焦 / 启动台
     newtabPage = await openPage(client, loaded.id, 'newtab.html')

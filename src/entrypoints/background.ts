@@ -11,6 +11,7 @@ import { installContextMenus, registerContextMenuHandlers } from '@/runtime/cont
 import { onRequest } from '@/runtime/messaging'
 import { createNoteRepository } from '@/runtime/note-storage'
 import { runHostService } from '@/runtime/plugin-host-services'
+import { syncPluginInjections } from '@/runtime/plugin-inject'
 import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
 
@@ -32,7 +33,8 @@ export default defineBackground(() => {
     `[Noah] build target browser=${BUILD_TARGET.browser} manifest=v${BUILD_TARGET.manifestVersion}`,
   )
 
-  // 启动顺序：先把旧键迁到 `local:noahSettings`，再按真实设置与插件安装态建右键菜单。
+  // 启动顺序：先把旧键迁到 `local:noahSettings`，再按真实设置与插件安装态建右键菜单，
+  // 最后按安装态 + 已授 origin 重建注入注册（MV2 上这一步直接返回 supported=false）。
   void (async () => {
     const migrated = await migrateLegacySettings()
 
@@ -41,6 +43,7 @@ export default defineBackground(() => {
     }
 
     await installContextMenus(settings, plugins)
+    await syncPluginInjections(await plugins.list())
   })()
 
   registerContextMenuHandlers(settings, plugins)
@@ -50,9 +53,20 @@ export default defineBackground(() => {
     void installContextMenus(settings, plugins)
   })
 
-  // 插件装 / 启 / 停 / 卸（市场页或右键菜单触发）后，插件命令项跟着出现或消失。
+  // 插件装 / 启 / 停 / 卸（市场页或右键菜单触发）后，插件命令项跟着出现或消失，
+  // 注入注册也跟着重建——停用即注销是「停用等于能力撤销」在注入侧的表现。
   pluginItem.watch(() => {
     void installContextMenus(settings, plugins)
+    void plugins.list().then((views) => syncPluginInjections(views))
+  })
+
+  // 授权 / 撤销发生在市场页的手势里，但注册表在 background：监听权限变化后重建，
+  // 这样「点了允许」与「去浏览器设置里收回」两个方向都能立即生效。
+  browser.permissions.onAdded.addListener(() => {
+    void plugins.list().then((views) => syncPluginInjections(views))
+  })
+  browser.permissions.onRemoved.addListener(() => {
+    void plugins.list().then((views) => syncPluginInjections(views))
   })
 
   onRequest(async (message: RequestMessage): Promise<ResponseMessage> => {

@@ -9,7 +9,14 @@ import {
   type PluginView,
 } from '@/core/plugins'
 import { resolvePluginApis, type PluginApiBinding } from '@/core/plugin-api'
+import {
+  hasInjectCapability,
+  injectOriginsOf,
+  injectStateOf,
+  type InjectState,
+} from '@/core/plugin-inject'
 import { request } from '@/runtime/messaging'
+import { readGrantedOrigins, requestHostPermission, SUPPORTS_INJECT } from '@/runtime/plugin-inject'
 import { copy } from '@/utils/copy'
 import { prefersChinese } from '@/utils/locale'
 
@@ -42,6 +49,7 @@ export interface UsePlugins {
   readonly updatableCount: ComputedRef<number>
   readonly selected: Ref<PluginView | null>
   readonly notice: Ref<string>
+  readonly grantedOrigins: Ref<string[]>
   load(): Promise<void>
   open(view: PluginView): void
   close(): void
@@ -54,6 +62,9 @@ export interface UsePlugins {
   summaryOf(view: PluginView): string
   localizedText(text: LocalizedText): string
   capabilityLabel(kind: CapabilityKind): string
+  /** 注入能力当前状态：`pending` 表示「已启用但授权没到位，能力挂起」。 */
+  injectState(view: PluginView): InjectState
+  needsHostPermission(view: PluginView): boolean
 }
 
 const CAPABILITY_LABELS: Record<CapabilityKind, keyof typeof copy.market.capabilities> = {
@@ -75,6 +86,35 @@ export function usePlugins(): UsePlugins {
   const installedOnly = ref(false)
   const selected = ref<PluginView | null>(null)
   const notice = ref('')
+  /** 已授 origin：注入能力的「待授权 / 就绪」判据，全部来自 `permissions.getAll()`。 */
+  const grantedOrigins = ref<string[]>([])
+
+  async function refreshGrantedOrigins(): Promise<void> {
+    try {
+      grantedOrigins.value = await readGrantedOrigins()
+    } catch (error) {
+      // 权限查询失败不应拖垮整个市场页，按「未授权」处理（只会让能力显示为待授权）
+      console.warn('[Noah] 读取已授 origin 失败', error)
+      grantedOrigins.value = []
+    }
+  }
+
+  /**
+   * 注入型插件的 host 授权只在**用户手势**里能申请到，所以这条判断必须与按钮点击同链路：
+   * `apply()` 在发起任何异步动作之前先 request，之后无论用户允许与否都继续安装/启用，
+   * 能力挂起与否由 `injectState()` 如实反映，不拿「拒绝授权」去阻断安装。
+   */
+  function needsHostPermission(view: PluginView): boolean {
+    return (
+      SUPPORTS_INJECT &&
+      hasInjectCapability(view) &&
+      injectStateOf(view, grantedOrigins.value) !== 'ready'
+    )
+  }
+
+  function injectState(view: PluginView): InjectState {
+    return injectStateOf(view, grantedOrigins.value, SUPPORTS_INJECT)
+  }
 
   const visible = computed(() =>
     filterPlugins(views.value, {
@@ -114,6 +154,8 @@ export function usePlugins(): UsePlugins {
   async function load(): Promise<void> {
     const response = await request<{ plugins: PluginView[] }>({ type: 'plugins/get' })
 
+    await refreshGrantedOrigins()
+
     if (!response.ok) {
       failed.value = true
       notice.value = response.message
@@ -137,6 +179,13 @@ export function usePlugins(): UsePlugins {
   async function apply(view: PluginView, action: PluginAction): Promise<void> {
     if (busyId.value !== null) {
       return
+    }
+
+    // 授权请求放在最前：这条 await 之前不能插入别的异步动作，否则丢用户手势，
+    // 浏览器会直接拒绝弹窗（表现为「点了没反应」）。
+    if ((action === 'install' || action === 'enable') && needsHostPermission(view)) {
+      await requestHostPermission(injectOriginsOf(view))
+      await refreshGrantedOrigins()
     }
 
     busyId.value = view.id
@@ -220,6 +269,7 @@ export function usePlugins(): UsePlugins {
     updatableCount,
     selected,
     notice,
+    grantedOrigins,
     load,
     open,
     close,
@@ -232,5 +282,7 @@ export function usePlugins(): UsePlugins {
     summaryOf,
     localizedText,
     capabilityLabel,
+    injectState,
+    needsHostPermission,
   }
 }

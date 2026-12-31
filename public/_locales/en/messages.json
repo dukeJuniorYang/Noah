@@ -233,6 +233,15 @@
   "marketDetailServiceTag": {
     "message": "Service"
   },
+  "marketDetailInjectReady": {
+    "message": "Granted"
+  },
+  "marketDetailInjectPending": {
+    "message": "Needs permission"
+  },
+  "marketDetailInjectUnsupported": {
+    "message": "Not available here"
+  },
   "marketCapabilityTheme": {
     "message": "Theme colors"
   },

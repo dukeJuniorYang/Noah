@@ -21,11 +21,21 @@ const DEFAULT_OUTPUT = '.output'
 /**
  * 权限门控：权限集合不是写死的，而是「基础集合 + 已开门的能力所需权限」。
  *
- * 现在只有 `inject` 一件事需要额外权限，所以只有一道门。门关着时它的权限与 host 声明
- * 一律禁止出现在产物里；M5-6 落地时把 `inject` 翻成 `true` 即可，断言会自动由
- * 「禁 scripting」变成「必须有 scripting + optional_host_permissions 恰为 <all_urls>」。
+ * 现在只有 `inject` 一件事需要额外权限，所以只有一道门，取值三态：
+ * - `false`：门关，注入相关权限与 host 声明一律禁止出现在产物里；
+ * - `true`：门开，两个目标都要求 `scripting` + `optional_host_permissions`；
+ * - `'mv3'`：**只在 MV3 目标开**。Firefox 目标是 MV2，没有 `scripting` API，
+ *   注入要另写一套 `tabs.executeScript` 的导航期注入，属于独立切片，故 MV2 侧保持门关。
+ * M5-8 落地时取 `'mv3'`，断言自动按目标分化，不需要「改写禁令」。
  */
-const PLUGIN_ABILITY_GATES = { inject: false }
+const PLUGIN_ABILITY_GATES = { inject: 'mv3' }
+
+/** 门是否对某个目标打开；`'mv3'` 只在 MV3 目标上算开。 */
+function gateOpen(gate, target) {
+  const value = PLUGIN_ABILITY_GATES[gate]
+
+  return value === true || (value === 'mv3' && target.manifestVersion === 3)
+}
 /** 基础权限：与 `wxt.config.ts` 一致，与插件能力无关，加减都要单独说明。 */
 const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
 /** 受门控的 manifest 权限 → 开启它的能力。 */
@@ -243,7 +253,7 @@ function checkManifest(bundleDir, target, pkg, report) {
 
   // 权限集合 = 基础权限 + 已开门能力所需的权限（门关着就一项都不许多）
   const openGates = Object.entries(GATED_PERMISSIONS)
-    .filter(([, gate]) => PLUGIN_ABILITY_GATES[gate])
+    .filter(([, gate]) => gateOpen(gate, target))
     .map(([permission]) => permission)
   const expectedPermissions = [...BASE_PERMISSIONS, ...openGates].sort()
   const permissions = [...(manifest.permissions ?? [])].sort()
@@ -256,21 +266,21 @@ function checkManifest(bundleDir, target, pkg, report) {
   )
 
   for (const [permission, gate] of Object.entries(GATED_PERMISSIONS)) {
-    if (PLUGIN_ABILITY_GATES[gate]) {
+    if (gateOpen(gate, target)) {
       continue
     }
 
     report.expect(
       scope,
       !permissions.includes(permission),
-      `不含 ${permission} 权限（${gate} 门未开）`,
+      `不含 ${permission} 权限（${gate} 门对本目标未开）`,
     )
   }
 
   // 门开着时，脚本注入也必须带上 optional host，否则等于「能注入但没处注入」的半开状态
   const optionalHosts = manifest.optional_host_permissions
 
-  if (PLUGIN_ABILITY_GATES.inject) {
+  if (gateOpen('inject', target)) {
     report.expect(
       scope,
       Array.isArray(optionalHosts) &&
@@ -283,7 +293,7 @@ function checkManifest(bundleDir, target, pkg, report) {
     report.expect(
       scope,
       optionalHosts === undefined,
-      '不含 optional_host_permissions（inject 门未开）',
+      '不含 optional_host_permissions（inject 门对本目标未开）',
     )
   }
 

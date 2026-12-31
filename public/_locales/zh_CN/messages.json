@@ -233,6 +233,15 @@
   "marketDetailServiceTag": {
     "message": "服务"
   },
+  "marketDetailInjectReady": {
+    "message": "已授权"
+  },
+  "marketDetailInjectPending": {
+    "message": "待授权"
+  },
+  "marketDetailInjectUnsupported": {
+    "message": "此浏览器不支持"
+  },
   "marketCapabilityTheme": {
     "message": "主题配色"
   },

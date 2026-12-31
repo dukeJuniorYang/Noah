@@ -134,11 +134,30 @@
 | `theme` 主题 | `tokens: Record<string,string>`（只允许 `--noah-*` 前缀） | 把 token 覆盖写到 `document.documentElement.style`（`html[data-plugin-theme="<id>"]` 便于撤销），启用时应用、停用或卸载时逐项移除 | popup / options / market / newtab 四页 | ✅ 已执行（M5-4） |
 | `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings`）+ 双语 `title` | 在 `contextMenus` 里注册一项 `noah:plugin:<id>`，点击后执行**预定义动作**（不是插件代码）；background 启动与安装态变化时重建菜单 | 右键菜单 | ✅ 已执行（M5-4） |
 | `widget` 小组件 | `widget`（`clock` / `focus` / `note`）+ 双语 `title` | newtab 用**内置组件**渲染，不接受插件自带 HTML；`note` 复用现有陈列入场 | 新标签页右列 | 待 M5-7 |
-| `inject` 页面注入 | `scripts` / `styles` / `matches` | 启用时 `scripting.registerContentScripts`（脚本必须是包内文件），停用或卸载时 `unregisterContentScripts`；注册前要求 `optional_host_permissions` 已授权，未授权则安装成功但能力挂起并在详情页标「待授权」 | 目标网页 | 待 M5-8（需用户手势授权） |
+| `inject` 页面注入 | `scripts` / `styles` / `matches` | 启用时 `scripting.registerContentScripts`（脚本必须是包内文件），停用或卸载时 `unregisterContentScripts`；注册前要求 `optional_host_permissions` 已授权，未授权则安装成功但能力挂起并在详情页标「待授权」 | 目标网页 | ✅ 已执行（M5-8，仅 MV3） |
 
-**前两期只做「装得进、看得见、启停得动、卸得干净」**：清单声明四类能力、校验四类能力、详情页展示四类能力与其权限提示；`theme` 与 `command` 的执行层在 M5-4 落地（`src/core/plugin-abilities.ts` 翻译 + `src/runtime/plugin-theme.ts` 应用 + `src/runtime/context-menu.ts` 注册），`widget` 留 M5-7、`inject` 留 M5-8。已执行的两类**不新增任何运行期权限**，`check-artifacts` 的权限断言仍可控。
+**前两期只做「装得进、看得见、启停得动、卸得干净」**：清单声明四类能力、校验四类能力、详情页展示四类能力与其权限提示；`theme` / `command` 的执行层在 M5-4 落地（`src/core/plugin-abilities.ts` 翻译 + `src/runtime/plugin-theme.ts` 应用 + `src/runtime/context-menu.ts` 注册），`inject` 在 M5-8 落地（`src/core/plugin-inject.ts` 翻译 + `src/runtime/plugin-inject.ts` 注册），`widget` 留 M5-7。已执行的 `theme` / `command` **不新增任何运行期权限**；`inject` 是唯一需要新增权限的能力，且新增的 `scripting` 与 `optional_host_permissions` 都在 `check-artifacts` 的断言里按目标分化校验（见 §8.1）。
 
-能力翻译是纯函数、DOM 应用与菜单注册在 runtime，界面只读视图——这条分工与 `widget` / `inject` 将来落地的分工一致：**判断在 core，副作用在 runtime，插件永远不提供代码**。
+能力翻译是纯函数、DOM 应用与注册在 runtime，界面只读视图——这条分工在 `theme` / `command` / `inject` 三处已经一致：**判断在 core，副作用在 runtime，插件永远不提供代码**。
+
+### 4.1 注入的四态与三个函数（M5-8）
+
+注入比前两类多一层「授权」，所以不只有「开 / 关」，而是四态；判据全部落在 `src/core/plugin-inject.ts` 的纯函数里：
+
+| 状态 | 判据 | 界面 | 注册行为 |
+| --- | --- | --- | --- |
+| `none` | 没声明 inject，或当前**没启用** | 不显示状态（非注入型插件也不会出现这一行） | 不注册 |
+| `pending` | 已启用但 `matches` 没授全 | 详情「页面注入」行右侧橙色「待授权」胶囊 | **不注册**（能力挂起，绝不静默注入） |
+| `ready` | 已启用且授权到位 | 「已授权」胶囊 | 注册 |
+| `unsupported` | 目标不支持（MV2 无 `scripting`） | 「此浏览器不支持」胶囊 | 不注册 |
+
+三个函数定住这条链路：
+
+- `injectStateOf(view, grantedOrigins, supportsInject)` — 四态判定。**停用刻意回 `none` 而不是 `pending`**：给一个用户主动停掉的插件标「待授权」等于误导他去授权。
+- `buildInjectRegistrations(views, grantedOrigins, supportsInject)` — 只输出「已启用 + 授权到位」的注册项，**一个插件一条**（脚本与样式合在同一条、共用同一组 `matches`），停用即整条消失。
+- `originsGranted(granted, required)` — 只有两条规则：`<all_urls>` 授予即全覆盖；其余要求 pattern **完全相同**。不做后缀推导，因为宿主只会按清单 `matches` 原样申请，推导会造出「显示已授权、实际没授」的假绿。
+
+注册项 id 用 `noah:plugin:<插件 id>`（`INJECT_REGISTRATION_PREFIX`，与右键菜单 id 同源），`pluginIdOfRegistration()` 成对反解——注销时只删带这个前缀的项，绝不碰别的扩展或静态注册。
 
 ## 5. 状态机
 
@@ -239,6 +258,13 @@ planApiCall(views, consumerId, api): ApiCallPlan                            // �
 // 宿主服务的投影（src/core/plugin-host-services.ts）
 HOST_SERVICE_SPECS / hostServiceSpec(id)                                     // 白名单规格（是否要入参、结果说明）
 settingsSnapshot(settings) / themeSnapshot(views)                           // 纯投影，零 I/O
+// §4.1 的注入翻译（src/core/plugin-inject.ts）
+injectRegistrationId(pluginId) / pluginIdOfRegistration(id)                 // 注册项 id 与插件 id 成对互转
+hasInjectCapability(view) / injectOriginsOf(view)                           // 是否声明 / 需要哪些 origin
+originsGranted(granted, required)                                           // <all_urls> 即全覆盖，其余要求 pattern 完全相同
+injectStateOf(view, grantedOrigins, supportsInject): InjectState            // none | pending | ready | unsupported
+pendingInjectPluginIds(views, grantedOrigins, supportsInject)               // 已启用且待授权的 id
+buildInjectRegistrations(views, grantedOrigins, supportsInject)             // 一插件一条，脚本与样式合在同一条
 ```
 
 这套函数的约束：**不读存储、不发消息、不碰 DOM**。runtime/entrypoints 只做转接，因此全部可单测，也与 `src/core` 边界规则一致。
@@ -249,14 +275,23 @@ settingsSnapshot(settings) / themeSnapshot(views)                           // �
 
 **口径一：权限集合是「基础 + 已开门能力」，不是写死的常量。**
 
-`check-artifacts.mjs` 里只有一个开关 `PLUGIN_ABILITY_GATES = { inject: false }`，权限断言由它推出：
+`check-artifacts.mjs` 里只有一个开关 `PLUGIN_ABILITY_GATES = { inject: 'mv3' }`，权限断言由它和**目标**一起推出（M5-8 起 `inject` 从布尔改为三态 `'mv3' | true | false`，`gateOpen(gate, target)` 判定 `'mv3'` 只在 MV3 目标开门）：
 
-| 门 | 状态 | 断言结果 |
+| 门 | 目标 | 断言结果 |
 | --- | --- | --- |
-| `inject: false` | 现在 | `permissions` 恰为 `['storage','contextMenus','bookmarks']`；不含 `scripting`；不含 `optional_host_permissions` |
-| `inject: true` | M5-6 落地时翻开关 | `permissions` 恰为 `[...,'scripting']`；且**必须**有 `optional_host_permissions === ['<all_urls>']` |
+| `inject: 'mv3'`（现在） | chrome-mv3 | `permissions` 恰为 `['storage','contextMenus','bookmarks','scripting']`；且**必须**有 `optional_host_permissions === ['<all_urls>']` |
+| `inject: 'mv3'`（现在） | firefox-mv2 | `permissions` 仍为 `['storage','contextMenus','bookmarks']`；不含 `scripting`；不含 `optional_host_permissions` |
+| `inject: false` | 任意 | 同 firefox 那一栏（两条禁令都生效） |
 
-这样 M5-6 不需要「改写禁令」，只需翻一个布尔值，断言自动从「禁止」变「必须有」，且不允许半开（有 `scripting` 却没有 host 授权等于能注入但无处注入，直接判失败）。已实测：把门临时打开跑 `check-artifacts`，两个目标各报 2 项失败（`scripting` 缺失、`optional_host_permissions` 缺失），退出码 1；改回即恢复全绿。
+这样开门不需要「改写禁令」，只需改变门的值，断言自动从「禁止」翻成「必须有」，且不允许半开（有 `scripting` 却没有 host 授权等于能注入但无处注入，直接判失败）。已实测：门临时全开时 MV2 目标会立即报 2 项失败（多出 `scripting` 与 `optional_host_permissions`），这就是当初把它做成三态而不是布尔的原因——**Firefox 目标是 MV2，没有 `scripting` API 可用**。当前两端实测输出：
+
+```
+✓ chrome-mv3  permissions 恰为 [bookmarks, contextMenus, scripting, storage]
+✓ chrome-mv3  optional_host_permissions 恰为 [<all_urls>]（inject 门已开）
+✓ firefox-mv2 permissions 恰为 [bookmarks, contextMenus, storage]
+✓ firefox-mv2 不含 scripting 权限（inject 门对本目标未开）
+✓ firefox-mv2 不含 optional_host_permissions（inject 门对本目标未开）
+```
 
 `host_permissions`（必授）与静态 `content_scripts`（无法按启用态注销）**任何阶段都禁止**。
 
@@ -272,19 +307,25 @@ settingsSnapshot(settings) / themeSnapshot(views)                           // �
 
 | 项 | 一期（现况） | 二期（能力执行，M5-4 起） |
 | --- | --- | --- |
-| manifest `permissions` | `storage` / `contextMenus` / `bookmarks` | 仅在 `inject` 门打开后追加 `scripting` |
-| `optional_host_permissions` | 不加 | 门开后加 `["<all_urls>"]`，由用户在启用注入型插件时手势授权；未授权则能力挂起 |
+| manifest `permissions` | `storage` / `contextMenus` / `bookmarks` | **已落地（M5-8）**：MV3 目标追加 `scripting`，MV2 目标不加 |
+| `optional_host_permissions` | 不加 | **已落地（M5-8）**：MV3 目标加 `["<all_urls>"]`，由用户在启用注入型插件时手势授权；未授权则能力挂起 |
 | 远程代码 | 永不：所有资源随包 | 永不 |
 | 恶意清单防护 | `parseRegistry` 拒绝越界 token 前缀、非包内路径、未知 `kind`、权限与 matches 不一致 | 注入脚本仅允许包内路径，注册前按 `matches` 复核 |
 | 主题 / 命令 / 小组件所需权限 | 无（走 DOM 与既有 `contextMenus`） | 无 |
 
-**三类能力零新增权限**这一点是刻意设计的：`theme` 只改 `html` 上的 `--noah-*` 变量、`command` 复用一期已声明的 `contextMenus`、`widget` 只渲染在扩展自己的 newtab 里。因此 M5-4 / M5-5 不会触碰任何授权弹窗，只有 M5-6 会。
+**三类能力零新增权限**这一点是刻意设计的：`theme` 只改 `html` 上的 `--noah-*` 变量、`command` 复用一期已声明的 `contextMenus`、`widget` 只渲染在扩展自己的 newtab 里。因此只有 `inject`（M5-8）会触碰授权弹窗，而且只碰一次：用户首次启用注入型插件时弹一次，日后装了别的注入型插件、且 `matches` 落在同一个 `<all_urls>` 下就不会再弹。
+
+### 8.3 授权流的三条硬约束（M5-8 实测）
+
+1. **必须用户手势**：`permissions.request()` 在 `usePlugins.apply()` 里是最前面的一条 `await`，之前不插入任何其它异步动作。理由：手势窗口一旦被别的 await 打断，浏览器会静默拒绝弹窗，表现就是「点了按钮没反应」，而且没有任何错误可看。
+2. **拒绝授权不阻断安装**：用户点「不允许」，插件照常 `enabled`，能力挂起为 `pending`。把授权当成安装的前置条件会造出「想装但装不上，又不知道去哪开」的死路；正确姿势是「先给装，再在详情页告诉他还缺什么」。
+3. **注册在 background、授权在页面**：所以 background 除了启动与 `pluginItem.watch`，还监听 `permissions.onAdded` / `onRemoved` 双向重建注册表——用户从浏览器设置里手动收回授权时也能立即注销，不留「已撤销但仍在注入」的窗口。
 
 ## 9. UI 落点
 
 | 页 | 变化 | 稳定选择器 |
 | --- | --- | --- |
-| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind` |
+| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」。**M5-8 追加**：能力行的「页面注入」在已启用时按授权状态显示胶囊（`data-inject-state` + `data-inject-flag`，待授权 / 已授权 / 此浏览器不支持）；授权弹窗只在点「安装 / 启用」的那次手势里弹一次，拒绝后按钮不会卡住，插件照常安装、能力以「待授权」挂起 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__detail-capability-state`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind`，注入能力行加 `data-inject-state` / `data-inject-flag` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | **已落地（M5-4）**：右键菜单「打开插件市场」之后多一段分隔符 + 每个已启用命令插件一项，标题取自清单双语 `title`，点击执行预定义动作 | — |
 | options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选） | `#open-market` 不变，新增 `#installed-count` |
 | newtab | 一期不动（二期小组件落在这里） | — |
@@ -302,9 +343,11 @@ settingsSnapshot(settings) / themeSnapshot(views)                           // �
 | ✅ M5-5 独立更新 + 插件间 API | **独立更新**：`PLUGIN_ACTIONS` 加 `update`、`comparePluginVersion` / `isUpdateAvailable`、`PluginView.installedVersion`、`applyPluginUpdate`（只抬版本、保 `enabled` / `installedAt`）、市场卡片「可更新」角标与详情「更新」主按钮 | 单测 125 → 147 例（+`update` 三种 no-op、版本比较 4 例、API 声明 4 例反例、跨插件解析 9 例）；真机 41 → 44 项（API 子项随提供方启停、卡片标可更新、`update` 只抬版本保停用态）；包体 +12.59 kB（切片预算 14 kB 内） | M5-4 |
 | ✅ M5-6 宿主服务端点 | **端点扩出 `kind: 'service'`**：`HOST_SERVICES`（`settings.read` / `theme.read` / `notes.append`）白名单、`parseEndpoint` 按 kind 分支、`PluginApiReference.input`（≤200 字符，消费方预先声明）、`planApiCall` 七种准入判定、`plugins/api` 协议（新增 `forbidden` / `provider_disabled` 两个错误码）、`core/plugin-host-services.ts`（纯投影）+ `runtime/plugin-host-services.ts`（拼 I/O）+ `runtime/note-storage.ts`（`local:noahNotes`，20 条上限）、右键菜单子项按 kind 分流、市场详情 service 胶囊 | 单测 147 → 163 例（服务端点解析 / `planApiCall` 六态 / 便签落库与裁剪 / `settingsSnapshot` / `themeSnapshot` 空应用）；真机 44 → 47 项（`provider_disabled` → 启用后返回 `--noah-accent`、未声明引用即 `forbidden`、写便签正文等于声明的 `input`）；zh / en 各两轮全绿；包体 +11.38 kB（切片预算 12 kB 内） | M5-5 |
 | M5-7 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-6 |
-| M5-8 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前标「待授权」；授权后目标页生效；停用注销干净；**只需把 `PLUGIN_ABILITY_GATES.inject` 翻成 `true`**，`check-artifacts` 的权限断言自动由「禁 scripting」变「必须有 scripting + optional_host 恰为 `<all_urls>`」 | M5-7 |
+| ✅ M5-8 能力：注入 | **门从布尔改三态**：`PLUGIN_ABILITY_GATES.inject = 'mv3'` + `gateOpen(gate, target)`，权限断言按 `target.manifestVersion === 3` 分化；`src/core/plugin-inject.ts`（`injectRegistrationId` / `pluginIdOfRegistration` / `hasInjectCapability` / `injectOriginsOf` / `originsGranted` / `injectStateOf` / `pendingInjectPluginIds` / `buildInjectRegistrations`）；`src/runtime/plugin-inject.ts`（`ContentScriptRegistry` 三动作接口 + `createScriptingRegistry()` + `syncPluginInjections()` 先删后建幂等重建 + `readGrantedOrigins` / `requestHostPermission`）；`wxt.config.ts` 按目标分化 manifest；`usePlugins` 加 `grantedOrigins` / `injectState` / `needsHostPermission` 并把授权请求放在 `apply()` 最前；background 在启动、`pluginItem.watch`、`permissions.onAdded` / `onRemoved` 四处重建注册；market 详情注入行状态胶囊 | 单测 163 → 180 例（`tests/plugin-inject.test.ts` 17 例：注册项 id 反解 2 / 清单侧读取 2 / 授权判定 4 / 四态 4 / 注册构建 5）；真机 47 → 50 项（未授权时详情标「待授权」且 `permissions.contains(<all_urls>)` 为 false、已启用但未授权不注册 content script、非注入型插件不出现注入状态行）；zh / en 各两轮全绿；`check-artifacts` 两端权限断言按目标分化全部通过 | M5-6 |
 
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
+
+编号是交付顺序的意图，不是硬约束：M5-8（注入）先于 M5-7（小组件）交付，因为注入要翻权限门、连带改 `check-artifacts` 与 manifest，越早落越不容易与后续切片互相踩；小组件只动 newtab 渲染，独立性更强，放在最后不影响其它切片。
 
 ## 11. 风险
 
@@ -322,13 +365,17 @@ settingsSnapshot(settings) / themeSnapshot(views)                           // �
 | 服务端点的入参只能来自清单（`consumes.input`） | 调用方无法在运行期决定内容，「写入」类服务的表达力受限 | 这是声明式形态的固有边界（插件无代码、宿主无提问界面）；不为此引入运行期自由入参——那等于把「谁能写什么」交给清单外的输入。需要动态内容时，应当是新的宿主服务（例如「把当前选中文本记进便签」）而不是放开入参 |
 | 服务端点的副作用无限增长 | 插件以「调 API」为名把宿主存储写满 | 服务必须在 `HOST_SERVICES` 白名单内，每个服务自带上限（便签 20 条 / 单条 ≤200 字符），新增服务要同时改 core 常量与本文档 |
 | 每次调用都读全量插件视图 | 服务调用变成读放大 | `planApiCall` 与执行复用同一个 `views` 快照，一次调用只读一次设置与一次视图；视图本身已是纯投影，无隐藏 I/O |
+| 注入授权弹窗被当成「装了就会自己注入」 | 用户授权前以为功能在生效，或授权后以为要重新安装 | 四态显式化：`pending` 在详情页亮橙标「待授权」，且 `buildInjectRegistrations` 在未授权时**返回空**——宁可不动，也不悄悄注入 |
+| 手势窗口中插入其它 await 导致授权弹窗被浏览器静默拒绝 | 「点了没反应」，且无任何报错 | `apply()` 里 `requestHostPermission()` 是第一条 await（§8.3 第 1 条）；拒绝后继续安装而不是中断 |
+| 用户从浏览器设置里手动收回 host 授权 | 已撤销但注册仍在跑，出现幽灵注入 | background 监听 `permissions.onRemoved` 重建注册表（§8.3 第 3 条），注销只按 `noah:plugin:` 前缀删自己的项 |
+| MV2（Firefox）没有 `scripting` API | 同一份注入能力在两端行为不同，容易被当成 bug | 门做成三态 `'mv3'`，MV2 侧 manifest 不带 `scripting` 与 optional host；`SUPPORTS_INJECT` 为假时 `injectStateOf` 回 `unsupported`、`buildInjectRegistrations` 返回空。MV2 要做到等价需要「`tabs.executeScript` + 导航期注入」另一套实现，属独立切片，当前明确不做 |
 
 ## 12. 与既有文档的关系
 
 | 文件 | 关系 |
 | --- | --- |
 | `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 已落 `ui-spec` §14（版式、选择器与两条踩坑），M5-4 已落 §15（能力执行层、断言与两条踩坑） |
-| `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行；M5-4 补 `plugin-abilities` / `plugin-theme` / `locale` 三行并改写 `context-menu`；M5-5 补 `plugin-api` 一行并改写 `context-menu` 的菜单树 |
+| `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行；M5-4 补 `plugin-abilities` / `plugin-theme` / `locale` 三行并改写 `context-menu`；M5-5 补 `plugin-api` 一行并改写 `context-menu` 的菜单树；M5-6 补「宿主服务投影 / 宿主服务执行 / 便签存储」三行；M5-8 补 `plugin-inject`（翻译）与 `plugin-inject`（注册）两行并改写 `background` 接缝 |
 | `docs/project-plan.md` | M5 台账写入 §7；§11-3 的 N-19 候选由本方向取代 |
 | `docs/checklists/roadmap.md` | 按 M5 切片重排 |
 
@@ -340,11 +387,11 @@ settingsSnapshot(settings) / themeSnapshot(views)                           // �
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 当前包体 | chrome 257.57 kB / firefox 257.67 kB（27 文件） | 含随包清单约 9 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB |
-| 总上限 `TOTAL_SIZE_LIMIT_KB` | 272 → **284 kB** | 余量 26.33 kB（留给 M5-7 小组件与 M5-8 注入） |
-| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 30 kB` 即失败；当前 +23.97 kB |
-| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（**已用 11.38**）、M5-7 小组件 4 kB、M5-8 注入 4 kB | 合计 40 kB ≥ 增长上限 30 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的） |
-| zip 上限 `ZIP_LIMIT_KB` | 100 → **120 kB** | 当前两端 zip 96.3 kB；原 100 kB 只剩 3.7 kB，M5-7/M5-8 必然越线，按「下一刀预留」抬高 |
+| 当前包体 | chrome 255.97 kB / firefox 255.52 kB（27 文件） | 含随包清单约 9 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式 |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 272 → **284 kB** | 余量 28.03 / 28.48 kB（留给 M5-7 小组件） |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 30 kB` 即失败；当前 +22.37 / +21.92 kB |
+| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB | 合计 40 kB ≥ 增长上限 30 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的）。M5-8 实际增量远低于 4 kB：`core/plugin-inject.ts` 与 `runtime/plugin-inject.ts` 都是薄翻译与薄封装，没有链入新依赖 |
+| zip 上限 `ZIP_LIMIT_KB` | 100 → **120 kB** | 当前两端 zip 99.89 / 99.74 kB；M5-7 若再涨需先看这条线 |
 
 为什么是「增长守卫」而不是单纯上限：只设上限时，每个切片涨几 kB 都能过，累积到某一轮突然撞墙才被动返工。把基线写进脚本后，任何一轮都能看到「相对交付基线涨了多少」，膨胀变成显式决策。
 
