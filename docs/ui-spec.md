@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.6，2026-12-31 界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态；真机扩到 26/26（中文、英文各一轮）。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页：顶栏导航 + 搜索、轮播 hero、三张入口卡、两组四列卡片网格）。v1.4 为 popup 改「个人资料面板」版式（居中圆形徽标卡 + 图标列表行 + 底部状态条）；v1.3 为 i18n 接入（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）；v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
+> 状态：v1.7，2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -8,13 +8,14 @@
 
 | 决策点 | 结论 | 理由 |
 | --- | --- | --- |
-| 界面范围 | popup + options 整页 + 插件市场整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；插件市场是独立橱窗（首页版式），从设置页「关于」开新标签打开；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
+| 界面范围 | popup + options 整页 + 插件市场整页 + 新标签页（接管默认新标签）+ 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；插件市场是独立橱窗（首页版式），从设置页「关于」开新标签打开；新标签页用 `chrome_url_overrides.newtab` 接管，做成 MacDock 式桌面（菜单栏 / 聚焦 / 启动台 / 小组件 / 程序坞），书签即"应用" |
+| 新标签页版式 | 对齐 `wanghcongcong-lulu/MacDock`（C++ 原生 macOS 桌面套件）的视觉语汇 | 菜单栏 28 DIP / 玻璃 0.16 / 模糊 24；程序坞图标 48、间距 8、内边距 12×7、圆角 18、玻璃 0.22、模糊 30、悬停 1.65；小组件 280 宽、玻璃 0.36、圆角 14；启动台 1080×684、玻璃 0.22、模糊 15、圆角 14 |
 | 视觉风格 | macOS 系统设计语言（系统语义色 + 22px 控件 + Apple 图标网格） | 与浏览器宿主环境（macOS / Windows 的 Edge、Safari 扩展弹窗）观感一致；取 `labelColor` / `separatorColor` / `systemBlue` / `systemRed` 等系统语义色，控件高度 22px、圆角 5/10、正文 13px / 辅助 11px |
 | 保存交互 | 即改即存 + 可撤销 | 无「保存」按钮，降低一次多余点击；撤销窗口兜住误触 |
 | 文案 | i18n 双语（`zh_CN` 默认 + `en`），词条在 `public/_locales/<locale>/messages.json`，代码经 `src/utils/copy.ts` 的 `t(key)` 查表 | 语言跟随浏览器 UI 语言；模板与组件只认 `copy`，新增语言只加词条不改代码；`default_locale: 'zh_CN'` 保证缺词条时回落中文 |
 | 主题实现 | `html[data-theme]` + `prefers-color-scheme` | 不引入 CSS 框架；`auto` 交给系统媒体查询，两套令牌只写一次 |
 
-明确不做（本轮）：content script、sidepanel、newtab 覆盖、快捷键、通知、任何网络请求（插件市场页是纯本地静态橱窗，不拉远端清单）。
+明确不做（本轮）：content script、sidepanel、快捷键、通知、任何网络请求（插件市场页与书签数据都是本地来源）。新标签页只做「网页能做到的桌面比喻」——原生窗口管理（Stage Manager / 热区 / 最小化沙漏动效）、灵动岛（MacDock 4.3.1 已下线）、音乐与天气小组件（无网络）、启动台拖拽排序都不做，壁纸用纯 CSS 渐变与 `clip-path` 绘制、不加载图片。
 
 ## 2. 信息架构
 
@@ -23,9 +24,10 @@
 | popup | 一眼看清状态、两步改最常用项 | 居中徽标 + 品牌 + 问候 + 「更多设置 · Noah 市场」双入口（头部卡）、启用开关与主题分段（图标行）、撤销条 | 点击工具栏图标 |
 | options | 完整设置 | 沉入层 hero（图标 + 标题 + 副标题 + 「Noah 市场」按钮）、通用 / 个性化 / 撤销窗口 / 关于（含「打开插件市场」）四组卡，每行 18px 线性图标 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
 | market | 插件橱窗 | 顶栏导航（可切分组）+ 搜索（实时过滤）、轮播 hero、三张入口卡、精选扩展 / 精选主题两组卡片网格、无结果空态 | popup「Noah 市场」、options hero 按钮与「关于 › 打开插件市场」、右键菜单「打开插件市场」（均 `browser.tabs.create` 打开 `market.html`） |
+| newtab | 打开新标签就"进桌面" | 山湖壁纸 + 菜单栏（品牌 / 聚焦 / 启动台 / 市场 / 设置 / 状态图标 / 日期时间）、右上两枚小组件（时钟表盘、专注番茄钟）、底部玻璃程序坞（启动台 → 书签 → 专注宽卡 ‖ 市场 → 设置）、聚焦面板（动作 + 书签搜索）、启动台网格 | 浏览器新建标签、`chrome_url_overrides.newtab` |
 | 右键菜单 | 不打开界面也能改 | 启用（勾选）、主题（子菜单单选）、打开设置、打开插件市场 | 工具栏图标右键、页面任意处右键 |
 
-信息不重复：`greetingName`、`undoSeconds` 只在 options 出现；popup 不重复展示。
+信息不重复：`greetingName`、`undoSeconds` 只在 options 出现；popup 不重复展示。newtab 只读设置（跟随主题），不提供任何设置控件。
 
 ## 3. 视觉令牌（`src/assets/tokens.css`）
 
@@ -158,6 +160,26 @@
 - 导航与搜索**都已生效**：`activeTab` 为 `discover | extensions | themes`，`discover` 显示两组、另两项只显示对应组；`query` 对卡片名称与作者做不区分大小写包含匹配，与导航叠加；两者叠加后为空显示 `.market__empty`（`copy.market.empty`），清空搜索即恢复。分组容器带 `data-section` 供断言。
 - `⋯` 与头像仍是版式占位；圆点/箭头控制轮播，`scroll` 事件反向同步圆点（手动横滚不会与实际画面脱节）。
 
+### 4.5 newtab（`src/entrypoints/newtab/`，`newtab.html`）
+
+整页桌面，版式对齐 MacDock 桌面套件（1512×945 参考；`html[data-noah-ready="1"]` 表示首屏数据就绪）。自上而下四层：
+
+1. **壁纸（`.newtab__wallpaper`，纯 CSS，无图片）**：`sky` 夜空→暖橙地平线→湖绿渐变、`glow` 地平线径向暖光、`peaks--far` 淡蓝紫远山、`peaks--near` 深色近山（带一层暖色山脊光）、`reflection` 湖面倒影（峰尖朝下、`blur(2.6px)`、`opacity .45`）、`lake` 横向水面条纹、`grain` 3px 点阵颗粒。两组山体都用 `clip-path: polygon()` 画峰线、`mask-image` 让山脚雾化淡出。
+2. **菜单栏（`.newtab__menubar`，28px 高、玻璃 0.16、`blur(24px)`）**：左 `18px` 圆角品牌标 `N` + 品牌字 + 4 个菜单项（聚焦 / 启动台 / `Noah 市场` / 设置，20px 高、悬停浮一层玻璃）；右放大镜按钮（点开聚焦）+ Wi-Fi / 音量 / 电池 + 「日期 + 24 小时制时间」（`.newtab__clock-date` / `.newtab__clock-time`）。市场与设置直接从菜单栏打开（`browser.tabs.create` / `openOptionsPage`），不经过 popup。
+3. **桌面小组件（`.newtab__widgets`，右上，280px 宽，玻璃 0.36、圆角 14）**：时钟卡（64px SVG 表盘，12 刻度、时分秒三针按秒/分偏移 + 26px 时间 + 11px 日期）与专注卡（60px 进度环 `stroke-dasharray` + 22px 倒计时 + 开始/暂停、+1 分钟、重置三按钮）。专注默认 25 分钟、可加到 180 分钟，只在本页内存里走（刷新即重置）。
+4. **程序坞（`.newtab__dock-area` 固定底部 10px 居中）**：玻璃底托（圆角 18、`blur(30px) saturate(180%)`、上浅下深两段白）内按 `启动台 → 书签（首项前一条分隔线）→ 专注宽卡 ‖ 市场 → 设置` 排列；每格图标 48px、间距 8px、内边距 12×7，悬停按高斯鱼眼放大到 1.65 倍（真实改宽高把邻居推开）、`110ms` 后浮出胶囊 tooltip；书签格下方 4px 运行指示点；点击触发 520ms 弹跳。空书签时在程序坞上方显示 `.newtab__empty-title` + `.newtab__dock-hint`。
+
+两个浮层（同一时刻只开一个，`Esc` 关闭，点遮罩关闭）：
+
+- **聚焦（`.newtab__spotlight`）**：居中 620px 玻璃面板、56px 输入行（20px 字号 + `esc` 键帽提示），结果是一条扁平表——4 个动作（市场 / 设置 / 启动台 / 专注）在前、书签在后；↑↓ 环绕移动、`Enter` 执行、输入即筛选，无匹配显示 `.newtab__hint`（`newtabNoMatch`），书签为空显示 `newtabEmptyHint`。快捷键：`⌘/Ctrl + K` 与 `/` 打开。
+- **启动台（`.newtab__launchpad`）**：`min(1080px, 92vw) × min(684px, 82vh)` 玻璃面板，7 列网格（窄屏 4 列），图标 56px、圆角 14、下方 11px 名称、最多两行；书签在前、动作在后，右上「关闭」。
+
+数据与交互约束：
+
+- 书签走 `bookmarks` 权限：`readDockItems()` 深度优先摊平、去重（忽略尾斜杠）、上限 12 项，只接受 `http(s)` / `file:`，`bookmarks` 事件增量刷新；图标首字母与底色相由主机名 FNV-1a 推导，同一站点在程序坞与启动台一致。
+- 页面不发任何网络请求，也不写任何存储（专注计时只在内存）；`theme` 只读，用来切 `html[data-theme]`，暗色与亮色各有一套壁纸/玻璃参数。
+- 打开行为：普通点击在当前标签打开（等同新标签页语义），`⌘/Ctrl/Shift` 点击或鼠标中键开新标签。
+
 ## 5. 撤销状态机
 
 ```
@@ -228,13 +250,23 @@
 | `.shortcut__title` | market | 入口卡标题（3 个） | 数量断言 |
 | `.market__section-title` / `.market__grid` / `.market__section[data-section]` | market | 分组标题（2 个）/ 卡片网格容器 / 分组容器（`extensions` 或 `themes`） | 分组文案 + 每组卡片数（4,4）+ 导航切换后的分组 id |
 | `.ext-card__name` / `.ext-card__sub` | market | 卡片名称（8 个）/ 「作者 · 用户数」副行 | 数量 + 用户数模板取自文案表 |
-| `html[data-noah-ready="1"]` | popup / options / market | 首屏数据就绪标记 | 脚本轮询，避免与默认值比较造成假失败 |
+| `.newtab__brand` / `.newtab__menu-item` | newtab | 菜单栏品牌字 / 4 个菜单项（顺序：聚焦 → 启动台 → 市场 → 设置） | 页面已渲染 + 文案取自当前 locale（`newtabSpotlight` / `newtabSettings`） |
+| `.newtab__clock-date` / `.newtab__clock-time` | newtab | 菜单栏日期 / 时间 | 时间为 `hh:mm`、日期非空 |
+| `.newtab__widget` | newtab | 桌面小组件（2 个：时钟、专注） | 数量断言 |
+| `.newtab__dock-item` | newtab | 程序坞格子（固定 4 个 + 至多 12 个书签） | 数量 ≥ 4；与书签数差值为固定项 |
+| `.newtab__dock-tile` / `.newtab__dock-dot` | newtab | 图标本体 / 书签运行指示点 | 悬停后读宽高验证鱼眼放大 |
+| `.newtab__empty-title` / `.newtab__dock-hint` | newtab | 空书签标题 / 提示 | 只在书签为 0 时出现 |
+| `#newtab-search` | newtab | 聚焦面板输入框（**面板打开后才存在**） | 先点菜单项「聚焦」再读 `placeholder`（`newtabSearchPlaceholder`）、再输入关键词断言结果 |
+| `.newtab__spotlight-row` | newtab | 聚焦结果行（动作 + 书签） | 数量断言：有匹配 > 0、无匹配 = 0 |
+| `.newtab__hint` | newtab | 聚焦面板内的空态/无匹配提示 | 文案 = `newtabNoMatch` |
+| `.newtab__launchpad-tile` / `.newtab__launchpad-title` | newtab | 启动台格子 / 面板标题 | 点菜单项「启动台」后断言格子数 ≥ 4 与标题 = `newtabLaunchpad` |
+| `html[data-noah-ready="1"]` | popup / options / market / newtab | 首屏数据就绪标记 | 脚本轮询，避免与默认值比较造成假失败 |
 
 主题读取口径变化（相对旧版）：旧脚本读 `#theme` 的 `<select>.value`；现在读 `#theme.dataset.value`，改动用点击 `[data-mode]`，**不再派发 `change` 事件**。
 
 ## 8. 文案策略
 
-- 文案唯一来源是词条表 `public/_locales/<locale>/messages.json`（当前 `zh_CN` 与 `en`，各 70 条，键集合与占位符必须一致）。
+- 文案唯一来源是词条表 `public/_locales/<locale>/messages.json`（当前 `zh_CN` 与 `en`，各 83 条，键集合与占位符必须一致）。
 - 代码侧只经 `src/utils/copy.ts`：`t(key)` 调 `browser.i18n.getMessage`，取不到（单测 fakeBrowser、非扩展上下文、词条缺失）回落内置中文，因此模板与组件不感知语言。
 - 占位符用 `{name}` / `{seconds}` / `{count}` 字面量，由调用方 `replace` 填充；不用 Chrome 的 `$name$` + `placeholders`，避免同一词条在 core 纯函数里二次翻译。
 - `buildGreeting(name, templates)` 仍是纯函数：模板由调用方注入（`copy.greeting.*`），core 不碰 i18n。
@@ -247,10 +279,13 @@
 | 文件 | 职责 |
 | --- | --- |
 | `src/core/settings.ts` | 五字段模型、`normalizeSettings`、`applySettingsPatch`、`buildUndoPatch`、`isDefaultSettings` |
+| `src/core/newtab.ts` | 书签摊平与去重、鱼眼放大（峰值 1.65 / σ 1.45）、聚焦筛选、时钟与倒计时、番茄钟时长与推进、图标首字母与色相、`DOCK_METRICS` |
+| `src/runtime/bookmarks.ts` | `readDockItems()` 读书签树、`watchBookmarks` 订阅增删改事件 |
 | `src/core/greeting.ts` | `buildGreeting(name, templates)` 纯函数 |
 | `src/runtime/storage.ts` | `settingsItem`、`createSettingsRepository`、`migrateLegacySettings` |
 | `src/runtime/context-menu.ts` | 菜单树纯函数、安装、点击处理 |
 | `src/composables/useSettings.ts` | 即改即存 + 撤销状态机、状态文案 |
+| `src/composables/useDock.ts` | 书签项状态 + 打开行为（`query` 可选，聚焦面板自己持有搜索词） |
 | `src/composables/useThemeMode.ts` | `theme` → `html[data-theme]` |
 | `src/components/ToggleSwitch.vue` | 开关（id 透传到内部 input） |
 | `src/components/ThemeSegmented.vue` | 三段主题控件（容器 `data-value`、子项 `data-mode`） |
@@ -263,6 +298,7 @@
 | `src/entrypoints/popup/` | 弹窗页（320px） |
 | `src/entrypoints/options/` | 设置整页（640px，独立标签页） |
 | `src/entrypoints/market/` | 插件市场整页（`market.html`，1080px 内容区，本地静态数据 + 导航分组 / 搜索筛选 / 空态） |
+| `src/entrypoints/newtab/` (+ `src/components/newtab/`) | 新标签页整页：`App.vue` 组合 + `style.css` 壁纸与玻璃；`MacMenuBar` / `MacSpotlight` / `MacLaunchpad` / `MacDock` / `MacWidgetClock` / `MacWidgetFocus` 六个组件 |
 | `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听、协议分发 |
 
 ## 10. 验收
@@ -270,14 +306,14 @@
 | 层 | 命令 | 结果（2026-12-31） |
 | --- | --- | --- |
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest / build / zip / check:artifacts） |
-| 产物断言 | `npm run check:artifacts` | 通过：chrome-mv3 与 firefox-mv2 双目标结构、权限恰为 `storage`+`contextMenus`、五尺寸图标、双语键集 70 条一致、最大单文件 72 kB、包体 150 kB、zip 66 kB；不含 `bookmarks` 与 `chrome_url_overrides` |
-| 单测 | `npm test` | 43 例（settings 17、storage 7、greeting 6、copy 6、protocol 5、env 2） |
-| 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 26/26、26/26（Edge 159 / 4402.78） |
-| 产物 | `.output/chrome-mv3` | 154 kB（图标 13 kB + 两套 `_locales` 9.5 kB + `market.html` 与切片 13 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` 与 `market.html` |
+| 产物断言 | `npm run check:artifacts` | 通过：chrome-mv3 与 firefox-mv2 双目标结构、权限 `storage` + `contextMenus` + `bookmarks`、五尺寸图标、双语键集 83 条一致、`chrome_url_overrides.newtab: newtab.html` |
+| 单测 | `npm test` | 65 例（newtab 22、settings 17、storage 7、copy 6、greeting 6、protocol 5、env 2） |
+| 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 31/31、31/31（Edge 159 / 4402.78） |
+| 产物 | `.output/chrome-mv3` | 197 kB，`permissions: ['storage','contextMenus','bookmarks']`，`chrome_url_overrides.newtab: newtab.html`，含 `options_ui.open_in_tab: true` 与 `market.html` |
 
-真机 26 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、popup 有插件市场入口、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、options 头部 hero 与行图标齐备、popup/options 同源、options 改时长即存、旧键清理、market 页渲染完整（5 卡轮播 + 5 圆点 + 3 入口卡 + 4×2 网格 + 用户数模板）、market 文案取自当前 locale、market 导航切换分组生效、market 搜索过滤与空态、存储复原。
+真机 31 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、popup 有插件市场入口、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、options 头部 hero 与行图标齐备、popup/options 同源、options 改时长即存、旧键清理、market 页渲染完整、market 文案取自当前 locale、market 导航切换分组生效、market 搜索过滤与空态、newtab 页渲染完整（菜单栏 4 项 + 时钟 + 4 格固定项 + 2 枚小组件）、newtab 空态只跟书签数量走、newtab 聚焦面板可打开、newtab 搜索无匹配提示、newtab 启动台可打开、存储复原。
 
-语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「启用 Noah / 主题 / 更多设置 · Noah 市场 / 已保存 / 已撤销 / 你好，Noah / Noah 设置 / 发现 / 精选扩展 / 查看详情 / 没有匹配的扩展或主题」变为「Enable Noah / Theme / More settings · Noah Market / Saved / Undone / Hello, Noah / Noah Settings / Discover / Featured extensions / See more / No matching extensions or themes」，而 26 项断言全部通过、`#theme` 的 `data-value`（`auto`/`light`/`dark`）与所有稳定 id 不变。
+语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「聚焦 / 启动台 / 专注 / 开始 / 暂停 / 重置 / 关闭 / 时钟 / 还没有可用的书签 / 搜索书签，回车打开 / 没有匹配的书签」变为「Spotlight / Launchpad / Focus / Start / Pause / Reset / Close / Clock / No bookmarks yet / Search bookmarks, press Enter / No matching bookmarks」，而 31 项断言全部通过。
 
 ## 11. 未做与后续
 
@@ -290,4 +326,6 @@
 | 主题 system 监听 | `auto` 已能跟随 `prefers-color-scheme`，但扩展内不监听变化事件（浏览器渲染时自然更新） | 观察项 |
 | 快捷键 | 未加 `commands`，避免新增权限与冲突 | 业务切片定后在 N-19 |
 | 右键菜单真机断言 | CDP 无法列菜单项，当前靠 background 启动无异常 + 人工目视 | R2 真机目视 |
+| 新标签页原生桌面能力 | 窗口管理（Stage Manager / 热区 / 沙漏最小化动效）、灵动岛、音乐与天气小组件、启动台拖拽排序都超出网页能力边界（且 MacDock 4.3.1 已下线灵动岛） | 不做（能力边界） |
+| 新标签页开机自启 / 壁纸自定义 | 无网络与无存储写入约束下不做；壁纸为纯 CSS 绘制 | 观察项 |
 | 动画令牌 | 未引入过渡曲线/时长令牌；仅开关与分段有 120ms 过渡 | 后续动效任务一并收口 |
