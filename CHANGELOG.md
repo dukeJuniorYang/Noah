@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- popup 版式改为「个人资料面板」结构（参照 macOS / Edge 面板）：头部沉入层卡片内居中 64px 圆形徽标、`Noah` 标题（17px/600）、问候（13px secondary）与「更多设置」蓝色文字链；下方分组卡改为 18px 线性图标 + 标签 + 右侧控件的两行列表（行高 40px、hairline 分隔）；新增令牌 `--noah-surface-sunken`（暗 `#232325` / 亮 `#F2F2F7`）。稳定 id（`#greeting` / `#enabled` / `#theme` / `#status` / `#undo`）与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变，真机 20 项断言沿用。
+
 ### Fixed
 
 - ESLint 未接 WXT 的自动导入全局：`.vue` 里免 import 的 `ref` / `computed` 会被判 `no-undef`，而 `vue-tsc` 同时通过，两层判定不一致。现于 `eslint.config.js` 引入 `.wxt/eslint-auto-imports.mjs`，探针实测转为干净。

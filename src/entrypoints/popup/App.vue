@@ -49,29 +49,37 @@ onMounted(async () => {
 
 <template>
   <main class="popup">
+    <!-- 头部：居中徽标 + 品牌 + 问候 + 次级入口，对应 macOS/Edge 个人资料面板的「头像卡」版式 -->
     <header class="popup__hero">
-      <img class="popup__app-icon" :src="appIcon" alt="" width="32" height="32" />
-      <div class="popup__hero-text">
-        <h1 class="popup__brand">{{ copy.appName }}</h1>
-        <p id="greeting" class="popup__greeting">{{ greeting }}</p>
-      </div>
+      <img class="popup__app-icon" :src="appIcon" alt="" width="64" height="64" />
+      <h1 class="popup__brand">{{ copy.appName }}</h1>
+      <p id="greeting" class="popup__greeting">{{ greeting }}</p>
+      <button class="popup__link" type="button" @click="openOptions">
+        {{ copy.popup.more }}
+      </button>
     </header>
 
+    <!-- 设置分组：图标 + 标签 + 右侧控件，行间 hairline 分隔 -->
     <section class="popup__card">
       <div class="popup__row">
+        <svg class="popup__row-icon" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M9 2.6v4.9" />
+          <path d="M13.5 4.9a5.5 5.5 0 1 1-9 0" />
+        </svg>
         <span class="popup__label">{{ copy.popup.toggle }}</span>
         <ToggleSwitch id="enabled" v-model="enabledModel" />
       </div>
       <div class="popup__row">
+        <svg class="popup__row-icon" viewBox="0 0 18 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" />
+          <path class="popup__row-icon-fill" d="M9 3a6 6 0 0 1 0 12Z" />
+        </svg>
         <span class="popup__label">{{ copy.popup.theme }}</span>
         <ThemeSegmented id="theme" v-model="themeModel" />
       </div>
     </section>
 
     <footer class="popup__footer">
-      <button class="popup__link" type="button" @click="openOptions">
-        {{ copy.popup.more }}
-      </button>
       <UndoBar :status="statusText" :can-undo="canUndo" @undo="undo" />
     </footer>
   </main>

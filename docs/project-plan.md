@@ -285,7 +285,8 @@ export default defineWebExtConfig({
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
 > **当前进度（2026-12-31）**：M1 已全部合入——N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标）、N-10（`dev:edge` + `dev:browser` 两步回路，HMR 双向实测）、N-11（`WxtVitest` + `fakeBrowser`）。
 > **M2 前置的界面重设计已合入**（N-20，规格见 `docs/ui-spec.md`）：popup 重做 + options 新建 + 右键菜单、五字段设置、即改即存与撤销窗口；存储换 `wxt/utils/storage` 与旧键迁移随同落地（即原 N-12），`useSettings` 拆分（原 N-14）。
-> **N-13 i18n 已合入（2026-12-31）**：`zh_CN`（默认）+ `en` 两套词条 43 条，manifest 走 `__MSG_*`，`copy.ts` 改 `t(key)` 查表并回落中文，验证脚本按 locale 读期望值。gate 全绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
+> **N-13 i18n 已合入（2026-12-31）**：`zh_CN`（默认）+ `en` 两套词条 43 条，manifest 走 `__MSG_*`，`copy.ts` 改 `t(key)` 查表并回落中文，验证脚本按 locale 读期望值。gate 全绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB。
+> **N-21 popup 版式改造已合入（2026-12-31）**：头部改「个人资料面板」式居中圆形徽标卡（64px 徽标 + 17px 标题 + 13px 问候 + 更多设置蓝链），设置区改 18px 图标列表行；稳定 id 与脚本选择器不变，产物 129 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -305,6 +306,7 @@ export default defineWebExtConfig({
 | N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 撤销）、`components/{ToggleSwitch,ThemeSegmented,UndoBar,SettingRow}.vue`；`App.vue` 改为组合使用 | 不再手写 `onMounted` 取数；`gate` 通过；视觉与 id 契约不变 | N-08 | 完成（随 N-20） |
 | N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 | 待办 |
 | N-20 | 界面重设计 | popup 重做（32px 图标 + hero + 两项 + 更多设置 + 撤销条）、options 整页四组（48px 图标 + 四卡）、右键菜单（启用/主题/打开设置）、macOS 系统设计令牌与尺寸规范（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
+| N-21 | popup 版式改造（个人资料面板式） | 头部改居中圆形徽标卡（64px 圆形图标 + 17px 标题 + 13px 问候 + 「更多设置」蓝链），设置区改 18px 线性图标 + 标签 + 右侧控件（行高 40、hairline 分隔），新增令牌 `--noah-surface-sunken` | 稳定 id 与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；`docs/ui-spec.md` v1.4 | N-20 | 完成 |
 
 ### M3 验证与分发（R-13 ~ R-14）
 
