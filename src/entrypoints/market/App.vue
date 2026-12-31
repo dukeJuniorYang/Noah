@@ -1,39 +1,63 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
+import type { PluginCapability, PluginView } from '@/core/plugins'
+import { usePlugins } from '@/composables/usePlugins'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
 import { copy } from '@/utils/copy'
 
-const { settings, load } = useSettings()
+const { settings, load: loadSettings } = useSettings()
 
 // 市场页不提供设置控件，但整页配色必须跟随用户的主题选择，所以只读一次设置。
 useThemeMode(settings)
 
+const {
+  visible,
+  installedCount,
+  selected,
+  busyId,
+  notice,
+  tab,
+  query,
+  installedOnly,
+  load,
+  open,
+  close,
+  apply,
+  primaryActionOf,
+  canUninstall,
+  summaryOf,
+  localizedText,
+  capabilityLabel,
+} = usePlugins()
+
 onMounted(async () => {
-  await load()
+  // 从设置页「已安装插件 N 个」进来时带着筛选意图（market.html?installed=1）
+  if (window.location.search.includes('installed=1')) {
+    installedOnly.value = true
+  }
+
+  await Promise.all([loadSettings(), load()])
+  window.addEventListener('keydown', onKeydown)
   // 供真机脚本判断首屏就绪（与 options 页同口径）
   document.documentElement.dataset.noahReady = '1'
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
 })
 
 /** 应用图标：顶栏左侧 20px 品牌标，与 popup 一致直接用打包后的扩展图标。 */
 const appIcon = browser.runtime.getURL('/icon-128.png')
 
 /**
- * 市场页是静态橱窗：轮播与卡片都用本地示例数据，不发起任何网络请求。
- * 文案一律取自 copy.market（随 locale 变化）；名称、作者、配色属于数据本身，留在本文件。
+ * 市场页展示随包清单派生的插件视图（`plugins/get`），不再写死示例数据。
+ * 轮播与快捷入口仍是静态导览，文案取自 copy.market。
  */
 type SlideTone = 'is-blue' | 'is-green' | 'is-violet' | 'is-amber' | 'is-ink'
 
 type Slide = { title: string; hint: string; tone: SlideTone; mark: string }
-
-type Card = {
-  name: string
-  author: string
-  users: number
-  tone: SlideTone
-  mark: string
-}
 
 const SLIDE_TONES: SlideTone[] = ['is-blue', 'is-green', 'is-violet', 'is-amber', 'is-ink']
 const SLIDE_MARKS = ['R', 'T', 'P', 'G', 'C']
@@ -47,23 +71,9 @@ const SLIDES: Slide[] = copy.market.slides.map((slide, index) => ({
   mark: SLIDE_MARKS[index] ?? 'N',
 }))
 
-const FEATURED: Card[] = [
-  { name: 'Reader Pro', author: 'Noah Labs', users: 128000, tone: 'is-blue', mark: 'R' },
-  { name: 'Tab Tidy', author: 'Noah Labs', users: 64200, tone: 'is-green', mark: 'T' },
-  { name: 'Palette', author: 'Noah Labs', users: 41800, tone: 'is-violet', mark: 'P' },
-  { name: 'Focus Guard', author: 'Noah Labs', users: 23600, tone: 'is-amber', mark: 'G' },
-]
-
-const THEMES: Card[] = [
-  { name: 'Aqua', author: 'Noah Labs', users: 31200, tone: 'is-green', mark: 'A' },
-  { name: 'Graphite', author: 'Noah Labs', users: 27400, tone: 'is-ink', mark: 'G' },
-  { name: 'Sunset', author: 'Noah Labs', users: 19800, tone: 'is-amber', mark: 'S' },
-  { name: 'Lavender', author: 'Noah Labs', users: 16500, tone: 'is-violet', mark: 'L' },
-]
-
 type MarketTab = 'discover' | 'extensions' | 'themes'
 
-type Section = { id: Exclude<MarketTab, 'discover'>; title: string; cards: Card[] }
+type Section = { id: Exclude<MarketTab, 'discover'>; title: string; cards: PluginView[] }
 
 const TABS: { id: MarketTab; label: string }[] = [
   { id: 'discover', label: copy.market.tabs.discover },
@@ -71,35 +81,37 @@ const TABS: { id: MarketTab; label: string }[] = [
   { id: 'themes', label: copy.market.tabs.themes },
 ]
 
-const SECTIONS: Section[] = [
-  { id: 'extensions', title: copy.market.sectionFeatured, cards: FEATURED },
-  { id: 'themes', title: copy.market.sectionThemes, cards: THEMES },
-]
-
-const activeTab = ref<MarketTab>('discover')
-const query = ref('')
-
-/** 导航切分组 + 搜索按名称/作者过滤；叠加后为空则交给模板显示空态。 */
+/** 发现页两组都出，扩展/主题页只出本组；组内保持清单原序。 */
 const visibleSections = computed<Section[]>(() => {
-  const needle = query.value.trim().toLowerCase()
+  const sections: Section[] = []
 
-  return SECTIONS.filter(
-    (section) => activeTab.value === 'discover' || section.id === activeTab.value,
-  )
-    .map((section) => ({
-      ...section,
-      cards: needle
-        ? section.cards.filter(
-            (card) =>
-              card.name.toLowerCase().includes(needle) ||
-              card.author.toLowerCase().includes(needle),
-          )
-        : section.cards,
-    }))
-    .filter((section) => section.cards.length > 0)
+  if (tab.value !== 'themes') {
+    sections.push({
+      id: 'extensions',
+      title: copy.market.sectionFeatured,
+      cards: visible.value.filter((view) => view.category === 'extension'),
+    })
+  }
+
+  if (tab.value !== 'extensions') {
+    sections.push({
+      id: 'themes',
+      title: copy.market.sectionThemes,
+      cards: visible.value.filter((view) => view.category === 'theme'),
+    })
+  }
+
+  return sections.filter((section) => section.cards.length > 0)
 })
 
-const hasResults = computed(() => visibleSections.value.length > 0)
+const hasResults = computed(() => visible.value.length > 0)
+
+/** 「只看已安装」但在没有安装记录时空态换一句更贴切的说明。 */
+const emptyText = computed(() =>
+  installedOnly.value && installedCount.value === 0
+    ? copy.market.installedEmpty
+    : copy.market.empty,
+)
 
 const activeSlide = ref(0)
 const track = ref<HTMLElement | null>(null)
@@ -130,8 +142,38 @@ function syncSlide(): void {
   activeSlide.value = Math.min(SLIDES.length - 1, Math.max(0, index))
 }
 
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && selected.value) {
+    close()
+  }
+}
+
 function userLabel(count: number): string {
   return copy.market.users.replace('{count}', count.toLocaleString())
+}
+
+function toggleInstalledOnly(): void {
+  installedOnly.value = !installedOnly.value
+}
+
+/** 卡片的角标：只有装过才有，停用态与启用态区分颜色而不是换形状。 */
+function badgeText(view: PluginView): string {
+  return view.state === 'enabled' ? copy.market.badgeInstalled : copy.market.badgeDisabled
+}
+
+function capabilityTitle(capability: PluginCapability): string {
+  // command / widget 带清单里的双语标题；theme 与 inject 的细节对用户没意义，只留能力行本身
+  return capability.kind === 'command' || capability.kind === 'widget'
+    ? localizedText(capability.title)
+    : ''
+}
+
+function permissionLabel(permission: string): string {
+  return permission.startsWith('host:') ? copy.market.permissionHostAll : permission
+}
+
+function versionOf(view: PluginView): string {
+  return `v${view.version}`
 }
 </script>
 
@@ -155,15 +197,15 @@ function userLabel(count: number): string {
 
       <nav class="market__tabs">
         <button
-          v-for="tab in TABS"
-          :key="tab.id"
+          v-for="item in TABS"
+          :key="item.id"
           class="market__tab"
-          :class="{ 'market__tab--active': tab.id === activeTab }"
+          :class="{ 'market__tab--active': item.id === tab }"
           type="button"
-          :aria-current="tab.id === activeTab ? 'page' : undefined"
-          @click="activeTab = tab.id"
+          :aria-current="item.id === tab ? 'page' : undefined"
+          @click="tab = item.id"
         >
-          {{ tab.label }}
+          {{ item.label }}
         </button>
       </nav>
 
@@ -186,6 +228,17 @@ function userLabel(count: number): string {
           :aria-label="copy.market.searchPlaceholder"
         />
       </label>
+
+      <button
+        class="market__filter-installed"
+        :class="{ 'market__filter-installed--on': installedOnly }"
+        type="button"
+        :aria-pressed="installedOnly"
+        @click="toggleInstalledOnly"
+      >
+        {{ copy.market.filterInstalled }}
+        <span v-if="installedCount > 0" class="market__filter-count">{{ installedCount }}</span>
+      </button>
 
       <span class="market__avatar" aria-hidden="true">N</span>
       <button class="market__more" type="button" :title="copy.market.name">⋯</button>
@@ -242,6 +295,8 @@ function userLabel(count: number): string {
         </article>
       </section>
 
+      <p v-if="notice" class="market__notice">{{ notice }}</p>
+
       <section
         v-for="section in visibleSections"
         :key="section.title"
@@ -254,7 +309,18 @@ function userLabel(count: number): string {
         </header>
 
         <div class="market__grid">
-          <article v-for="item in section.cards" :key="item.name" class="ext-card">
+          <article
+            v-for="item in section.cards"
+            :key="item.id"
+            class="ext-card ext-card--interactive"
+            :data-plugin="item.id"
+            :data-state="item.state"
+            role="button"
+            tabindex="0"
+            @click="open(item)"
+            @keydown.enter.prevent="open(item)"
+            @keydown.space.prevent="open(item)"
+          >
             <div class="ext-card__cover" :class="item.tone">
               <span class="ext-card__mark" aria-hidden="true">{{ item.mark }}</span>
             </div>
@@ -262,11 +328,116 @@ function userLabel(count: number): string {
               <h3 class="ext-card__name">{{ item.name }}</h3>
               <p class="ext-card__sub">{{ item.author }} · {{ userLabel(item.users) }}</p>
             </div>
+            <span
+              v-if="item.state !== 'available'"
+              class="market__badge"
+              :class="{ 'market__badge--off': item.state === 'disabled' }"
+            >
+              {{ badgeText(item) }}
+            </span>
           </article>
         </div>
       </section>
 
-      <p v-if="!hasResults" class="market__empty">{{ copy.market.empty }}</p>
+      <p v-if="!hasResults" class="market__empty">{{ emptyText }}</p>
     </main>
+
+    <!-- 详情抽屉：同页覆盖层，不新开页面；点遮罩或按 Esc 关闭 -->
+    <div
+      v-if="selected"
+      class="market__detail"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="selected.name"
+    >
+      <div class="market__detail-scrim" @click="close" />
+
+      <article class="market__detail-panel">
+        <header class="market__detail-head">
+          <div class="ext-card__cover market__detail-cover" :class="selected.tone">
+            <span class="ext-card__mark market__detail-mark" aria-hidden="true">
+              {{ selected.mark }}
+            </span>
+          </div>
+          <div class="market__detail-title">
+            <h2 class="market__detail-name">{{ selected.name }}</h2>
+            <p class="market__detail-sub">
+              {{ selected.author }} · {{ userLabel(selected.users) }}
+            </p>
+            <p v-if="selected.state !== 'available'" class="market__detail-state">
+              {{ badgeText(selected) }}
+            </p>
+          </div>
+          <button class="market__detail-close" type="button" @click="close">✕</button>
+        </header>
+
+        <p class="market__detail-summary">{{ summaryOf(selected) }}</p>
+
+        <dl class="market__detail-facts">
+          <div class="market__detail-fact">
+            <dt>{{ copy.market.detail.version }}</dt>
+            <dd>{{ versionOf(selected) }}</dd>
+          </div>
+          <div class="market__detail-fact">
+            <dt>{{ copy.market.detail.author }}</dt>
+            <dd>{{ selected.author }}</dd>
+          </div>
+        </dl>
+
+        <section class="market__detail-block">
+          <h3 class="market__detail-block-title">{{ copy.market.detail.capabilities }}</h3>
+          <ul class="market__detail-capabilities">
+            <li
+              v-for="capability in selected.capabilities"
+              :key="capability.kind"
+              class="market__detail-capability"
+              :data-kind="capability.kind"
+            >
+              <span class="market__detail-capability-name">
+                {{ capabilityLabel(capability.kind) }}
+              </span>
+              <span v-if="capabilityTitle(capability)" class="market__detail-capability-meta">
+                {{ capabilityTitle(capability) }}
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="selected.permissions.length > 0" class="market__detail-block">
+          <h3 class="market__detail-block-title">{{ copy.market.detail.permissions }}</h3>
+          <ul class="market__detail-permissions">
+            <li
+              v-for="permission in selected.permissions"
+              :key="permission"
+              class="market__detail-permission"
+            >
+              {{ permissionLabel(permission) }}
+            </li>
+          </ul>
+        </section>
+
+        <footer class="market__detail-actions">
+          <button
+            class="market__detail-action"
+            type="button"
+            :disabled="busyId !== null"
+            :data-action="primaryActionOf(selected).action"
+            @click="apply(selected, primaryActionOf(selected).action)"
+          >
+            {{ primaryActionOf(selected).label }}
+          </button>
+          <button
+            v-if="canUninstall(selected)"
+            class="market__detail-action market__detail-action--ghost"
+            type="button"
+            :disabled="busyId !== null"
+            data-action="uninstall"
+            @click="apply(selected, 'uninstall')"
+          >
+            {{ copy.market.actions.uninstall }}
+          </button>
+        </footer>
+      </article>
+    </div>
   </div>
 </template>

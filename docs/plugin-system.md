@@ -181,18 +181,18 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 | 页 | 变化 | 稳定选择器 |
 | --- | --- | --- |
-| market | 卡片由静态常量改为读 `plugins/get`；卡片右下角加状态徽章（已安装 / 已停用）；点击打开详情面板（同页抽屉，不新开页）；详情面板给简介、版本、作者、能力清单（四类各一行，含权限提示）、主按钮（安装 / 启用 / 停用 / 卸载，随状态切换）；新增「已安装」筛选与空态 | 保留 `.market__*` 既有契约；新增 `.market__badge`、`.market__detail`、`.market__detail-action`、`.market__filter-installed` |
+| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__notice`；卡片加 `data-plugin` / `data-state` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | — |
-| options | 「关于」组内加一行「已安装插件 N 个」，点击打开 market 的已安装筛选 | `#open-market` 不变，新增 `#installed-count` |
+| options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选） | `#open-market` 不变，新增 `#installed-count` |
 | newtab | 一期不动（二期小组件落在这里） | — |
 
 ## 10. 分期台账
 
 | 切片 | 内容 | 验收 | 依赖 |
 | --- | --- | --- | --- |
-| M5-1 清单与模型 | `src/data/plugins.json`（12 条：8 扩展 + 4 主题，覆盖四类能力）、`src/core/plugins.ts`（`parseRegistry` / 状态机 / `applyAction` / `toView` / `filterPlugins`）、`tests/plugins.test.ts` | `parseRegistry` 正例 + 6 类反例；状态机 4 转移 × 幂等；`filterPlugins` 分组/搜索/已安装三态；gate 绿 | — |
-| M5-2 存储与协议 | `local:noahPlugins` 仓储 + `normalizeStore`、`plugins/get`、`plugins/action`、background 接线 | fakeBrowser 覆盖安装/启停/卸载/孤儿清理；协议入站拒绝未知 id 与非法 action；旧用户升级后 `noahSettings` 不受影响 | M5-1 |
-| M5-3 市场详情与装删 | market 卡片读真实视图、状态徽章、详情抽屉、四个动作按钮、已安装筛选、options 计数行 | 真机新增 6 项（卡片有状态、点开详情、安装后变已启用、停用后徽章变化、卸载回到可安装、已安装筛选生效）；zh/en 各一轮 | M5-2 |
+| ✅ M5-1 清单与模型 | `src/data/plugins.json`（12 条：8 扩展 + 4 主题，覆盖四类能力）、`src/core/plugins.ts`（`parseRegistry` / 状态机 / `applyAction` / `toView` / `filterPlugins`）、`tests/plugins.test.ts` | `parseRegistry` 正例 + 6 类反例；状态机 4 转移 × 幂等；`filterPlugins` 分组/搜索/已安装三态；gate 绿 | — |
+| ✅ M5-2 存储与协议 | `local:noahPlugins` 仓储 + `normalizeStore`、`plugins/get`、`plugins/action`、background 接线 | fakeBrowser 覆盖安装/启停/卸载/孤儿清理；协议入站拒绝未知 id 与非法 action；旧用户升级后 `noahSettings` 不受影响 | M5-1 |
+| ✅ M5-3 市场详情与装删 | market 卡片读真实视图、状态徽章、详情抽屉、四个动作按钮、已安装筛选、options 计数行 | 真机 31 → 37 项：市场段 6 项新增（基线无角标、点卡开详情、详情能力与权限、安装后角标与按钮翻转、停用/卸载回落、只看已安装筛选与空态），options 段 1 项新增（计数与 `plugins/get` 同源）；期望从 8 张卡改 12 张；zh/en 各一轮全绿 | M5-2 |
 | M5-4 能力：主题 + 命令 | token 覆盖应用/撤销；右键菜单动态注册 | 启用主题插件后四页 accent 变化；停用即恢复；菜单项出现/消失与真机断言 | M5-3 |
 | M5-5 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-4 |
 | M5-6 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前标「待授权」；授权后目标页生效；停用注销干净；`check-artifacts` 权限白名单同步收紧 | M5-5 |
@@ -213,7 +213,7 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 | 文件 | 关系 |
 | --- | --- |
-| `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 落地时 `ui-spec` 增 §14 |
-| `docs/architecture.md` | M5-2 落地时补「插件仓储与协议」一节 |
+| `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 已落 `ui-spec` §14（版式、选择器与两条踩坑） |
+| `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行 |
 | `docs/project-plan.md` | M5 台账写入 §7；§11-3 的 N-19 候选由本方向取代 |
 | `docs/checklists/roadmap.md` | 按 M5 切片重排 |

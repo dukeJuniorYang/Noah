@@ -14,6 +14,8 @@ import {
   type UndoSeconds,
 } from '@/core/settings'
 import { copy } from '@/utils/copy'
+import type { PluginView } from '@/core/plugins'
+import { request } from '@/runtime/messaging'
 
 const { settings, statusText, canUndo, load, patch, undo } = useSettings()
 
@@ -21,6 +23,11 @@ useThemeMode(settings)
 
 const version = ref('')
 const nameDraft = ref('')
+/** 「关于」里的已安装计数：与市场页同源（`plugins/get` 的视图里非 available 的条数）。 */
+const installedPlugins = ref(0)
+const installedLabel = computed(() =>
+  copy.options.installedCount.replace('{count}', String(installedPlugins.value)),
+)
 
 /** 应用图标：macOS 设置页标题左侧 48px 徽标，直接用打包后的扩展图标。 */
 const appIcon = browser.runtime.getURL('/icon-128.png')
@@ -62,6 +69,22 @@ function openMarket(): void {
   void browser.tabs.create({ url: browser.runtime.getURL('/market.html') })
 }
 
+/** 「已安装插件 N 个」直接落到市场的已安装筛选，比让用户进去再点一次省一步。 */
+function openInstalled(): void {
+  void browser.tabs.create({ url: browser.runtime.getURL('/market.html?installed=1') })
+}
+
+/** 插件计数只看安装记录，读失败就当 0（设置页不该因为有插件而打不开）。 */
+async function countInstalledPlugins(): Promise<number> {
+  const response = await request<{ plugins: PluginView[] }>({ type: 'plugins/get' })
+
+  if (!response.ok) {
+    return 0
+  }
+
+  return response.data.plugins.filter((plugin) => plugin.state !== 'available').length
+}
+
 watch(
   () => settings.value.greetingName,
   (value) => {
@@ -74,6 +97,7 @@ onMounted(async () => {
 
   nameDraft.value = settings.value.greetingName
   version.value = browser.runtime.getManifest().version
+  installedPlugins.value = await countInstalledPlugins()
   // 供真机脚本判断首屏数据已就绪（scripts/verify-extension.mjs 轮询该标记）
   document.documentElement.dataset.noahReady = '1'
 })
@@ -199,6 +223,18 @@ onMounted(async () => {
         </template>
         <button id="open-market" class="options__button" type="button" @click="openMarket">
           {{ copy.market.openInTab }}
+        </button>
+      </SettingRow>
+
+      <SettingRow :title="copy.market.badgeInstalled" :hint="copy.market.filterInstalled">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M9 2.6 15.4 6v6L9 15.4 2.6 12V6Z" />
+            <path d="m6.7 9.1 1.6 1.6 3-3" />
+          </svg>
+        </template>
+        <button id="installed-count" class="options__button" type="button" @click="openInstalled">
+          {{ installedLabel }}
         </button>
       </SettingRow>
 

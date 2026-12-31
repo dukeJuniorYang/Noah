@@ -25,6 +25,17 @@ const DEFAULT_EXTENSION = '.output/chrome-mv3'
 /** `wxt/utils/storage` 的键去掉 `local:` 前缀后落盘。 */
 const STORAGE_KEY_CANDIDATES = ['noahSettings', 'local:noahSettings']
 const LEGACY_KEY = 'noah:settings'
+/** 插件安装记录独立成键，与设置互不影响（`src/runtime/plugin-storage.ts`）；
+ *  WXT 的 `defineItem('local:…')` 在真实 storage 里会去掉 `local:` 前缀，两种都探测。 */
+const PLUGIN_STORAGE_CANDIDATES = ['noahPlugins', 'local:noahPlugins']
+
+function pluginRecords(store) {
+  for (const key of PLUGIN_STORAGE_CANDIDATES) {
+    const records = store?.[key]?.records
+    if (records) return records
+  }
+  return {}
+}
 const UNDO_SECONDS = [3, 5, 10]
 /** 与 manifest.default_locale 一致；en 用于英文界面实测。 */
 const LOCALES = ['zh_CN', 'en']
@@ -139,6 +150,7 @@ const READ_OPTIONS = `(() => ({
   hasGreetingName: Boolean(document.querySelector('#greeting-name')),
   hasUndoSegment: Boolean(document.querySelector('#undo-seconds')),
   version: document.querySelector('#version')?.textContent?.trim() ?? null,
+  installedCount: document.querySelector('#installed-count')?.textContent?.trim() ?? null,
   theme: document.querySelector('#theme')?.dataset?.value ?? null,
   enabled: document.querySelector('#enabled')?.checked ?? null,
   undoSeconds: document.querySelector('#undo-seconds input:checked')?.value ?? null,
@@ -172,9 +184,28 @@ const READ_MARKET = `(() => {
     dots: dots.length,
     activeDot: dots.findIndex((node) => node.classList.contains('market__dot--active')),
     empty: document.querySelector('.market__empty')?.textContent?.trim() ?? null,
+    notice: document.querySelector('.market__notice')?.textContent?.trim() ?? null,
     activeTab: document.querySelector('.market__tab--active')?.textContent?.trim() ?? null,
     sectionIds: [...document.querySelectorAll('.market__section')].map((node) =>
       node.dataset.section,
+    ),
+    cardStates: [...document.querySelectorAll('.ext-card')].map((node) => node.dataset.state),
+    badges: [...document.querySelectorAll('.market__badge')].map((node) =>
+      node.textContent.trim(),
+    ),
+    filterInstalled: document.querySelector('.market__filter-installed')?.textContent?.trim() ?? null,
+    filterOn: Boolean(document.querySelector('.market__filter-installed--on')),
+    detailOpen: Boolean(document.querySelector('.market__detail')),
+    detailName: document.querySelector('.market__detail-name')?.textContent?.trim() ?? null,
+    detailVersion: document.querySelector('.market__detail-fact dd')?.textContent?.trim() ?? null,
+    detailAction: document.querySelector('.market__detail-action')?.textContent?.trim() ?? null,
+    detailActionKind:
+      document.querySelector('.market__detail-action')?.dataset?.action ?? null,
+    detailCaps: [...document.querySelectorAll('.market__detail-capability')].map(
+      (node) => node.dataset.kind,
+    ),
+    detailPerms: [...document.querySelectorAll('.market__detail-permission')].map((node) =>
+      node.textContent.trim(),
     ),
   }
 })()`
@@ -266,8 +297,44 @@ const RESTORE = (payload) => `(async () => {
   const payload = ${JSON.stringify(payload)}
   await chrome.storage.local.remove(${JSON.stringify(STORAGE_KEY_CANDIDATES)})
   await chrome.storage.local.remove(${JSON.stringify(LEGACY_KEY)})
+  await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)})
   if (payload) await chrome.storage.local.set(payload)
   return payload ? 'restored' : 'cleared'
+})()`
+
+const CLICK_CARD = (index) => `(() => {
+  const el = document.querySelectorAll('.ext-card')[${index}]
+  if (!el) throw new Error('未找到市场卡片')
+  el.click()
+  return true
+})()`
+
+const CLICK_DETAIL_ACTION = `(() => {
+  const el = document.querySelector('.market__detail-action')
+  if (!el) throw new Error('未找到详情主按钮')
+  el.click()
+  return el.dataset.action
+})()`
+
+const CLICK_UNINSTALL = `(() => {
+  const el = document.querySelector('.market__detail-action[data-action="uninstall"]')
+  if (!el) throw new Error('未找到卸载按钮')
+  el.click()
+  return true
+})()`
+
+const CLICK_FILTER_INSTALLED = `(() => {
+  const el = document.querySelector('.market__filter-installed')
+  if (!el) throw new Error('未找到已安装筛选按钮')
+  el.click()
+  return true
+})()`
+
+const CLOSE_DETAIL = `(() => {
+  const el = document.querySelector('.market__detail-close')
+  if (!el) throw new Error('未找到详情关闭按钮')
+  el.click()
+  return true
 })()`
 
 async function evaluate(client, sessionId, expression) {
@@ -574,8 +641,17 @@ async function main() {
       'options 头部 hero 与行图标齐备',
       options.hasHero === true &&
         options.heroButton === textOf(text, 'marketName') &&
-        options.rowIcons === 8,
+        options.rowIcons === 9,
       `hero=${options.hasHero} button=${JSON.stringify(options.heroButton)} icons=${options.rowIcons}`,
+    )
+    // 计数期望值取存储里的真实记录数，profile 复用时也不会因残留记录误报
+    const pluginsBeforeMarket = await run(optionsPage.sessionId, READ_STORAGE)
+    const pluginInstalledCount = Object.keys(pluginRecords(pluginsBeforeMarket)).length
+    record(
+      'options 已安装计数从 plugins/get 派生',
+      options.installedCount ===
+        textOf(text, 'optionsInstalledCount').replace('{count}', String(pluginInstalledCount)),
+      `count=${JSON.stringify(options.installedCount)} 期望=${pluginInstalledCount}`,
     )
     record(
       'options 页与 popup 共享同一份设置',
@@ -604,6 +680,13 @@ async function main() {
 
     // 插件市场页（独立整页入口 market.html）
     marketPage = await openPage(client, loaded.id, 'market.html')
+    // 市场段以「没有安装记录」为基线：先清插件键，避免复用 profile 时残留记录让角标断言误判
+    await run(
+      marketPage.sessionId,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}); return true })()`,
+    )
+    await client.send('Page.reload', {}, marketPage.sessionId)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
     const market = await run(marketPage.sessionId, READ_MARKET)
     const marketTabs = [
       textOf(text, 'marketTabDiscover'),
@@ -623,11 +706,14 @@ async function main() {
         market.activeDot === 0 &&
         market.slideTitles.length === 5 &&
         market.shortcutTitles.length === 3 &&
-        market.gridSizes.join(',') === '4,4' &&
-        market.cardNames.length === 8 &&
-        market.cardSubs.length === 8 &&
-        market.cardSubs.every((sub) => sub.includes(usersSuffix)),
-      `brand=${JSON.stringify(market.brand)} dots=${market.dots}/${market.activeDot} slides=${market.slideTitles.length} shortcuts=${market.shortcutTitles.length} grids=${JSON.stringify(market.gridSizes)}`,
+        market.gridSizes.join(',') === '8,4' &&
+        market.cardNames.length === 12 &&
+        market.cardSubs.length === 12 &&
+        market.cardSubs.every((sub) => sub.includes(usersSuffix)) &&
+        // 全新 profile 没有安装记录：卡片状态全是 available，也没有角标
+        market.cardStates.every((state) => state === 'available') &&
+        market.badges.length === 0,
+      `brand=${JSON.stringify(market.brand)} dots=${market.dots}/${market.activeDot} slides=${market.slideTitles.length} shortcuts=${market.shortcutTitles.length} grids=${JSON.stringify(market.gridSizes)} states=${market.cardStates.length} badges=${market.badges.length} notice=${JSON.stringify(market.notice)}`,
     )
     record(
       'market 文案取自当前 locale',
@@ -650,13 +736,13 @@ async function main() {
 
     record(
       'market 导航切换分组生效',
-      marketExtensions.gridSizes.join(',') === '4' &&
+      marketExtensions.gridSizes.join(',') === '8' &&
         marketExtensions.sectionIds.join(',') === 'extensions' &&
         marketExtensions.activeTab === marketTabs[1] &&
         marketThemes.gridSizes.join(',') === '4' &&
         marketThemes.sectionIds.join(',') === 'themes' &&
         marketThemes.activeTab === marketTabs[2] &&
-        marketBack.gridSizes.join(',') === '4,4' &&
+        marketBack.gridSizes.join(',') === '8,4' &&
         marketBack.activeTab === marketTabs[0],
       `extensions=${JSON.stringify(marketExtensions.gridSizes)}/${marketExtensions.sectionIds} themes=${JSON.stringify(marketThemes.gridSizes)}/${marketThemes.sectionIds} back=${JSON.stringify(marketBack.gridSizes)}`,
     )
@@ -675,14 +761,113 @@ async function main() {
     record(
       'market 搜索过滤与空态',
       marketHit.cardNames.length > 0 &&
-        marketHit.cardNames.length < 8 &&
-        marketHit.cardNames.every((name) => name.includes(hitNeedle)) &&
+        marketHit.cardNames.length < 12 &&
+        // 搜索覆盖名称、作者与双语简介，命中集合里必须包含被搜的那张卡
+        marketHit.cardNames.includes(market.cardNames[0]) &&
         marketNoHit.cardNames.length === 0 &&
         marketNoHit.empty === textOf(text, 'marketEmpty') &&
-        marketReset.cardNames.length === 8 &&
+        marketReset.cardNames.length === 12 &&
         marketReset.empty === null,
-      `hit=${JSON.stringify(hitNeedle)}→${marketHit.cardNames.length} noHit=${marketNoHit.cardNames.length}/${JSON.stringify(marketNoHit.empty)} reset=${marketReset.cardNames.length}`,
+      `hit=${JSON.stringify(hitNeedle)}→${marketHit.cardNames.length}(${JSON.stringify(marketHit.cardNames)}) noHit=${marketNoHit.cardNames.length}/${JSON.stringify(marketNoHit.empty)} reset=${marketReset.cardNames.length}`,
     )
+
+    // M5-3：卡片 → 详情抽屉 → 安装 / 停用 / 卸载 的完整回路（首张卡是 reader-pro，带三类能力与 host:all 权限）
+    await run(marketPage.sessionId, CLICK_CARD(0))
+    await sleep(250)
+    const detailOpened = await run(marketPage.sessionId, READ_MARKET)
+
+    record(
+      'market 点卡片打开详情抽屉',
+      detailOpened.detailOpen === true &&
+        detailOpened.detailName === market.cardNames[0] &&
+        detailOpened.detailActionKind === 'install' &&
+        detailOpened.detailAction === textOf(text, 'marketActionInstall') &&
+        /^v\d+\.\d+\.\d+$/.test(detailOpened.detailVersion ?? ''),
+      `open=${detailOpened.detailOpen} name=${JSON.stringify(detailOpened.detailName)} action=${JSON.stringify(detailOpened.detailAction)}/${detailOpened.detailActionKind} version=${JSON.stringify(detailOpened.detailVersion)}`,
+    )
+    record(
+      'market 详情列出能力与权限',
+      detailOpened.detailCaps.join(',') === 'command,widget,inject' &&
+        detailOpened.detailPerms.length === 1 &&
+        detailOpened.detailPerms[0] === textOf(text, 'marketPermissionHostAll'),
+      `caps=${JSON.stringify(detailOpened.detailCaps)} perms=${JSON.stringify(detailOpened.detailPerms)}`,
+    )
+
+    await run(marketPage.sessionId, CLICK_DETAIL_ACTION)
+    await sleep(350)
+    const afterInstall = await run(marketPage.sessionId, READ_MARKET)
+    const afterInstallStore = await run(marketPage.sessionId, READ_STORAGE)
+    const installedIds = Object.keys(pluginRecords(afterInstallStore))
+
+    record(
+      'market 安装后角标与主按钮翻转',
+      afterInstall.badges.length === 1 &&
+        afterInstall.badges[0] === textOf(text, 'marketBadgeInstalled') &&
+        afterInstall.detailActionKind === 'disable' &&
+        afterInstall.detailAction === textOf(text, 'marketActionDisable') &&
+        afterInstall.cardStates[0] === 'enabled' &&
+        installedIds.join(',') === 'noah.ext.reader-pro',
+      `badges=${JSON.stringify(afterInstall.badges)} action=${afterInstall.detailActionKind} state=${afterInstall.cardStates[0]} records=${JSON.stringify(installedIds)}`,
+    )
+
+    await run(marketPage.sessionId, CLICK_DETAIL_ACTION)
+    await sleep(350)
+    const afterDisable = await run(marketPage.sessionId, READ_MARKET)
+
+    await run(marketPage.sessionId, CLICK_UNINSTALL)
+    await sleep(350)
+    const afterUninstall = await run(marketPage.sessionId, READ_MARKET)
+    const afterUninstallStore = await run(marketPage.sessionId, READ_STORAGE)
+
+    record(
+      'market 停用与卸载回落到可安装态',
+      afterDisable.badges[0] === textOf(text, 'marketBadgeDisabled') &&
+        afterDisable.detailActionKind === 'enable' &&
+        afterUninstall.badges.length === 0 &&
+        afterUninstall.detailActionKind === 'install' &&
+        afterUninstall.cardStates[0] === 'available' &&
+        Object.keys(pluginRecords(afterUninstallStore)).length === 0,
+      `disable=${JSON.stringify(afterDisable.badges)}/${afterDisable.detailActionKind} uninstall=${JSON.stringify(afterUninstall.badges)}/${afterUninstall.detailActionKind}`,
+    )
+
+    await run(marketPage.sessionId, CLOSE_DETAIL)
+    await sleep(200)
+
+    // 「只看已安装」：装一个后筛选命中 1 张，空态文案换成 installedEmpty，再关掉筛选回到全量
+    await run(marketPage.sessionId, CLICK_CARD(1))
+    await sleep(200)
+    await run(marketPage.sessionId, CLICK_DETAIL_ACTION)
+    await sleep(350)
+    await run(marketPage.sessionId, CLOSE_DETAIL)
+    await sleep(200)
+    await run(marketPage.sessionId, CLICK_FILTER_INSTALLED)
+    await sleep(250)
+    const marketInstalledOnly = await run(marketPage.sessionId, READ_MARKET)
+
+    await run(marketPage.sessionId, CLICK_CARD(0))
+    await sleep(200)
+    await run(marketPage.sessionId, CLICK_UNINSTALL)
+    await sleep(350)
+    await run(marketPage.sessionId, CLOSE_DETAIL)
+    await sleep(200)
+    const marketInstalledEmpty = await run(marketPage.sessionId, READ_MARKET)
+
+    await run(marketPage.sessionId, CLICK_FILTER_INSTALLED)
+    await sleep(250)
+    const marketUnfiltered = await run(marketPage.sessionId, READ_MARKET)
+
+    record(
+      'market 只看已安装筛选与空态',
+      marketInstalledOnly.filterOn === true &&
+        marketInstalledOnly.cardNames.length === 1 &&
+        marketInstalledOnly.cardNames[0] === market.cardNames[1] &&
+        marketInstalledEmpty.empty === textOf(text, 'marketInstalledEmpty') &&
+        marketUnfiltered.filterOn === false &&
+        marketUnfiltered.cardNames.length === 12,
+      `only=${marketInstalledOnly.cardNames.length}/${marketInstalledOnly.filterOn} empty=${JSON.stringify(marketInstalledEmpty.empty)} back=${marketUnfiltered.cardNames.length}/${marketUnfiltered.filterOn}`,
+    )
+
+    // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 
     // 新标签页（chrome_url_overrides.newtab → newtab.html）：菜单栏 + 小组件 + 程序坞 + 聚焦 / 启动台
     newtabPage = await openPage(client, loaded.id, 'newtab.html')
