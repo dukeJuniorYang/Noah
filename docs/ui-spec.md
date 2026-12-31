@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.3，2026-12-31 接入 i18n（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）后重跑 gate 与真机 20/20（中文、英文各一轮）。v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
+> 状态：v1.4，2026-12-31 popup 改为「个人资料面板」版式（居中圆形徽标卡 + 图标列表行 + 底部状态条）后重跑 gate 与真机 20/20（中文、英文各一轮）。v1.3 为 i18n 接入（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）；v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -20,7 +20,7 @@
 
 | 入口 | 心智定位 | 内容 | 打开方式 |
 | --- | --- | --- | --- |
-| popup | 一眼看清状态、两步改最常用项 | 品牌 + 问候、启用开关、主题分段、更多设置、撤销条 | 点击工具栏图标 |
+| popup | 一眼看清状态、两步改最常用项 | 居中徽标 + 品牌 + 问候 + 更多设置（头部卡）、启用开关与主题分段（图标行）、撤销条 | 点击工具栏图标 |
 | options | 完整设置 | 通用 / 个性化 / 撤销窗口 / 关于 四组 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
 | 右键菜单 | 不打开界面也能改 | 启用（勾选）、主题（子菜单单选）、打开设置 | 工具栏图标右键、页面任意处右键 |
 
@@ -34,6 +34,7 @@
 | --- | --- | --- | --- |
 | `--noah-bg` | `#1e1e1e` | `#ececec` | 窗口底色 |
 | `--noah-surface` | `#2c2c2e` | `#ffffff` | 分组卡片、输入框 |
+| `--noah-surface-sunken` | `#232325` | `#f2f2f7` | 沉入层：popup 头部卡 |
 | `--noah-surface-hover` | `#3a3a3c` | `#f2f2f4` | 浮起层、hover 面 |
 | `--noah-glass` | 白 6% | 黑 4% | 次级填充 |
 | `--noah-glass-hover` | 白 10% | 黑 7% | 次级填充 hover |
@@ -64,7 +65,7 @@
 | `--noah-font-title` / `heading` / `body` / `caption` | 22 / 17 / 13 / 11px | 页标题 / 弹窗问候 / 正文 / 辅助说明 |
 | `--noah-space-1…5` | 4 / 8 / 12 / 16 / 24px | 间距节奏 |
 | 单选按钮 | 14px | 系统 radio 直径 |
-| 应用图标（界面内） | popup 32px（圆角 7）/ options 48px（圆角 10） | 弹窗徽标与设置页标题徽标 |
+| 应用图标（界面内） | popup 64px（圆形头像位，内留 5px surface 环）/ options 48px（圆角 10） | 弹窗徽标与设置页标题徽标 |
 | `--noah-shadow-card` | 暗 `0 1px 3px rgba(0,0,0,.4)` / 亮 `0 1px 2px rgba(0,0,0,.06)` | 分组卡片弱阴影 |
 | `--noah-shadow-control` | `0 0 0 .5px` 描边 + 1–2px 投影 | 分段选中段、开关滑块 |
 | `--noah-focus-ring` | `0 0 0 3px` 蓝 35% | 键盘焦点环（替代 outline） |
@@ -91,11 +92,13 @@
 
 ### 4.1 popup（`src/entrypoints/popup/`）
 
-结构自上而下：
+结构自上而下（版式参照 macOS / Edge 的「个人资料面板」：居中头像卡 + 图标列表行）：
 
-1. **hero**：32px 应用图标（`icon-128.png`，圆角 7）+ 竖排「`NOAH` 小标签（11px，全大写，secondary）」与 `#greeting` 问候（17px/600；`greetingEnabled = false` 时显示「问候已关闭」）；无渐变，纯文本层级。
-2. **card**：`启用 Noah` 行（右侧 `ToggleSwitch`）、`主题` 行（右侧三段 `ThemeSegmented`）；卡片 10px 圆角、行间 1px `separatorColor` 分隔、行最小高 36px。
-3. **footer**：`更多设置` 文字按钮（`browser.runtime.openOptionsPage()`，13px 系统蓝）+ `UndoBar`。
+1. **hero（沉入层卡片，`--noah-surface-sunken`，10px 圆角，16px 内边距，居中）**：64px 圆形应用图标（`icon-128.png` 裁圆 + 5px `--noah-surface` 圆环 + 0.5px 描边）→ 品牌名 `Noah`（17px/600）→ `#greeting` 问候（13px，secondary，最多两行）→ `更多设置` 文字按钮（13px 系统蓝，居中，`browser.runtime.openOptionsPage()`）。
+2. **card（`--noah-surface`，10px 圆角，16px 左右内边距）**：两行 18px 线性图标 + 13px 标签 + 右侧控件 —— `启用 Noah` 行（`ToggleSwitch`）与 `主题` 行（三段 `ThemeSegmented`）；行高 40px、行间 1px `separatorColor`。
+3. **footer**：`UndoBar`（`#status` 11px secondary + `#undo` 22px push button）。
+
+参考图里的「主按钮 + Or + 双次按钮」是登录场景的 CTA，Noah popup 没有等价动作（主操作是开关与主题），因此只保留一处蓝色强调：`更多设置` 文字链；开关与分段仍是系统控件语义。
 
 交互规则：
 
@@ -184,6 +187,8 @@
 | 选择器 | 页面 | 元素 | 断言用途 |
 | --- | --- | --- | --- |
 | `.popup__brand` | popup | 品牌字 `Noah` | 界面已渲染 |
+| `.popup__label` | popup | 两行设置的标签（顺序固定：启用 → 主题） | 文案取自当前 locale（与 `popupToggle` / `popupTheme` 比对） |
+| `.popup__link` | popup | 「更多设置」入口（现位于头部卡内） | 文案取自当前 locale（与 `popupMore` 比对） |
 | `#greeting` | popup | 问候文本 | 文案随设置变化、不被其他 patch 清空 |
 | `#enabled` | popup / options | `input[type=checkbox]`（`ToggleSwitch` 透传 id 到内部 input） | 读 `.checked`、`click()` 切换 |
 | `#theme` | popup / options | 分段容器，`data-value` = 当前值 | 读 `dataset.value`；子按钮 `[data-mode="auto|light|dark"]` 可点 |
@@ -236,7 +241,7 @@
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
 | 单测 | `npm test` | 43 例（settings 17、storage 7、greeting 6、copy 6、protocol 5、env 2） |
 | 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 20/20、20/20（Edge 159 / 4402.78） |
-| 产物 | `.output/chrome-mv3` | 128 kB（图标 13 kB + 两套 `_locales` 5.8 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
+| 产物 | `.output/chrome-mv3` | 129 kB（图标 13 kB + 两套 `_locales` 5.8 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
 
 真机 20 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、popup/options 同源、options 改时长即存、旧键清理、存储复原。
 
