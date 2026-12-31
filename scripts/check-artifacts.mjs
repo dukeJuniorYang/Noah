@@ -18,14 +18,25 @@ import { join, resolve } from 'node:path'
 const ROOT = resolve(import.meta.dirname, '..')
 const DEFAULT_OUTPUT = '.output'
 
-/** 与 `wxt.config.ts` 的 permissions 保持一致的权威集合；多一个或少一个都算回归。 */
-const EXPECTED_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
 /**
- * 一期插件体系不放开注入能力，因此 manifest 里不该出现这些键：
- * `scripting` / host 权限 / 静态 content_scripts。M5-6 落地时再同步改这里与 EXPECTED_PERMISSIONS。
+ * 权限门控：权限集合不是写死的，而是「基础集合 + 已开门的能力所需权限」。
+ *
+ * 现在只有 `inject` 一件事需要额外权限，所以只有一道门。门关着时它的权限与 host 声明
+ * 一律禁止出现在产物里；M5-6 落地时把 `inject` 翻成 `true` 即可，断言会自动由
+ * 「禁 scripting」变成「必须有 scripting + optional_host_permissions 恰为 <all_urls>」。
  */
-const FORBIDDEN_MANIFEST_KEYS = ['host_permissions', 'optional_host_permissions', 'content_scripts']
-const FORBIDDEN_PERMISSIONS = ['scripting']
+const PLUGIN_ABILITY_GATES = { inject: false }
+/** 基础权限：与 `wxt.config.ts` 一致，与插件能力无关，加减都要单独说明。 */
+const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
+/** 受门控的 manifest 权限 → 开启它的能力。 */
+const GATED_PERMISSIONS = { scripting: 'inject' }
+/**
+ * 永远禁止的 manifest 键：静态 `content_scripts`（无法按启用态注销）与必授 `host_permissions`
+ * （插件一律走 optional 授权）。`optional_host_permissions` 受 inject 门控，不在此列。
+ */
+const FORBIDDEN_MANIFEST_KEYS = ['host_permissions', 'content_scripts']
+/** inject 门打开时，optional host 只允许这一个值：更细的域名声明要等真的有多站点分发场景。 */
+const OPTIONAL_HOST_ALLOWLIST = ['<all_urls>']
 /**
  * 插件清单随包内联进 `background.js`（产物里没有独立 JSON 文件），所以按内容探测：
  * 命中这些 id 说明清单确实进了产物，而不是只存在于源码。
@@ -38,10 +49,19 @@ const LOCALE_DEFAULT = 'zh_CN'
 const ICON_FILE_LIMIT_KB = 10
 /** 五张图标合计上限（manifest 图标整体预算）。 */
 const ICON_TOTAL_LIMIT_KB = 50
-/** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 74 kB）。 */
+/** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 75 kB）。 */
 const LARGEST_FILE_LIMIT_KB = 100
-/** 包体总体积上限：当前 chrome-mv3 约 217 kB（含随包插件清单 ~8 kB 与注入样式资源 ~1.3 kB）。 */
-const TOTAL_SIZE_LIMIT_KB = 240
+/** 包体总体积上限：当前 chrome-mv3 约 233.6 kB（含随包插件清单 ~8 kB 与注入样式资源 ~1.3 kB）。 */
+const TOTAL_SIZE_LIMIT_KB = 260
+/** 增长预算：相对已交付基线的增量上限，防「每轮涨一点」的无意识膨胀。 */
+const TOTAL_BASELINE_KB = 233.6
+const TOTAL_GROWTH_LIMIT_KB = 16
+/** 各切片的包体预算（软预算，超出即报告里点名，便于定位是哪一层吃掉了增长）。 */
+const TOTAL_SLICE_BUDGET_KB = {
+  'M5-4 主题 + 命令': 6,
+  'M5-5 小组件': 6,
+  'M5-6 注入': 4,
+}
 /** zip 体积上限：当前 chrome zip 约 68 kB（含双语文案表）。 */
 const ZIP_LIMIT_KB = 100
 
@@ -213,20 +233,52 @@ function checkManifest(bundleDir, target, pkg, report) {
     `实际 ${manifest.default_locale}`,
   )
 
+  // 权限集合 = 基础权限 + 已开门能力所需的权限（门关着就一项都不许多）
+  const openGates = Object.entries(GATED_PERMISSIONS)
+    .filter(([, gate]) => PLUGIN_ABILITY_GATES[gate])
+    .map(([permission]) => permission)
+  const expectedPermissions = [...BASE_PERMISSIONS, ...openGates].sort()
   const permissions = [...(manifest.permissions ?? [])].sort()
+
   report.expect(
     scope,
-    permissions.join(',') === [...EXPECTED_PERMISSIONS].sort().join(','),
-    `permissions 恰为 [${EXPECTED_PERMISSIONS.join(', ')}]`,
+    permissions.join(',') === expectedPermissions.join(','),
+    `permissions 恰为 [${expectedPermissions.join(', ')}]`,
     `实际 [${permissions.join(', ') || '空'}]`,
   )
-  for (const permission of FORBIDDEN_PERMISSIONS) {
+
+  for (const [permission, gate] of Object.entries(GATED_PERMISSIONS)) {
+    if (PLUGIN_ABILITY_GATES[gate]) {
+      continue
+    }
+
     report.expect(
       scope,
       !permissions.includes(permission),
-      `不含 ${permission} 权限（一期不放开插件注入）`,
+      `不含 ${permission} 权限（${gate} 门未开）`,
     )
   }
+
+  // 门开着时，脚本注入也必须带上 optional host，否则等于「能注入但没处注入」的半开状态
+  const optionalHosts = manifest.optional_host_permissions
+
+  if (PLUGIN_ABILITY_GATES.inject) {
+    report.expect(
+      scope,
+      Array.isArray(optionalHosts) &&
+        optionalHosts.length === OPTIONAL_HOST_ALLOWLIST.length &&
+        OPTIONAL_HOST_ALLOWLIST.every((host) => optionalHosts.includes(host)),
+      `optional_host_permissions 恰为 [${OPTIONAL_HOST_ALLOWLIST.join(', ')}]（inject 门已开）`,
+      `实际 ${JSON.stringify(optionalHosts)}`,
+    )
+  } else {
+    report.expect(
+      scope,
+      optionalHosts === undefined,
+      '不含 optional_host_permissions（inject 门未开）',
+    )
+  }
+
   for (const key of FORBIDDEN_MANIFEST_KEYS) {
     report.expect(scope, manifest[key] === undefined, `不含 ${key}`)
   }
@@ -334,7 +386,18 @@ function checkSize(bundleDir, scope, report) {
   report.expect(
     scope,
     toKb(total) <= TOTAL_SIZE_LIMIT_KB,
-    `包体合计 ${toKb(total)} kB ≤ ${TOTAL_SIZE_LIMIT_KB} kB（${files.length} 个文件）`,
+    `包体合计 ${toKb(total)} kB ≤ ${TOTAL_SIZE_LIMIT_KB} kB（${files.length} 个文件，余量 ${Math.round((TOTAL_SIZE_LIMIT_KB - toKb(total)) * 100) / 100} kB）`,
+  )
+
+  // 增长预算：不只看「是否超上限」，还看「相对已交付基线涨了多少」——
+  // 否则每次切片都只涨一点点，上限永远够用，膨胀就没人拦。
+  const growth = Math.round((toKb(total) - TOTAL_BASELINE_KB) * 100) / 100
+  const sliceTotal = Object.values(TOTAL_SLICE_BUDGET_KB).reduce((sum, kb) => sum + kb, 0)
+
+  report.expect(
+    scope,
+    growth <= TOTAL_GROWTH_LIMIT_KB,
+    `相对基线 ${TOTAL_BASELINE_KB} kB 增长 ${growth} kB ≤ ${TOTAL_GROWTH_LIMIT_KB} kB（切片预算合计 ${sliceTotal} kB）`,
   )
 }
 
