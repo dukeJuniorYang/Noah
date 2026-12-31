@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- ESLint 未接 WXT 的自动导入全局：`.vue` 里免 import 的 `ref` / `computed` 会被判 `no-undef`，而 `vue-tsc` 同时通过，两层判定不一致。现于 `eslint.config.js` 引入 `.wxt/eslint-auto-imports.mjs`，探针实测转为干净。
+
 ### Added
 
 - 界面层采用 Vue 3.5（`@wxt-dev/module-vue`）：popup 改为 `App.vue`（`<script setup lang="ts">`），`main.ts` 只做挂载；保留 `#greeting` / `#enabled` / `#theme` / `#status` 四个 id，真机验证脚本无需改动，Vue 版实测 10/10 通过。

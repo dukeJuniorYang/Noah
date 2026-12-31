@@ -54,6 +54,8 @@ npm run test
 
 门禁口径：格式 → 静态 → 类型 → 单测。CI 复跑同一入口，不另写判断。
 
+`lint` 依赖 `wxt prepare` 生成的 `.wxt/eslint-auto-imports.mjs`（WXT 自动导入的全局声明：`browser`、`defineBackground`、Vue 的 `ref` / `computed` 等）。首次拉仓库先 `npm install`（会触发 `prepare`），否则 lint 会因缺这个文件直接失败——这也是 CI 在 `npm ci` 之后显式再跑一次 `npm run prepare` 的原因。
+
 ## 真机验证
 
 单测只覆盖纯函数与替身，设置链路还要在真实扩展环境跑一遍。先构建，再带调试端口启动浏览器，最后跑脚本：

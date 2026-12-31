@@ -2,10 +2,15 @@ import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
+// WXT 生成的自动导入全局（browser / defineBackground / ref / computed 等）。
+// 由 `wxt prepare` 产出，未 prepare 时该文件不存在，lint 会直接报错——所以门禁前必须先 prepare。
+import autoImports from './.wxt/eslint-auto-imports.mjs'
+
 export default tseslint.config(
   {
     ignores: ['node_modules/**', '.output/**', '.wxt/**', 'dist/**', 'coverage/**'],
   },
+  autoImports,
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/essential'],

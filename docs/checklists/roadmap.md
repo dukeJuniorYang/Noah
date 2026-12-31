@@ -35,7 +35,7 @@
 | N-02 | 纯函数层基线与单测：`src/core/greeting.ts` | N-01 | `buildGreeting` 3 个用例通过 | 完成 |
 | N-05 | 框架分层：`src/core`（设置模型 / 消息协议）+ `src/runtime`（storage / messaging 适配）+ 入口接线 | N-01 | 分层边界规则拦住宿主依赖；18 个单测全绿；构建 5.52 kB | 完成 |
 | N-06 | 真机验证脚本：CDP 装载扩展 + popup 链路断言 + 存储快照复原 | N-05 | `npm run verify:extension` 10/10 项通过，可重复执行且不改动环境 | 完成 |
-| N-07 | 界面层接 Vue 3：`@wxt-dev/module-vue` + `App.vue`，门禁换 `vue-tsc` 与 `eslint-plugin-vue` | N-05 | `npm run gate` 全绿；真机验证 10/10 通过；`core` 仍禁 `vue` 导入 | 完成 |
+| N-07 | 界面层接 Vue 3：`@wxt-dev/module-vue` + `App.vue`，门禁换 `vue-tsc` 与 `eslint-plugin-vue`，lint 接 `.wxt/eslint-auto-imports.mjs` | N-05 | `npm run gate` 全绿；真机验证 10/10 通过；`.vue` 内免 import 的 `ref` 不再被判 `no-undef`；`core` 仍禁 `vue` 导入 | 完成 |
 | N-03 | 首个业务切片（待定方向） | M1 | 待切片评审后补验收点 | 未开始 |
 | N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M2 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始 |
 
