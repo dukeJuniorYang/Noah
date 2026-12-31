@@ -141,7 +141,7 @@ Noah/
 | R-09 | dev 一键起 Edge 并装扩展，HMR 可交互验证 | 官方 O11 | M1 | 待办 |
 | R-10 | 存储版本化与键迁移，未来字段演进不丢数据 | 官方 O8 | M2 | 待办 |
 | R-11 | 界面与 manifest 支持多语言，默认中文 | 官方 O13 | M2 | 完成 |
-| R-12 | MV2/MV3 双目标可持续构建且差异可控 | 官方 O12 | M2 | 待办 |
+| R-12 | MV2/MV3 双目标可持续构建且差异可控 | 官方 O12 | M2 | 完成（N-15） |
 | R-13 | 产物尺寸与 manifest 关键字段有断言门禁 | 工程 | M3 | 待办 |
 | R-14 | Firefox sources zip 与商店提交流程就绪 | 官方 O14 | M3 | 待办 |
 | R-15 | 至少一个真实业务能力上线 | 用户 | M4 | 待定 |
@@ -258,7 +258,8 @@ export async function migrateLegacySettings(): Promise<'migrated' | 'noop'> {
 - 权限 `['storage', 'contextMenus']`（2026-12-31 因界面重设计新增 `contextMenus`），新增须在 PR 说明用途（`wxt.config.ts` 已有注释约定）。
 - 设置页以独立标签页打开：在 `src/entrypoints/options/index.html` 写 `<meta name="manifest.open_in_tab" content="true" />`，WXT 据此生成 `options_ui`；直接写在 `wxt.config.ts` 的 `manifest.options_ui` 会被 entrypoint 生成逻辑覆盖。
 - `version` 继续取 `package.json`（0.1.0）；升版只在发布任务里做，日常 PR 不动。
-- manifest 保持静态对象，不提前改成函数（无浏览器分支需求）。
+- manifest 在 N-15 改为函数形式（`({ browser }) => ({...})`）：只有 `browser === 'firefox'` 时才补 `browser_specific_settings.gecko`，chrome 分支不出现该键。固定 gecko id 是必须的——Firefox 临时加载若没有 id，每次给新 UUID，`storage.local` 随之丢失，双目标回归无从谈起。
+- MV2 差异由 WXT 自动转换，实测（2026-12-31）：`background.service_worker` → `background.scripts`、`action` → `browser_action`，`options_ui` 与 `_locales` 原样保留；两目标体积一致（154 kB）。
 
 ### 6.7 开发回路（M1）
 
@@ -289,7 +290,8 @@ export default defineWebExtConfig({
 > **N-21 popup 版式改造已合入（2026-12-31）**：头部改「个人资料面板」式居中圆形徽标卡（64px 徽标 + 17px 标题 + 13px 问候 + 更多设置蓝链），设置区改 18px 图标列表行；稳定 id 与脚本选择器不变，产物 129 kB。
 >
 > **N-22 插件市场整页已合入（2026-12-31）**：新增 `market.html`，版式对齐 Edge 扩展市场首页（sticky 顶栏 + 搜索、横向轮播 hero、三张入口卡、两组四列卡片网格），数据为本地静态橱窗、文案走 `copy.market.*`；设置页「关于」组加「打开插件市场」入口，真机扩到 22/22，产物 150 kB。
-> **N-23 界面收口已合入（2026-12-31）**：四入口版式统一并去掉占位——popup 头部并列「更多设置 · Noah 市场」、options 换沉入层 hero（含市场按钮）且每行加 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索改真实筛选并带空态；真机扩到 26/26、词条 70 条、产物 154 kB。下一步：N-15 多目标入 CI，随后 M3（N-16~N-18）。
+> **N-23 界面收口已合入（2026-12-31）**：四入口版式统一并去掉占位——popup 头部并列「更多设置 · Noah 市场」、options 换沉入层 hero（含市场按钮）且每行加 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索改真实筛选并带空态；真机扩到 26/26、词条 70 条、产物 154 kB。
+> **N-15 多目标固化已合入（2026-12-31）**：manifest 改函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（`noah@futbyte.dev`、`strict_min_version: 115.0`）；`background.ts` 启动日志打出 `browser` / `manifestVersion` 指纹；CI 在 `build` 后追加 `build:firefox` 并各上传一份 artifact（`chrome-mv3` / `firefox-mv2`）。M2 五项至此全部完成，下一步 M3（N-16~N-18）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -307,7 +309,7 @@ export default defineWebExtConfig({
 | N-12 | 存储换官方 API | `runtime/storage.ts` 改 `storage.defineItem('local:noahSettings', { fallback })`；加 `migrateLegacySettings()`；background 启动调用 | 新装写入 `local:noahSettings`；**旧键存在时自动迁移并删除旧键**（fakeBrowser 三例覆盖）；真机验证脚本存储快照仍复原 | N-11 | 完成（随 N-20） |
 | N-13 | i18n 启用 | `default_locale: 'zh_CN'` + `public/_locales/{zh_CN,en}/messages.json`（43 条）；`src/utils/copy.ts` 换成 `t(key)` → `browser.i18n.getMessage` 并回落中文；manifest 走 `__MSG_*`；右键菜单标题改由词条组装；验证脚本按 locale 读期望值 | 中文界面文案与改版前一致；`en-US` 实例下文案变化且 `#theme` 的 `data-value` 仍是 `auto/light/dark`；真机 zh/en 各 20/20（原有 17 项 + i18n 3 项）；单测 43 例（新增 copy 6 例） | N-11 | 完成 |
 | N-14 | 组件拆分与自动导入 | `composables/useSettings.ts`（封装 get/patch + 撤销）、`components/{ToggleSwitch,ThemeSegmented,UndoBar,SettingRow}.vue`；`App.vue` 改为组合使用 | 不再手写 `onMounted` 取数；`gate` 通过；视觉与 id 契约不变 | N-08 | 完成（随 N-20） |
-| N-15 | 多目标固化 | 在 `background.ts` 记录 `import.meta.env.BROWSER/MANIFEST_VERSION`；`build:firefox` 纳入 gate 后的 CI 步骤 | `chrome-mv3` 与 `firefox-mv2` 均构建成功；CI 产出两份 artifact | N-08 | 待办 |
+| N-15 | 多目标固化 | `background.ts` 启动日志打出构建指纹（`import.meta.env.BROWSER` / `MANIFEST_VERSION`）；`wxt.config.ts` 的 manifest 改为函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（固定 id `noah@futbyte.dev`、`strict_min_version: 115.0`）；CI 在 `npm run build` 后追加 `npm run build:firefox`，并分别上传 `chrome-mv3` / `firefox-mv2` 两份 artifact | `.output/chrome-mv3`（MV3，`service_worker`、`action`）与 `.output/firefox-mv2`（MV2，`background.scripts`、`browser_action`、含 gecko id）均构建成功且体积一致；CI 同一 `static gate` job 产出两份 artifact；job 名不变，分支保护 context 不动 | N-08 | 完成 |
 | N-20 | 界面重设计 | popup 重做（32px 图标 + hero + 两项 + 更多设置 + 撤销条）、options 整页四组（48px 图标 + 四卡）、右键菜单（启用/主题/打开设置）、macOS 系统设计令牌与尺寸规范（明暗两套）、五字段设置与撤销窗口 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | N-08 | 完成 |
 | N-21 | popup 版式改造（个人资料面板式） | 头部改居中圆形徽标卡（64px 圆形图标 + 17px 标题 + 13px 问候 + 「更多设置」蓝链），设置区改 18px 线性图标 + 标签 + 右侧控件（行高 40、hairline 分隔），新增令牌 `--noah-surface-sunken` | 稳定 id 与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；`docs/ui-spec.md` v1.4 | N-20 | 完成 |
 | N-22 | 插件市场整页（Edge 扩展市场版式） | 新增 entrypoint `src/entrypoints/market/`（产物 `market.html`）：sticky 顶栏（品牌 + 发现/扩展/主题导航 + 搜索 + 头像）、横向 scroll-snap 轮播 hero（5 卡 + 圆形箭头 + 5 圆点）、三张入口卡、两组四列卡片网格；数据为本地静态橱窗，文案全部走 `copy.market.*`（新增 26 条词条，用户数模板 `{count}`）；options「关于」组加「打开插件市场」入口 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增「market 页渲染完整」「market 文案取自当前 locale」）；原有稳定 id 与 `#theme` 的 `data-value` 不变；`docs/ui-spec.md` v1.5 | N-20 / N-13 | 完成 |

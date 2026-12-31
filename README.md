@@ -32,9 +32,11 @@ npm run dev
 - `npm run dev`：Chromium 开发模式（自动打开浏览器并热更新）
 - `npm run dev:edge`：Edge 开发模式（本机无 Chrome 时用）
 - `npm run dev:firefox`：Firefox 开发模式
-- `npm run build`：生产构建，产物在 `.output/`
+- `npm run build`：生产构建（Chrome/Edge MV3），产物在 `.output/chrome-mv3`
+- `npm run build:firefox`：Firefox 构建（MV2），产物在 `.output/firefox-mv2`，manifest 额外带 `browser_specific_settings.gecko`（固定 id `noah@futbyte.dev`）
 - `npm run zip`：打包可上传的 zip
-- 手动加载：扩展管理页开启开发者模式 → 加载已解压的扩展 → 选择 `.output/chrome-mv3`
+- 手动加载：扩展管理页开启开发者模式 → 加载已解压的扩展 → 选择 `.output/chrome-mv3`（Firefox 用 `about:debugging` → 临时载入 `.output/firefox-mv2/manifest.json`）
+- 两个目标共用同一份源码，业务代码零分叉；后台启动日志会打出 `[Noah] build target browser=… manifest=v…`，用来确认当前跑的是哪份产物
 
 ### Edge 开发回路（本机专用）
 

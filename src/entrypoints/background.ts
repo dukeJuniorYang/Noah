@@ -9,8 +9,21 @@ import { installContextMenus, registerContextMenuHandlers } from '@/runtime/cont
 import { onRequest } from '@/runtime/messaging'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
 
+/**
+ * 构建目标指纹（N-15）：WXT 在构建期注入 `import.meta.env.BROWSER` / `MANIFEST_VERSION`，
+ * 运行时打出来才能在控制台直接分辨「当前跑的是 chrome-mv3 还是 firefox-mv2」。
+ */
+const BUILD_TARGET = {
+  browser: import.meta.env.BROWSER,
+  manifestVersion: Number(import.meta.env.MANIFEST_VERSION),
+} as const
+
 export default defineBackground(() => {
   const settings = createSettingsRepository()
+
+  console.info(
+    `[Noah] build target browser=${BUILD_TARGET.browser} manifest=v${BUILD_TARGET.manifestVersion}`,
+  )
 
   // 启动顺序：先把旧键迁到 `local:noahSettings`，再按真实设置建右键菜单。
   void (async () => {
