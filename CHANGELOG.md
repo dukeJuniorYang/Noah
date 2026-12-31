@@ -6,7 +6,11 @@
 
 ### Added
 
-- 预留：首个业务切片。
+- 框架分层：`src/core`（设置模型、消息协议、结构守卫，零宿主依赖）+ `src/runtime`（settings 仓储与消息通道适配器）+ `entrypoints` 接线。
+- 消息协议三型：`ping` / `settings/get` / `settings/patch`，入站统一校验、出站异常收敛为失败响应。
+- 设置持久化：存储键 `noah:settings`，读写两侧统一归一（主题白名单、名称长度上限、缺省回落）。
+- 分层边界门禁：ESLint `no-restricted-imports` 禁止 `src/core` 依赖 `wxt` / DOM / 适配层。
+- 单测扩到 18 例（设置归一、协议校验、仓储替身、文案生成）。
 
 ## [0.1.0] - 2026-12-31
 
