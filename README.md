@@ -83,7 +83,8 @@ Noah/
 | GitHub | https://github.com/dukeJuniorYang/Noah | 主远端，CI 与 Issue 台账 |
 | Gitee | https://gitee.com/futbyte/Noah | 国内镜像，兜底同步 |
 
-> 两个远端仓库尚未创建；本地仓库未配置 remote，见 `docs/checklists/roadmap.md` 的 M0 收尾项。
+> 两端均为公开仓，默认分支 `main`。日常以 `origin`（GitHub）为准，合入后 `git push gitee main` 同步镜像。
+> 仓库前身 `SyncDock` / `PluginDock` 已于 2026-12-31 删除，沿革与本地镜像位置见 `docs/checklists/roadmap.md` 的「仓库沿革」。
 
 ## 文档索引
 
