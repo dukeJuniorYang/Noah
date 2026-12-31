@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v1.2，2026-12-31 全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）后重跑 gate 与真机 17/17。
+> 状态：v1.3，2026-12-31 接入 i18n（`_locales` 双语 + `browser.i18n` 查表 + manifest `__MSG_*`，默认 `zh_CN`）后重跑 gate 与真机 20/20（中文、英文各一轮）。v1.2 为全面切换到 macOS 系统设计（语义色 + 22px 控件规范 + Apple 图标网格）。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -11,7 +11,7 @@
 | 界面范围 | popup + options 整页 + 右键菜单 | popup 只放高频两项；设置项增长后必须另有整页承接；右键菜单覆盖"不打开弹窗"的快捷改主题诉求 |
 | 视觉风格 | macOS 系统设计语言（系统语义色 + 22px 控件 + Apple 图标网格） | 与浏览器宿主环境（macOS / Windows 的 Edge、Safari 扩展弹窗）观感一致；取 `labelColor` / `separatorColor` / `systemBlue` / `systemRed` 等系统语义色，控件高度 22px、圆角 5/10、正文 13px / 辅助 11px |
 | 保存交互 | 即改即存 + 可撤销 | 无「保存」按钮，降低一次多余点击；撤销窗口兜住误触 |
-| 文案 | 本轮单语中文，集中在 `src/utils/copy.ts` | i18n（N-13）时只换该文件为 `t(key)` 查表，模板与组件零改动 |
+| 文案 | i18n 双语（`zh_CN` 默认 + `en`），词条在 `public/_locales/<locale>/messages.json`，代码经 `src/utils/copy.ts` 的 `t(key)` 查表 | 语言跟随浏览器 UI 语言；模板与组件只认 `copy`，新增语言只加词条不改代码；`default_locale: 'zh_CN'` 保证缺词条时回落中文 |
 | 主题实现 | `html[data-theme]` + `prefers-color-scheme` | 不引入 CSS 框架；`auto` 交给系统媒体查询，两套令牌只写一次 |
 
 明确不做（本轮）：content script、sidepanel、newtab 覆盖、快捷键、通知、任何网络请求。
@@ -199,9 +199,13 @@
 
 ## 8. 文案策略
 
-- 全部中文文案集中在 `src/utils/copy.ts`（`copy.popup.*`、`copy.options.*`、`copy.greeting.*`）。
-- `buildGreeting(name, templates)` 是纯函数：模板由调用方注入（`{name}` 占位），core 不碰 i18n。
-- 右键菜单标题暂留在 `src/runtime/context-menu.ts` 的 `MENU_TITLES`（宿主侧，不参与 Vite 模板），N-13 一并迁到 `browser.i18n`。
+- 文案唯一来源是词条表 `public/_locales/<locale>/messages.json`（当前 `zh_CN` 与 `en`，各 43 条，键集合与占位符必须一致）。
+- 代码侧只经 `src/utils/copy.ts`：`t(key)` 调 `browser.i18n.getMessage`，取不到（单测 fakeBrowser、非扩展上下文、词条缺失）回落内置中文，因此模板与组件不感知语言。
+- 占位符用 `{name}` / `{seconds}` 字面量，由调用方 `replace` 填充；不用 Chrome 的 `$name$` + `placeholders`，避免同一词条在 core 纯函数里二次翻译。
+- `buildGreeting(name, templates)` 仍是纯函数：模板由调用方注入（`copy.greeting.*`），core 不碰 i18n。
+- 右键菜单标题同样走 `copy.menu.*` / `copy.popup.*`（`src/runtime/context-menu.ts` 的 `MENU_TITLES` 由词条组装），菜单结构、`id` 与 `data-mode` 不随语言变化。
+- manifest 的 `name` / `description` 走 `__MSG_extName__` / `__MSG_extDescription__`，`default_locale: 'zh_CN'`。
+- 验证脚本不硬编码任何界面文案：按 `chrome.i18n.getUILanguage()` 选词条表，再用同一份 `messages.json` 里的期望值断言。
 
 ## 9. 落点清单
 
@@ -218,7 +222,9 @@
 | `src/components/UndoBar.vue` | `#status` + `#undo` |
 | `src/components/SettingRow.vue` | options 行布局 |
 | `src/assets/tokens.css` | 明暗两套令牌 |
-| `src/utils/copy.ts` | 中文文案表 |
+| `src/utils/copy.ts` | i18n 查表（`t(key)` + 中文回落），`copy` 为组件/组合式唯一入口 |
+| `public/_locales/zh_CN/messages.json` | 默认语言词条（43 条） |
+| `public/_locales/en/messages.json` | 英文词条（与中文键集合、占位符一一对应） |
 | `src/entrypoints/popup/` | 弹窗页（320px） |
 | `src/entrypoints/options/` | 设置整页（640px，独立标签页） |
 | `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听、协议分发 |
@@ -228,17 +234,20 @@
 | 层 | 命令 | 结果（2026-12-31） |
 | --- | --- | --- |
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
-| 单测 | `npm test` | 37 例（settings 17、storage 7、greeting 6、protocol 5、env 2） |
-| 真机 | `npm run verify:extension` | 17/17（Edge 159 / 4402.78，端口 9333） |
-| 产物 | `.output/chrome-mv3` | 118 kB（图标合计 13 kB），`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
+| 单测 | `npm test` | 43 例（settings 17、storage 7、greeting 6、copy 6、protocol 5、env 2） |
+| 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 20/20、20/20（Edge 159 / 4402.78） |
+| 产物 | `.output/chrome-mv3` | 128 kB（图标 13 kB + 两套 `_locales` 5.8 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` |
 
-真机 17 项覆盖：新界面结构、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、popup/options 同源、options 改时长即存、旧键清理、存储复原。
+真机 20 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、popup/options 同源、options 改时长即存、旧键清理、存储复原。
+
+语言切换的实际口径（2026-12-31 实测）：同一份产物在 `zh-CN` 与 `en-US` 两个 Edge 实例下，界面文案由「启用 Noah / 主题 / 更多设置 / 已保存 / 已撤销 / 你好，Noah / Noah 设置」变为「Enable Noah / Theme / More settings / Saved / Undone / Hello, Noah / Noah Settings」，而 20 项断言全部通过、`#theme` 的 `data-value`（`auto`/`light`/`dark`）与所有稳定 id 不变。
 
 ## 11. 未做与后续
 
 | 项 | 说明 | 归属 |
 | --- | --- | --- |
-| i18n | `copy.ts` 换成 `browser.i18n` 查表；`_locales` 两套；manifest 走 `__MSG_*` | N-13 |
+| 更多语言 | 当前只有 `zh_CN` / `en`；新增语言只需加 `public/_locales/<locale>/messages.json`（键集合一致）+ 真机跑一轮该语言 | 按需 |
+| `action.default_title` | 仍是 WXT 由 entrypoint 生成的 `Noah`，未接 `__MSG_*`（品牌名两语同形，暂不影响） | 观察项 |
 | 主题 system 监听 | `auto` 已能跟随 `prefers-color-scheme`，但扩展内不监听变化事件（浏览器渲染时自然更新） | 观察项 |
 | 快捷键 | 未加 `commands`，避免新增权限与冲突 | 业务切片定后在 N-19 |
 | 右键菜单真机断言 | CDP 无法列菜单项，当前靠 background 启动无异常 + 人工目视 | R2 真机目视 |

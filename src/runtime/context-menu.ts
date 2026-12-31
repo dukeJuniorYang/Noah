@@ -1,4 +1,5 @@
 import { applySettingsPatch, type Settings } from '@/core/settings'
+import { copy } from '@/utils/copy'
 
 import type { SettingsRepository } from './storage'
 
@@ -18,13 +19,14 @@ export const CONTEXT_MENU_IDS = {
   options: 'noah:options',
 } as const
 
+/** 菜单标题走 `copy`（即当前 locale 的 messages.json），菜单结构本身与语言无关。 */
 const MENU_TITLES = {
-  toggle: '启用 Noah',
-  theme: '主题',
-  themeAuto: '跟随系统',
-  themeLight: '浅色',
-  themeDark: '深色',
-  options: '打开设置',
+  toggle: copy.menu.toggle,
+  theme: copy.popup.theme,
+  themeAuto: copy.popup.themeAuto,
+  themeLight: copy.popup.themeLight,
+  themeDark: copy.popup.themeDark,
+  options: copy.menu.openOptions,
 } as const
 
 type ContextType = Parameters<typeof browser.contextMenus.create>[0]['contexts']

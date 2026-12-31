@@ -91,8 +91,9 @@ npm run verify:extension
 
 - 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
 - Edge 159 起不再接受 `--load-extension` 侧载，必须带 `--enable-unsafe-extension-debugging`，否则装载会被拒。
-- 断言链（17 项）：popup 新结构 → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整 → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理。
-- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：17/17 项通过`、退出码 0。
+- 断言链（20 项）：双语文案表 key/占位符/译文一致（静态）→ popup 新结构 → popup 文案取自当前 locale → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整 → options 标题取自当前 locale → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理。
+- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：20/20 项通过`、退出码 0。
+- 文案不硬编码：脚本按 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json` 断言，因此英文界面可直接复验 —— 另起一个带 `--lang=en-US` 的实例（端口 9335、profile `%TEMP%\noah-verify-en`）后跑 `node scripts/verify-extension.mjs --port 9335`。
 - 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量；界面 id 契约见 `docs/ui-spec.md` §7。
 - 右键菜单项无法经 CDP 列举，靠 background 启动无异常 + 人工目视（登记在 `docs/ui-spec.md` §11）。
 
@@ -104,11 +105,11 @@ Noah/
 │   ├── entrypoints/        # 扩展入口：background.ts、popup/、options/
 │   ├── components/         # Vue 展示组件：ToggleSwitch / ThemeSegmented / UndoBar / SettingRow
 │   ├── composables/        # useSettings（即改即存 + 撤销）、useThemeMode
-│   ├── utils/              # copy.ts：界面中文文案集中表
+│   ├── utils/              # copy.ts：i18n 查表（t(key) → browser.i18n，缺词条回落中文）
 │   ├── core/               # 纯函数层：设置模型、消息协议、问候、纯数据变换（零宿主依赖）
 │   ├── runtime/            # 适配层：storage / messaging / context-menu，唯一触碰 browser.* 的地方
 │   └── assets/             # tokens.css：明暗两套设计令牌
-├── public/                 # 静态资源（图标、_locales 等，按文件名自动进 manifest）
+├── public/                 # 静态资源（图标、_locales/{zh_CN,en}/messages.json 词条表）
 ├── modules/                # 本地 WXT 模块（预留）
 ├── tests/                  # 单测（外部依赖用 fakeBrowser）
 ├── scripts/                # 真机验证脚本（CDP 装载扩展 + 三入口链路断言）

@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
 | M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 完成（N-08~N-11 全部合入） |
-| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）已合入 | 进行中（N-12 / N-14 完成，N-13 / N-15 待办） |
+| M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）已合入 | 进行中（N-12 / N-13 / N-14 完成，仅 N-15 待办） |
 | M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 未开始 |
 | M4 | 业务能力 | 首个业务切片（N-03） | 方向待定 |
 
@@ -47,7 +47,7 @@
 | N-10 | Edge 开发回路：`web-ext.config.ts`（gitignore）+ `dev:edge` + `dev:browser`（CDP 装载 dev 产物） | N-08 | `dev:edge` 起 dev server；`dev:browser` 装 `.output/edge-mv3-dev` 并打开 popup；改 `App.vue` 后 popup 4 秒内更新（双向验证） | 完成 |
 | N-11 | 单测接官方环境：`WxtVitest()` + `fakeBrowser` | N-07 | 20 例全绿；`@/` 别名与 `import.meta.env.*` 用例通过；手写内存替身已删 | 完成 |
 | N-12 | 存储换官方 API + 键迁移 | N-11 | 写入 `local:noahSettings`；旧键 `noah:settings` 自动迁移并删除（fakeBrowser 7 例覆盖含幂等） | 完成（随 N-20） |
-| N-13 | i18n：`default_locale` + 两套 `messages.json` | N-11 | 中文文案与现状一致；切 en 后文案变化且 `#theme` 的 `data-value` 不变 | 未开始 |
+| N-13 | i18n：`default_locale: 'zh_CN'` + `public/_locales/{zh_CN,en}/messages.json`（各 43 条）+ `copy.ts` 改 `t(key)` 查表 + manifest 走 `__MSG_*` | N-11 | 中文文案与改版前一致；`en-US` 实例下文案变化且 `#theme` 的 `data-value` 仍为 `auto/light/dark`；真机 zh 20/20 与 en 20/20；单测 43 例 | 完成 |
 | N-14 | 组合式函数与组件拆分（`useSettings` + 4 个展示组件 + `useThemeMode`） | N-08 | 不再手写取数与状态；id 契约不变 | 完成（随 N-20） |
 | N-15 | 多目标固化：`import.meta.env` 记录 + Firefox 构建进 CI | N-08 | 两个目标均构建成功；CI 出两份 artifact | 未开始 |
 | N-20 | 界面重设计：popup 重做 + options 整页 + 右键菜单 + macOS 系统设计（语义色/22px 控件/Apple 图标网格）+ 即改即存/撤销 | N-08 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | 完成 |
@@ -74,6 +74,7 @@
 | 2026-12-31 | 界面重设计（N-20）合入 | popup 重做 + options 整页 + 右键菜单，五字段设置、即改即存/撤销；规格见 `docs/ui-spec.md`，gate 绿、37 单测、真机 17/17 |
 | 2026-12-31 | 配色改版（否决深蓝紫） | 改用 Apple keynote 中性黑银 + Apple 蓝（取自 `wanghcongcong-lulu/MacDock` 的 `website/styles.css` 与 `src/app/Theme.cpp`，亮色取 macOS 系统配色）；图标同步重绘为「黑底银 N + 蓝冷光 + 底部光条」；`docs/ui-spec.md` v1.1 |
 | 2026-12-31 | 界面切 macOS 系统设计 | 全部界面改为 macOS 系统语义色（`labelColor` / `separatorColor` / `systemBlue` / `systemRed`）+ 22px 控件规范（开关 38×22、分段选中浅灰、圆角 5/10、正文 13 / 辅助 11、单选 14）+ Apple 图标网格（824/1024、圆角 22.5%）；popup 加 32px、options 加 48px 应用徽标；`docs/ui-spec.md` v1.2 |
+| 2026-12-31 | i18n 落地（N-13） | `default_locale: 'zh_CN'` + `public/_locales/{zh_CN,en}/messages.json`（各 43 条）；`copy.ts` 改 `t(key)` → `browser.i18n.getMessage` 并回落中文；manifest `name`/`description` 走 `__MSG_*`；右键菜单标题由词条组装；验证脚本按 `getUILanguage()` 选词条表；gate 绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB；`docs/ui-spec.md` v1.3 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

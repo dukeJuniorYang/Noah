@@ -32,6 +32,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | --- | --- | --- |
 | 设置模型 | `src/core/settings.ts` | 五字段 `Settings`、`DEFAULT_SETTINGS`、`normalizeSettings`、`applySettingsPatch`、`buildUndoPatch`、`isDefaultSettings` |
 | 问候文案 | `src/core/greeting.ts` | `buildGreeting(name, templates)`：模板由调用方注入，core 不碰 i18n |
+| 界面文案 | `src/utils/copy.ts` + `public/_locales/*/messages.json` | `t(key)` 查 `browser.i18n.getMessage` 并回落中文；`copy.*` 是组件/组合式唯一文案入口；两套词条 key 与占位符必须一致（`tests/copy.test.ts` 守） |
 | 通用守卫 | `src/core/guards.ts` | `isRecord` 等结构判定 |
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
 | 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
@@ -71,7 +72,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 1. 纯决策（校验、归一、状态机）→ `src/core/`，配单测。
 2. 外部依赖（storage、消息、网络、菜单）→ 先定端口接口，再在 `src/runtime/` 写适配器，替身放 `tests/`。
 3. 界面与接线 → `src/entrypoints/`，可用 Vue 组件（`<script setup lang="ts">`），不写业务判断；可复用的展示件与组合式函数分别放 `src/components/`、`src/composables/`。
-4. 界面文案一律进 `src/utils/copy.ts`，不在模板里写中文常量（N-13 只替换该文件）。
+4. 界面文案一律经 `src/utils/copy.ts`（`t(key)` → `browser.i18n.getMessage`，缺词条回落中文）；新增文案要同时在 `public/_locales/{zh_CN,en}/messages.json` 加词条并进 `MESSAGE_KEYS`，不在模板里写中文常量。
 5. 每层改动都要过 `npm run gate`；新增依赖需过许可证口径（宽松许可）。
 
 ## 6. 真机验证
@@ -89,6 +90,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 出站链路 | 页内 `chrome.runtime.sendMessage({ type: 'ping' })` | 收到 `{ ok: true, data: { pong } }` |
 | 写链路 | 点击 `#theme [data-mode="…"]`、`#enabled` | 状态栏「已保存」且存储字段随之变化 |
 | 撤销 | 点 `#undo` | 存储与界面回到改动前的值，状态「已撤销」 |
+| i18n | 读 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json`，断言界面文案取自该表；再静态校验两语 key/占位符/译文一致 | 同一份产物在 `zh-CN` 与 `en-US` 实例下文案变化而结构、`data-value`、稳定 id 不变 |
 | 设置页 | 打开 `options.html`，断言四组控件 + 改撤销时长 | 与 popup 共享同一份设置，改动即时落库 |
 | 迁移 | 读全量 `chrome.storage.local` | `noah:settings` 无残留 |
 | 重开回读 | 关闭目标后重开 popup | 渲染值等于存储值，状态栏无「读取失败」 |

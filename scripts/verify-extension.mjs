@@ -11,9 +11,11 @@
  * 用法：node scripts/verify-extension.mjs [--port 9333] [--extension .output/chrome-mv3]
  * 退出码 0 表示全部断言通过；1 表示有失败项。
  *
- * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写。
+ * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写、
+ * i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
  * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）。
  */
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const DEFAULT_PORT = 9333
@@ -22,6 +24,8 @@ const DEFAULT_EXTENSION = '.output/chrome-mv3'
 const STORAGE_KEY_CANDIDATES = ['noahSettings', 'local:noahSettings']
 const LEGACY_KEY = 'noah:settings'
 const UNDO_SECONDS = [3, 5, 10]
+/** 与 manifest.default_locale 一致；en 用于英文界面实测。 */
+const LOCALES = ['zh_CN', 'en']
 
 function parseArgs(argv) {
   const args = { port: DEFAULT_PORT, extension: DEFAULT_EXTENSION }
@@ -40,6 +44,35 @@ function parseArgs(argv) {
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+
+/** 读取 public/_locales/<locale>/messages.json，作为断言期望文案的唯一来源。 */
+function loadLocales(root) {
+  const table = {}
+  for (const locale of LOCALES) {
+    const file = resolve(root, 'public', '_locales', locale, 'messages.json')
+    table[locale] = JSON.parse(readFileSync(file, 'utf8'))
+  }
+  return table
+}
+
+/** `chrome.i18n.getUILanguage()` → 词条表 locale。 */
+function resolveLocale(uiLanguage) {
+  return String(uiLanguage ?? '')
+    .toLowerCase()
+    .startsWith('zh')
+    ? 'zh_CN'
+    : 'en'
+}
+
+/** 取词条文本；缺失返回空串，便于断言直接失败而不是抛错。 */
+function textOf(table, key) {
+  return table?.[key]?.message ?? ''
+}
+
+/** 词条里的 `{placeholder}` 集合。 */
+function placeholdersOf(message) {
+  return [...String(message).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort()
+}
 
 /** 存储里取设置对象：兼容带前缀与不带前缀两种键名。 */
 function pickSettings(store) {
@@ -85,6 +118,8 @@ function createClient(wsUrl) {
 const READ_POPUP = `(() => ({
   brand: document.querySelector('.popup__brand')?.textContent?.trim() ?? null,
   greeting: document.querySelector('#greeting')?.textContent?.trim() ?? null,
+  labels: [...document.querySelectorAll('.popup__label')].map((node) => node.textContent.trim()),
+  more: document.querySelector('.popup__link')?.textContent?.trim() ?? null,
   enabled: document.querySelector('#enabled')?.checked ?? null,
   theme: document.querySelector('#theme')?.dataset?.value ?? null,
   themeModes: [...document.querySelectorAll('#theme [data-mode]')].map((node) => node.dataset.mode),
@@ -93,6 +128,7 @@ const READ_POPUP = `(() => ({
 }))()`
 
 const READ_OPTIONS = `(() => ({
+  title: document.querySelector('.options__title')?.textContent?.trim() ?? null,
   hasGreetingName: Boolean(document.querySelector('#greeting-name')),
   hasUndoSegment: Boolean(document.querySelector('#undo-seconds')),
   version: document.querySelector('#version')?.textContent?.trim() ?? null,
@@ -104,6 +140,11 @@ const READ_OPTIONS = `(() => ({
 const READ_STORAGE = `(async () => (await chrome.storage.local.get(null)))()`
 
 const PING_BACKGROUND = `(async () => await chrome.runtime.sendMessage({ type: 'ping' }))()`
+
+const READ_UI_LANGUAGE = `(() => ({
+  uiLanguage: chrome.i18n.getUILanguage(),
+  message: chrome.i18n.getMessage('popupToggle'),
+}))()`
 
 const SET_THEME = (value) => `(() => {
   const el = document.querySelector('#theme [data-mode="${value}"]')
@@ -216,6 +257,35 @@ async function loadExtension(client, extensionPath) {
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const extensionPath = resolve(process.cwd(), args.extension)
+  const messages = loadLocales(process.cwd())
+
+  const checks = []
+  const record = (name, passed, detail) => {
+    checks.push({ name, passed, detail })
+    console.log(`${passed ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+  }
+
+  // 静态断言：两套词条表 key 与占位符必须一一对应，且值确实本地化（纯文本 key 除外）
+  const zhKeys = Object.keys(messages.zh_CN).sort()
+  const enKeys = Object.keys(messages.en).sort()
+  const keySame = zhKeys.join(',') === enKeys.join(',')
+  const emptyKeys = zhKeys.filter(
+    (key) => !textOf(messages.zh_CN, key) || !textOf(messages.en, key),
+  )
+  const placeholderSame = zhKeys.filter(
+    (key) =>
+      placeholdersOf(textOf(messages.zh_CN, key)).join(',') !==
+      placeholdersOf(textOf(messages.en, key)).join(','),
+  )
+  // extName 两语同形（品牌名），其余词条必须给出不同译文
+  const untranslated = zhKeys.filter(
+    (key) => key !== 'extName' && textOf(messages.zh_CN, key) === textOf(messages.en, key),
+  )
+  record(
+    '双语文案表 key 一致、占位符一致且已本地化',
+    keySame && emptyKeys.length === 0 && placeholderSame.length === 0 && untranslated.length === 0,
+    `keys=${zhKeys.length} empty=${JSON.stringify(emptyKeys)} placeholderMismatch=${JSON.stringify(placeholderSame)} untranslated=${JSON.stringify(untranslated)}`,
+  )
 
   const versionResponse = await fetch(`http://127.0.0.1:${args.port}/json/version`)
   const version = await versionResponse.json()
@@ -224,12 +294,6 @@ async function main() {
   const client = createClient(version.webSocketDebuggerUrl)
   await client.opened
   const run = (sessionId, expression) => evaluate(client, sessionId, expression)
-
-  const checks = []
-  const record = (name, passed, detail) => {
-    checks.push({ name, passed, detail })
-    console.log(`${passed ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
-  }
 
   let page = null
   let optionsPage = null
@@ -240,6 +304,13 @@ async function main() {
     console.log(`扩展 ID：${loaded.id}（${loaded.mode}）`)
 
     page = await openPage(client, loaded.id, 'popup.html')
+
+    const ui = await run(page.sessionId, READ_UI_LANGUAGE)
+    const locale = resolveLocale(ui.uiLanguage)
+    const text = messages[locale]
+    console.log(
+      `界面语言：${ui.uiLanguage} → 词条表 ${locale}  getMessage('popupToggle')=${JSON.stringify(ui.message)}`,
+    )
 
     const store = await run(page.sessionId, READ_STORAGE)
     snapshot = pickSettings(store)
@@ -254,7 +325,7 @@ async function main() {
 
     record(
       'popup 新界面结构完整',
-      initial.brand === 'Noah' &&
+      initial.brand === textOf(text, 'extName') &&
         Array.isArray(initial.themeModes) &&
         initial.themeModes.join(',') === 'auto,light,dark' &&
         typeof initial.enabled === 'boolean' &&
@@ -262,6 +333,15 @@ async function main() {
         typeof initial.greeting === 'string' &&
         initial.greeting.length > 0,
       `brand=${initial.brand} theme=${initial.theme} modes=${JSON.stringify(initial.themeModes)} status=${JSON.stringify(initial.status)}`,
+    )
+
+    record(
+      'popup 文案取自当前 locale',
+      initial.labels.length === 2 &&
+        initial.labels[0] === textOf(text, 'popupToggle') &&
+        initial.labels[1] === textOf(text, 'popupTheme') &&
+        initial.more === textOf(text, 'popupMore'),
+      `locale=${locale} labels=${JSON.stringify(initial.labels)} more=${JSON.stringify(initial.more)}`,
     )
 
     record(
@@ -288,8 +368,8 @@ async function main() {
 
     record(
       '点主题分段后状态提示已保存',
-      afterThemeDom.status === '已保存',
-      `status=${JSON.stringify(afterThemeDom.status)}`,
+      afterThemeDom.status === textOf(text, 'statusSaved'),
+      `status=${JSON.stringify(afterThemeDom.status)} 期望=${JSON.stringify(textOf(text, 'statusSaved'))}`,
     )
     record(
       '改主题后写入存储且界面同步',
@@ -326,8 +406,8 @@ async function main() {
     )
     record(
       '撤销后状态提示已撤销',
-      typeof afterUndoDom.status === 'string' && afterUndoDom.status.includes('撤销'),
-      `status=${JSON.stringify(afterUndoDom.status)}`,
+      afterUndoDom.status === textOf(text, 'statusUndone'),
+      `status=${JSON.stringify(afterUndoDom.status)} 期望=${JSON.stringify(textOf(text, 'statusUndone'))}`,
     )
 
     // 撤销窗口内连续操作：撤销后立刻再改一次主题，后续断言以落库值为准
@@ -367,7 +447,9 @@ async function main() {
     )
     record(
       '重开 popup 未出现读取失败',
-      typeof reopened.status === 'string' && !reopened.status.startsWith('读取失败'),
+      typeof reopened.status === 'string' &&
+        reopened.status !== textOf(text, 'statusLoadFailed') &&
+        !reopened.status.startsWith(textOf(text, 'statusSaveFailed')),
       `status=${JSON.stringify(reopened.status)}`,
     )
 
@@ -384,6 +466,11 @@ async function main() {
         ['auto', 'light', 'dark'].includes(options.theme) &&
         UNDO_SECONDS.includes(Number(options.undoSeconds)),
       `version=${options.version} theme=${options.theme} undoSeconds=${options.undoSeconds}`,
+    )
+    record(
+      'options 标题取自当前 locale',
+      options.title === textOf(text, 'optionsTitle'),
+      `title=${JSON.stringify(options.title)} 期望=${JSON.stringify(textOf(text, 'optionsTitle'))}`,
     )
     record(
       'options 页与 popup 共享同一份设置',
