@@ -20,7 +20,7 @@
 - [x] GitHub Actions 静态门禁工作流（`.github/workflows/ci.yml`）
 - [x] 创建 GitHub / Gitee 远端仓库并推送 `main`（两端公开，默认分支 `main`，首推 `99720b2`）
 - [x] CI 首跑通过（GitHub Actions `ci` / push main 绿）
-- [ ] 配置 `main` 分支保护：必过 `static gate`、禁强推、禁删默认分支
+- [x] 配置 `main` 分支保护：必过 `static gate`（strict）、禁强推、禁删默认分支、对话解决、含管理员
 - [x] Gitee 镜像同步（`git push gitee main` 已通）
 - [ ] Gitee Go 静态门禁流水线
 - [ ] 远端 Issue 模板、标签体系与 Projects 看板四列
