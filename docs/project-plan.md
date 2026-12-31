@@ -50,6 +50,7 @@ Noah/
 ```
 
 - **未设 `srcDir`**：`src/` 是我们自建目录，不是 WXT 约定目录；官方约定的 `components/`、`composables/`、`hooks/`、`utils/` 一个都没建。
+  → **N-08 已改**：`srcDir: 'src'`，`entrypoints/`、`assets/` 迁入 `src/`，三个约定目录与 `modules/` 已建（详见 §7 M1）。
 - **无 `web-ext.config.ts`**（实测不存在），dev 只能手开浏览器。
 - `public/` 与 `assets/` 只有 `.gitkeep`，**没有任何图标资源**。
 
@@ -279,6 +280,7 @@ export default defineWebExtConfig({
 ## 7. 里程碑与任务台账
 
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
+> **当前进度（2026-12-31）**：M1 的 N-08 已完成并合入（`srcDir: 'src'`、`@/` 别名、约定目录就位）；N-09~N-11 待办。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -363,7 +365,7 @@ npm run build; Get-Content .output\chrome-mv3\manifest.json | Select-String icon
 ```
 
 ```powershell
-# 3. N-08 目录迁移（机械搬运，一次 PR）
+# 3. N-08 目录迁移（已完成，2026-12-31；保留命令以便复核）
 git mv entrypoints src/entrypoints
 git mv assets src/assets
 New-Item -ItemType Directory -Force src\components, src\composables, src\utils, modules | Out-Null
@@ -407,9 +409,9 @@ npm run build; npm run verify:extension
 
 ## 11. 待拍板（3 项）
 
-**11-1 目录方案 A / B**
-- A（推荐）：`srcDir: 'src'`，全部源码收 `src/`，贴官方语义、层次集中；代价是一次机械迁移。
-- B：不加 `srcDir`，`entrypoints/` 留根，`components/composables/utils` 建根，`src/` 只放 core/runtime；零配置、更贴官方默认，但源码分布两处。
+**11-1 目录方案 A / B —— 已拍板：选 A**
+- A（已采用，N-08 落地）：`srcDir: 'src'`，全部源码收 `src/`，贴官方语义、层次集中。
+- B（不再采用，留档）：不加 `srcDir`，`entrypoints/` 留根，`components/composables/utils` 建根，`src/` 只放 core/runtime。
 
 **11-2 i18n 默认语言**：`zh_CN`（推荐，现有文案即中文）还是 `en`（国际化惯例）。选 en 会让当前 popup 中文文案在英文系统变英文，需同步改验证脚本期望。
 

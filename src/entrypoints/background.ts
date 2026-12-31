@@ -3,10 +3,10 @@ import {
   okResponse,
   type RequestMessage,
   type ResponseMessage,
-} from '../src/core/protocol'
-import { applySettingsPatch } from '../src/core/settings'
-import { onRequest } from '../src/runtime/messaging'
-import { createBrowserSettingsRepository } from '../src/runtime/storage'
+} from '@/core/protocol'
+import { applySettingsPatch } from '@/core/settings'
+import { onRequest } from '@/runtime/messaging'
+import { createBrowserSettingsRepository } from '@/runtime/storage'
 
 export default defineBackground(() => {
   const settings = createBrowserSettingsRepository()

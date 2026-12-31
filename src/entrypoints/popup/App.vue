@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-import { buildGreeting } from '../../src/core/greeting'
-import { THEME_MODES, type Settings, type ThemeMode } from '../../src/core/settings'
-import { request } from '../../src/runtime/messaging'
+import { buildGreeting } from '@/core/greeting'
+import { THEME_MODES, type Settings, type ThemeMode } from '@/core/settings'
+import { request } from '@/runtime/messaging'
 
 const themeModes = THEME_MODES
 
