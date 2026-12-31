@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  DOCK_PEAK_SCALE,
+  dockScales,
+  filterDockItems,
+  fisheyeScaleDock,
+  flattenBookmarks,
+  formatClock,
+  hostOf,
+  isOpenableUrl,
+  tileHue,
+  tileInitial,
+  type BookmarkNode,
+} from '@/core/newtab'
+
+function node(partial: BookmarkNode): BookmarkNode {
+  return partial
+}
+
+const TREE: BookmarkNode[] = [
+  node({
+    id: 'bar',
+    title: '书签栏',
+    children: [
+      node({ id: 'b1', title: 'GitHub', url: 'https://github.com/dukeJuniorYang/Noah' }),
+      node({
+        id: 'folder',
+        title: '工作',
+        children: [node({ id: 'b2', title: 'MDN', url: 'https://developer.mozilla.org/zh-CN/' })],
+      }),
+    ],
+  }),
+  node({
+    id: 'other',
+    title: '其他书签',
+    children: [node({ id: 'b3', title: 'Vue', url: 'https://vuejs.org/' })],
+  }),
+]
+
+describe('书签树 → Dock', () => {
+  it('按深度优先顺序摊平，跳过文件夹，只保留可打开的书签', () => {
+    const items = flattenBookmarks(TREE)
+
+    expect(items.map((item) => item.title)).toEqual(['GitHub', 'MDN', 'Vue'])
+    expect(items.map((item) => item.id)).toEqual(['b1', 'b2', 'b3'])
+    expect(items.every((item) => item.host.length > 0)).toBe(true)
+  })
+
+  it('拒绝 javascript:/data: 书签，避免把脚本地址塞进 Dock', () => {
+    const items = flattenBookmarks([
+      node({ id: 'x', title: '坏书签', url: 'javascript:alert(1)' }),
+      node({ id: 'y', title: 'data', url: 'data:text/html,hi' }),
+      node({ id: 'z', title: '好', url: 'https://example.com/' }),
+    ])
+
+    expect(items.map((item) => item.url)).toEqual(['https://example.com/'])
+    expect(isOpenableUrl('javascript:alert(1)')).toBe(false)
+  })
+
+  it('同一 URL 只保留第一项（尾斜杠不参与判断）', () => {
+    const items = flattenBookmarks([
+      node({ id: 'a', title: '一', url: 'https://example.com/docs' }),
+      node({ id: 'b', title: '二', url: 'https://example.com/docs/' }),
+    ])
+
+    expect(items).toHaveLength(1)
+    expect(items[0]?.title).toBe('一')
+  })
+
+  it('标题为空时回落到主机名，并按 limit 截断', () => {
+    const items = flattenBookmarks(
+      [
+        node({ id: 'a', title: '   ', url: 'https://www.example.com/a' }),
+        node({ id: 'b', title: 'B', url: 'https://b.example.com/' }),
+        node({ id: 'c', title: 'C', url: 'https://c.example.com/' }),
+      ],
+      2,
+    )
+
+    expect(items).toHaveLength(2)
+    expect(items[0]?.title).toBe('example.com')
+    expect(items[0]?.host).toBe('example.com')
+  })
+
+  it('limit 为 0 或负数时不产出任何项', () => {
+    expect(flattenBookmarks(TREE, 0)).toEqual([])
+    expect(flattenBookmarks(TREE, -3)).toEqual([])
+  })
+
+  it('hostOf 去掉 www 并对非法 URL 回落空串', () => {
+    expect(hostOf('https://www.noah.dev/docs')).toBe('noah.dev')
+    expect(hostOf('chrome://settings')).toBe('settings')
+    expect(hostOf('不是 URL')).toBe('')
+  })
+})
+
+describe('鱼眼放大', () => {
+  it('悬停项取峰值，随距离单调衰减，远处回到 1', () => {
+    expect(fisheyeScaleDock(0)).toBe(DOCK_PEAK_SCALE)
+    expect(fisheyeScaleDock(1)).toBeGreaterThan(fisheyeScaleDock(2))
+    expect(fisheyeScaleDock(2)).toBeGreaterThan(fisheyeScaleDock(3))
+    expect(fisheyeScaleDock(8)).toBeGreaterThanOrEqual(1)
+    expect(fisheyeScaleDock(8)).toBeLessThan(1.001)
+  })
+
+  it('左右对称，非数值输入回落 1', () => {
+    expect(fisheyeScaleDock(-2)).toBe(fisheyeScaleDock(2))
+    expect(fisheyeScaleDock(Number.NaN)).toBe(1)
+    expect(fisheyeScaleDock(Number.POSITIVE_INFINITY)).toBe(1)
+  })
+
+  it('整排缩放：无悬停全是 1，有悬停时该位最高且只有一个峰值', () => {
+    expect(dockScales(5, null)).toEqual([1, 1, 1, 1, 1])
+
+    const scales = dockScales(7, 3)
+
+    expect(scales).toHaveLength(7)
+    expect(scales[3]).toBe(DOCK_PEAK_SCALE)
+    expect(Math.max(...scales)).toBe(DOCK_PEAK_SCALE)
+    expect(scales.filter((scale) => scale === DOCK_PEAK_SCALE)).toHaveLength(1)
+    expect(scales[2]).toBe(scales[4])
+  })
+})
+
+describe('聚焦搜索筛选', () => {
+  const items = flattenBookmarks(TREE)
+
+  it('关键词为空时原样返回（拷贝，不共享引用）', () => {
+    const result = filterDockItems(items, '   ')
+
+    expect(result).toEqual(items)
+    expect(result).not.toBe(items)
+  })
+
+  it('标题、主机名、URL 任一命中都保留，且忽略大小写', () => {
+    expect(filterDockItems(items, 'github').map((item) => item.title)).toEqual(['GitHub'])
+    expect(filterDockItems(items, 'MOZILLA').map((item) => item.title)).toEqual(['MDN'])
+    expect(filterDockItems(items, 'vuejs.org').map((item) => item.title)).toEqual(['Vue'])
+    expect(filterDockItems(items, '不存在的站点')).toEqual([])
+  })
+})
+
+describe('顶栏时钟', () => {
+  const noon = new Date(2026, 11, 31, 14, 32, 0)
+
+  it('中文按「日期 + 24 小时制时间」排版', () => {
+    const clock = formatClock(noon, 'zh-CN')
+
+    expect(clock.time).toBe('14:32')
+    expect(clock.date).toContain('12月31日')
+  })
+
+  it('非中文按 en-US 排版，时间同为 24 小时制', () => {
+    const clock = formatClock(noon, 'en-US')
+
+    expect(clock.time).toBe('14:32')
+    expect(clock.date).toContain('Dec 31')
+  })
+})
+
+describe('图标首字母与色相', () => {
+  it('取标题首个字符，中文保留原字，英文转大写，空标题回落主机名', () => {
+    expect(tileInitial({ title: 'github', host: 'github.com' })).toBe('G')
+    expect(tileInitial({ title: '知乎', host: 'zhihu.com' })).toBe('知')
+    expect(tileInitial({ title: '', host: 'noah.dev' })).toBe('N')
+    expect(tileInitial({ title: '', host: '' })).toBe('?')
+  })
+
+  it('色相稳定落在 0–359，并随主机名区分', () => {
+    const hue = tileHue('github.com')
+
+    expect(hue).toBe(tileHue('GitHub.com '))
+    expect(hue).toBeGreaterThanOrEqual(0)
+    expect(hue).toBeLessThan(360)
+    expect(tileHue('github.com')).not.toBe(tileHue('vuejs.org'))
+  })
+})
