@@ -1,6 +1,6 @@
 # 架构与分层
 
-> 状态：框架层已落地并经真机验证，界面层已切 Vue 3，源码目录已统一到 `srcDir: 'src'`（2026-12-31），业务切片尚未开始。
+> 状态：框架层与界面层均已落地并经真机验证；界面按 `docs/ui-spec.md` v1.0 重做（popup + options + 右键菜单，2026-12-31），业务切片尚未开始。
 > 决策依据：`docs/decisions/0001-技术栈与仓结构.md`；主方案见 `docs/project-plan.md`；门禁口径见 `docs/local-dev-general-plan.md` §3.2。
 
 ## 1. 分层与依赖方向
@@ -30,13 +30,18 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 
 | 接缝 | 文件 | 职责 |
 | --- | --- | --- |
-| 设置模型 | `src/core/settings.ts` | `Settings` 结构、`DEFAULT_SETTINGS`、`normalizeSettings`、`applySettingsPatch` |
+| 设置模型 | `src/core/settings.ts` | 五字段 `Settings`、`DEFAULT_SETTINGS`、`normalizeSettings`、`applySettingsPatch`、`buildUndoPatch`、`isDefaultSettings` |
+| 问候文案 | `src/core/greeting.ts` | `buildGreeting(name, templates)`：模板由调用方注入，core 不碰 i18n |
 | 通用守卫 | `src/core/guards.ts` | `isRecord` 等结构判定 |
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
-| 设置持久化 | `src/runtime/storage.ts` | `SettingsRepository` 端口 + `browser.storage.local` 适配器，存储键 `noah:settings` |
+| 设置持久化 | `src/runtime/storage.ts` | `settingsItem`（`storage.defineItem('local:noahSettings')`）+ `createSettingsRepository` + `migrateLegacySettings`（旧键 `noah:settings` 一次性迁移） |
 | 消息通道 | `src/runtime/messaging.ts` | `request`（出站）与 `onRequest`（入站），异常收敛为失败响应 |
-| 后台接线 | `src/entrypoints/background.ts` | 注册 handler，分发 `ping` / `settings/get` / `settings/patch` |
-| 弹窗 | `src/entrypoints/popup/` | `main.ts` 只挂载，界面与设置往返在 `App.vue`（Vue 3 组件） |
+| 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus` 纯函数、`installContextMenus`、`registerContextMenuHandlers` / `handleContextMenuClick` |
+| 后台接线 | `src/entrypoints/background.ts` | 启动迁移 + 安装菜单 + 监听存储变化重建菜单；分发 `ping` / `settings/get` / `settings/patch` |
+| 界面状态机 | `src/composables/useSettings.ts` | 即改即存、撤销窗口、状态文案；`useThemeMode.ts` 把 `theme` 落到 `html[data-theme]` |
+| 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow` |
+| 弹窗 | `src/entrypoints/popup/` | 320px 单页：hero + 两项设置 + 更多设置 + 撤销条 |
+| 设置页 | `src/entrypoints/options/` | 640px 整页四组（通用 / 个性化 / 撤销窗口 / 关于），独立标签页打开 |
 
 ## 3. 消息协议
 
@@ -54,17 +59,20 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 
 ## 4. 设置归一规则
 
-- `enabled`：非布尔回落 `true`。
+- `enabled` / `greetingEnabled`：非布尔回落 `true`。
 - `theme`：仅 `auto` / `light` / `dark`，其余回落 `auto`。
 - `greetingName`：去首尾空白；空串或超过 32 字符回落 `Noah`。
+- `undoSeconds`：仅 `3` / `5` / `10`，其余回落 `5`。
 - patch 只覆盖出现的字段，非法字段保持当前值，不做「清零」。
+- 撤销用的反向 patch 由 `buildUndoPatch(previous, patch)` 生成：只取 patch 里出现且是合法键的旧值。
 
 ## 5. 扩展新能力的落点
 
 1. 纯决策（校验、归一、状态机）→ `src/core/`，配单测。
-2. 外部依赖（storage、消息、网络）→ 先定端口接口，再在 `src/runtime/` 写适配器，替身放 `tests/`。
+2. 外部依赖（storage、消息、网络、菜单）→ 先定端口接口，再在 `src/runtime/` 写适配器，替身放 `tests/`。
 3. 界面与接线 → `src/entrypoints/`，可用 Vue 组件（`<script setup lang="ts">`），不写业务判断；可复用的展示件与组合式函数分别放 `src/components/`、`src/composables/`。
-4. 每层改动都要过 `npm run gate`；新增依赖需过许可证口径（宽松许可）。
+4. 界面文案一律进 `src/utils/copy.ts`，不在模板里写中文常量（N-13 只替换该文件）。
+5. 每层改动都要过 `npm run gate`；新增依赖需过许可证口径（宽松许可）。
 
 ## 6. 真机验证
 
@@ -76,15 +84,20 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | --- | --- | --- |
 | 装载 | CDP `Extensions.loadUnpacked` 指向 `.output/chrome-mv3` | 返回扩展 ID 即装载成功 |
 | 打开 | `Target.createTarget` 打开 `chrome-extension://<id>/popup.html` | 页面里 `#greeting` / `#theme` 存在 |
+| 就绪 | 轮询 `html[data-noah-ready="1"]` | 首屏数据已加载，避免与默认值比较造成假失败 |
 | 初始值 | 读 DOM 与 `chrome.storage.local` 快照 | 渲染与已有存储一致；存储为空时走默认值 |
 | 出站链路 | 页内 `chrome.runtime.sendMessage({ type: 'ping' })` | 收到 `{ ok: true, data: { pong } }` |
-| 写链路 | 派发 `change` 事件改主题、改勾选 | 状态栏「已保存」且存储字段随之变化 |
+| 写链路 | 点击 `#theme [data-mode="…"]`、`#enabled` | 状态栏「已保存」且存储字段随之变化 |
+| 撤销 | 点 `#undo` | 存储与界面回到改动前的值，状态「已撤销」 |
+| 设置页 | 打开 `options.html`，断言四组控件 + 改撤销时长 | 与 popup 共享同一份设置，改动即时落库 |
+| 迁移 | 读全量 `chrome.storage.local` | `noah:settings` 无残留 |
 | 重开回读 | 关闭目标后重开 popup | 渲染值等于存储值，状态栏无「读取失败」 |
 | 收尾 | 按运行前快照写回或删除存储键 | 可反复执行，不污染环境 |
 
 两条硬约束：
 
 - Edge 159 起忽略 `--load-extension`（配置文件的 `extensions.settings` 为空即证据），必须用 `--enable-unsafe-extension-debugging` 走 CDP 装载。
-- 默认值口径不在脚本里重复断言，只认 `src/core/settings.ts` 的 `DEFAULT_SETTINGS` 与 `tests/settings.test.ts`。
+- 默认值口径不在脚本里重复断言，只认 `src/core/settings.ts` 的 `DEFAULT_SETTINGS` 与 `tests/settings.test.ts`；界面层 id 契约见 `docs/ui-spec.md` §7。
+- 右键菜单无法经 CDP 列举菜单项，目前靠「background 启动无异常 + 人工目视」覆盖，登记在 ui-spec §11。
 
 `src/core` 仍是纯函数层：验证脚本放在 `scripts/`，属 Node 侧工具，不进入扩展运行时，也不参与 `src/**` 的边界规则。

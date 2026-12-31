@@ -1,0 +1,96 @@
+/* options 页面级布局；与 popup 共用 tokens.css 的色彩与间距令牌。 */
+
+body {
+  min-height: 100vh;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--noah-space-4);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--noah-space-5) var(--noah-space-4);
+}
+
+.options__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--noah-space-1);
+}
+
+.options__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.options__subtitle {
+  margin: 0;
+  color: var(--noah-text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.options__card {
+  padding: var(--noah-space-4) var(--noah-space-4) var(--noah-space-4);
+  border: 1px solid var(--noah-line);
+  border-radius: var(--noah-radius-md);
+  background: var(--noah-surface);
+  box-shadow: var(--noah-shadow-card);
+}
+
+.options__section {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.options__section-hint {
+  margin: var(--noah-space-1) 0 var(--noah-space-3);
+  color: var(--noah-text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.options__input {
+  width: 180px;
+  padding: 6px 10px;
+  border: 1px solid var(--noah-line);
+  border-radius: var(--noah-radius-sm);
+  background: var(--noah-surface-hover);
+  color: var(--noah-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.options__input::placeholder {
+  color: var(--noah-text-dim);
+}
+
+.options__radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--noah-space-3);
+}
+
+.options__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--noah-space-1);
+  color: var(--noah-text-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.options__radio input {
+  margin: 0;
+  accent-color: var(--noah-accent);
+}
+
+.options__code {
+  font-family: var(--noah-mono);
+  font-size: 12px;
+  color: var(--noah-text-dim);
+}

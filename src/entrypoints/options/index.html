@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noah 设置</title>
+    <!-- WXT 从 entrypoint HTML 的 meta 读取 manifest 字段：设置页以独立标签页打开 -->
+    <meta name="manifest.open_in_tab" content="true" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- 设置页：由 entrypoints/options/App.vue 渲染；WXT 据此自动生成 manifest.options_ui -->
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
