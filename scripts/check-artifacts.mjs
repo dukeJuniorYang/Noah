@@ -20,8 +20,17 @@ const DEFAULT_OUTPUT = '.output'
 
 /** 与 `wxt.config.ts` 的 permissions 保持一致的权威集合；多一个或少一个都算回归。 */
 const EXPECTED_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
-/** 新标签页（N-24 MacDock 版）由 `chrome_url_overrides` 接管，单独断言其指向 newtab.html。 */
-const FORBIDDEN_MANIFEST_KEYS = []
+/**
+ * 一期插件体系不放开注入能力，因此 manifest 里不该出现这些键：
+ * `scripting` / host 权限 / 静态 content_scripts。M5-6 落地时再同步改这里与 EXPECTED_PERMISSIONS。
+ */
+const FORBIDDEN_MANIFEST_KEYS = ['host_permissions', 'optional_host_permissions', 'content_scripts']
+const FORBIDDEN_PERMISSIONS = ['scripting']
+/**
+ * 插件清单随包内联进 `background.js`（产物里没有独立 JSON 文件），所以按内容探测：
+ * 命中这些 id 说明清单确实进了产物，而不是只存在于源码。
+ */
+const PLUGIN_REGISTRY_PROBES = ['noah.ext.reader-pro', 'noah.theme.aqua']
 const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128']
 const EXPECTED_LOCALES = ['en', 'zh_CN']
 const LOCALE_DEFAULT = 'zh_CN'
@@ -31,8 +40,8 @@ const ICON_FILE_LIMIT_KB = 10
 const ICON_TOTAL_LIMIT_KB = 50
 /** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 74 kB）。 */
 const LARGEST_FILE_LIMIT_KB = 100
-/** 包体总体积上限：当前 chrome-mv3 约 197 kB（新标签页六组件 + 壁纸 CSS 后）。 */
-const TOTAL_SIZE_LIMIT_KB = 220
+/** 包体总体积上限：当前 chrome-mv3 约 217 kB（含随包插件清单 ~8 kB 与注入样式资源 ~1.3 kB）。 */
+const TOTAL_SIZE_LIMIT_KB = 240
 /** zip 体积上限：当前 chrome zip 约 68 kB（含双语文案表）。 */
 const ZIP_LIMIT_KB = 100
 
@@ -211,6 +220,13 @@ function checkManifest(bundleDir, target, pkg, report) {
     `permissions 恰为 [${EXPECTED_PERMISSIONS.join(', ')}]`,
     `实际 [${permissions.join(', ') || '空'}]`,
   )
+  for (const permission of FORBIDDEN_PERMISSIONS) {
+    report.expect(
+      scope,
+      !permissions.includes(permission),
+      `不含 ${permission} 权限（一期不放开插件注入）`,
+    )
+  }
   for (const key of FORBIDDEN_MANIFEST_KEYS) {
     report.expect(scope, manifest[key] === undefined, `不含 ${key}`)
   }
@@ -281,7 +297,29 @@ function checkManifest(bundleDir, target, pkg, report) {
     typeof locale.name === 'string' && locale.name.toLowerCase() === pkg.name,
     `extName「${locale.name ?? ''}」与 package.json name「${pkg.name}」对应`,
   )
+  checkPlugins(bundleDir, scope, report)
   return manifest
+}
+
+/**
+ * 插件清单随包内联进 JS chunk（不是独立 JSON 文件），因此按内容探测：
+ * 产物里搜不到清单 id 就说明清单没进包，界面届时会拿到空列表。
+ */
+function checkPlugins(bundleDir, scope, report) {
+  const sources = listFiles(bundleDir).filter((file) => file.relative.endsWith('.js'))
+  const haystack = sources.map((file) => readFileSync(file.path, 'utf8')).join('\n')
+  const missing = PLUGIN_REGISTRY_PROBES.filter((id) => !haystack.includes(id))
+
+  report.expect(
+    scope,
+    missing.length === 0,
+    `内置插件清单已内联（探测 ${PLUGIN_REGISTRY_PROBES.length} 个 id）`,
+    `缺 ${missing.join(', ')}`,
+  )
+
+  const resource = join(bundleDir, 'plugins', 'reader-pro', 'reader.css')
+
+  report.expect(scope, existsSync(resource), '注入样式资源 plugins/reader-pro/reader.css 落包')
 }
 
 function checkSize(bundleDir, scope, report) {
@@ -356,6 +394,12 @@ function checkZip(outputDir, target, pkg, report) {
     scope,
     names.every((entry) => !entry.startsWith('node_modules/') && !entry.startsWith('.git/')),
     'zip 不含 node_modules 与 .git',
+  )
+  // 注入能力二期才执行，但资源必须一期就随包，否则清单声明与实际产物不一致
+  report.expect(
+    scope,
+    names.some((entry) => entry === 'plugins/reader-pro/reader.css'),
+    'zip 内含插件注入资源',
   )
 }
 

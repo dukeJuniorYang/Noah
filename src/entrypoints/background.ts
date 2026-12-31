@@ -7,6 +7,7 @@ import {
 import { applySettingsPatch } from '@/core/settings'
 import { installContextMenus, registerContextMenuHandlers } from '@/runtime/context-menu'
 import { onRequest } from '@/runtime/messaging'
+import { createPluginRepository } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
 
 /**
@@ -20,6 +21,7 @@ const BUILD_TARGET = {
 
 export default defineBackground(() => {
   const settings = createSettingsRepository()
+  const plugins = createPluginRepository()
 
   console.info(
     `[Noah] build target browser=${BUILD_TARGET.browser} manifest=v${BUILD_TARGET.manifestVersion}`,
@@ -55,6 +57,19 @@ export default defineBackground(() => {
         const current = await settings.read()
 
         return okResponse(await settings.write(applySettingsPatch(current, message.patch)))
+      }
+
+      case 'plugins/get':
+        return okResponse({ plugins: await plugins.list() })
+
+      case 'plugins/action': {
+        const result = await plugins.apply(message.id, message.action)
+
+        if (!result) {
+          return errorResponse('bad_request', `未知插件：${message.id}`)
+        }
+
+        return okResponse({ plugin: result.view, applied: result.applied })
       }
 
       default:
