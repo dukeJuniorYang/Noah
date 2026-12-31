@@ -1,37 +1,45 @@
-/* options 页面级布局：macOS「系统偏好设置」口径（窗口灰底、白色分组卡、10 圆角、单列 640）。
-   与 popup / market 共用 tokens.css 的颜色与尺寸令牌；顶部 hero 与 popup 头部卡同为沉入层，
-   形成「沉入头部 + 白色分组卡 + 18px 图标行」的统一语汇。 */
+/* options 页面级布局：macOS「系统偏好设置」的分组卡结构不变（单列 640、卡片内 18px 图标行），
+   材质换成 macdock.css 的玻璃（两段白 + 背景模糊 + 内高光），整页铺同一张山湖壁纸，
+   于是设置页读起来像桌面上浮着的一组玻璃面板。 */
 
 body {
   min-height: 100vh;
 }
 
 .options {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--noah-space-4);
+  gap: 14px;
   max-width: 640px;
   margin: 0 auto;
-  padding: var(--noah-space-5) var(--noah-space-4) var(--noah-space-5);
+  padding: 28px 16px 36px;
+  color: var(--md-ink);
+  --noah-text: var(--md-ink);
+  --noah-text-dim: var(--md-ink-dim);
+  --noah-text-muted: var(--md-ink-muted);
 }
 
-/* 头部卡：沉入层 + 0.5px 描边，与 popup 的 .popup__hero 同一层。 */
+.options > .md-wall {
+  z-index: 0;
+}
+
 .options__hero {
   display: flex;
   align-items: center;
-  gap: var(--noah-space-3);
-  padding: var(--noah-space-4);
-  border-radius: var(--noah-radius-card);
-  background: var(--noah-surface-sunken);
-  box-shadow: 0 0 0 0.5px var(--noah-line);
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--md-radius);
 }
 
 .options__app-icon {
   flex: 0 0 auto;
   width: 48px;
   height: 48px;
-  border-radius: var(--noah-radius-card);
-  box-shadow: 0 0 0 0.5px var(--noah-line-strong);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.3),
+    0 6px 16px rgba(0, 0, 0, 0.22);
 }
 
 .options__heading {
@@ -44,36 +52,37 @@ body {
 
 .options__title {
   margin: 0;
+  color: var(--md-ink);
   font-size: var(--noah-font-title);
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .options__subtitle {
   margin: 0;
-  color: var(--noah-text-dim);
+  color: var(--md-ink-dim);
   font-size: var(--noah-font-body);
   line-height: 1.4;
 }
 
 .options__card {
-  padding: var(--noah-space-3) var(--noah-space-3) var(--noah-space-3);
-  border-radius: var(--noah-radius-card);
-  background: var(--noah-surface);
-  box-shadow: var(--noah-shadow-card);
+  padding: 14px;
+  border-radius: var(--md-radius);
 }
 
 .options__section {
   margin: 0;
+  color: var(--md-ink);
   font-size: var(--noah-font-body);
   font-weight: 600;
   line-height: 1.35;
 }
 
 .options__section-hint {
-  margin: 2px 0 var(--noah-space-2);
-  color: var(--noah-text-dim);
+  margin: 2px 0 8px;
+  color: var(--md-ink-dim);
   font-size: var(--noah-font-caption);
   line-height: 1.4;
 }
@@ -81,17 +90,19 @@ body {
 .options__input {
   width: 180px;
   height: var(--noah-control-h);
-  padding: 0 6px;
-  border: 1px solid var(--noah-line);
-  border-radius: var(--noah-radius-control);
-  background: var(--noah-surface);
-  color: var(--noah-text);
+  padding: 0 8px;
+  border: 0.5px solid var(--noah-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--md-ink);
   font: inherit;
   font-size: var(--noah-font-body);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
 }
 
 .options__input:hover {
-  border-color: var(--noah-line-strong);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .options__input:focus-visible {
@@ -100,20 +111,20 @@ body {
 }
 
 .options__input::placeholder {
-  color: var(--noah-text-dim);
+  color: var(--md-ink-muted);
 }
 
 .options__radios {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--noah-space-3);
+  gap: 12px;
 }
 
 .options__radio {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--noah-text);
+  color: var(--md-ink);
   font-size: var(--noah-font-body);
   cursor: pointer;
 }
@@ -125,36 +136,70 @@ body {
   accent-color: var(--noah-accent);
 }
 
-/* 主题行图标里的半月：SettingRow 的 deep 规则把 svg 设为 fill:none，这里显式填充回来。 */
 .options__row-icon-fill {
   fill: currentColor;
   stroke: none;
 }
 
 .options__code {
-  color: var(--noah-text-dim);
+  color: var(--md-ink-dim);
   font-family: var(--noah-mono);
   font-size: var(--noah-font-caption);
 }
 
-/* 系统按钮口径（22 高、5 圆角、0.5px 描边），用于「打开插件市场」这类页面级动作。 */
 .options__button {
   height: var(--noah-control-h);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--noah-radius-control);
-  background: var(--noah-button-bg);
-  color: var(--noah-text);
-  box-shadow: 0 0 0 0.5px var(--noah-line);
+  padding: 0 12px;
+  border: 0.5px solid var(--noah-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--md-ink);
   font: inherit;
   font-size: var(--noah-font-body);
   cursor: pointer;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  transition: background 140ms var(--md-ease);
 }
 
 .options__button:hover {
-  background: var(--noah-button-bg-hover);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .options__button:active {
-  background: var(--noah-button-bg-active);
+  background: rgba(255, 255, 255, 0.38);
+}
+
+:root[data-theme='light'] .options__input,
+:root[data-theme='light'] .options__button {
+  background: rgba(255, 255, 255, 0.62);
+}
+
+:root[data-theme='light'] .options__input:hover,
+:root[data-theme='light'] .options__button:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+:root[data-theme='light'] .options__app-icon {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 6px 16px rgba(15, 30, 45, 0.16);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .options__input,
+  :root:not([data-theme='dark']) .options__button {
+    background: rgba(255, 255, 255, 0.62);
+  }
+
+  :root:not([data-theme='dark']) .options__input:hover,
+  :root:not([data-theme='dark']) .options__button:hover {
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  :root:not([data-theme='dark']) .options__app-icon {
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.12),
+      0 6px 16px rgba(15, 30, 45, 0.16);
+  }
 }

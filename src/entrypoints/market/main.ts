@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 
 import '@/assets/tokens.css'
+import '@/assets/macdock.css'
 
 import App from './App.vue'
 

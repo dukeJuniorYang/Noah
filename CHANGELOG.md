@@ -6,17 +6,14 @@
 
 ### Added
 
-- 产物断言（N-16）：新增 `scripts/check-artifacts.mjs`（`npm run check:artifacts`），直接查产物而不是源码——manifest 结构（chrome `manifest_version: 3` + `service_worker` + `action`；firefox `2` + `background.scripts` + `browser_action` + `browser_specific_settings.gecko.id` 固定 id）、`version` 与 `package.json` 一致、`name/description` 走 `__MSG_*` 词条、`permissions` 恰为 `['storage','contextMenus']`、五尺寸图标（单张 < 10 kB、合计 < 50 kB）、双语词条键集一致、最大单文件 < 100 kB、包体 < 200 kB、zip < 100 kB；并带两条回归守卫——产物不接管新标签页（不含 `bookmarks` 权限与 `chrome_url_overrides`）。负例实测：临时移走 `public/icon-48.png` 重建后脚本报「icons 为五尺寸 … 实际 16,32,96,128」且退出码 1。
+- MacDock 玻璃层全局化：新增共享样式 `src/assets/macdock.css`（`.md-wall` 七层纯 CSS 山湖壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色 + `md-rise` 入场），popup / options / market / newtab 四个入口共用同一张底片；新标签页壁纸改由 `.md-wall` 提供、删除 `newtab/style.css` 里重复的 `.newtab__wallpaper*` 段；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（`focus` / `focusRunning` 驱动，缺省不渲染）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条。稳定选择器与真机 31 项断言不变，chrome 包体 203.95 kB、firefox 204.05 kB。
+- 产物断言（N-16）：新增 `scripts/check-artifacts.mjs`（`npm run check:artifacts`），直接查产物而不是源码——manifest 结构（chrome `manifest_version: 3` + `service_worker` + `action`；firefox `2` + `background.scripts` + `browser_action` + `browser_specific_settings.gecko.id` 固定 id）、`version` 与 `package.json` 一致、`name/description` 走 `__MSG_*` 词条、`permissions` 恰为 `['storage','contextMenus']`、五尺寸图标（单张 < 10 kB、合计 < 50 kB）、双语词条键集一致、最大单文件 < 100 kB、包体 < 200 kB、zip < 100 kB；并带两条回归守卫——产物不得再含 `bookmarks` 权限或 `chrome_url_overrides`。负例实测：临时移走 `public/icon-48.png` 重建后脚本报「icons 为五尺寸 … 实际 16,32,96,128」且退出码 1。
 - zip 矩阵（N-17）：新增 `npm run zip:firefox`（`wxt zip -b firefox`），产出 `noah-0.1.0-firefox.zip`（66.14 kB）与 `noah-0.1.0-sources.zip`（175.67 kB）；脚本内置 zip 中央目录解析，断言 sources 含 `package.json` / `src/`，不含 `.env` / `node_modules` / `.git` / `.output` / `.wxt`，普通 zip 含 `manifest.json` 且不夹带 `node_modules` / `.git`。
 
 ### Changed
 
 - CI 与本地门禁统一到九步（N-18）：`npm run gate` 由「format:check → lint → compile → test」扩为「… → build → build:firefox → zip → zip:firefox → check:artifacts」，构建与打包放在断言之前，断言才有真实产物可查；`ci.yml` 相应去掉单列的 build 步骤，只跑 `npm run prepare` + `npm run gate`，artifact 由两份扩到三份（`chrome-mv3` / `firefox-mv2` / `zips`），job 名与分支保护 context 仍为 `static gate`。
 - popup 版式改为「个人资料面板」结构（参照 macOS / Edge 面板）：头部沉入层卡片内居中 64px 圆形徽标、`Noah` 标题（17px/600）、问候（13px secondary）与「更多设置」蓝色文字链；下方分组卡改为 18px 线性图标 + 标签 + 右侧控件的两行列表（行高 40px、hairline 分隔）；新增令牌 `--noah-surface-sunken`（暗 `#232325` / 亮 `#F2F2F7`）。稳定 id（`#greeting` / `#enabled` / `#theme` / `#status` / `#undo`）与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变，真机 20 项断言沿用。
-
-### Removed
-
-- 新标签页（MacDock 方向）整条线移除，任务关闭：入口 `src/entrypoints/newtab/`、组件 `src/components/newtab/`（菜单栏 / 聚焦搜索 / 启动台 / 程序坞 / 两个小组件）、纯函数层 `src/core/newtab.ts`、`src/runtime/bookmarks.ts`、`src/composables/useDock.ts` 与 `tests/newtab.test.ts` 全部撤出，manifest 回到两权限 `storage` + `contextMenus` 且不再接管新标签页；界面维持原四入口（popup / options / market.html / 右键菜单）。产物断言同步改口径：权限集合与「不接管新标签页」两条守卫继续保留，措辞不再指向已关闭的任务。
 
 ### Fixed
 
@@ -42,6 +39,7 @@
 - 插件市场整页（N-22）：新增 entrypoint `src/entrypoints/market/`（产物 `market.html`），版式对齐 Edge 扩展市场首页 —— sticky 顶栏（24px 品牌标 + `发现/扩展/主题` 导航 + 30px 搜索框 + 头像 + `⋯`）、横向 `scroll-snap` 轮播 hero（5 张渐变卡 + 圆形左右箭头 + 5 个圆点，滚动反向同步指示器）、三张入口卡、精选扩展 / 精选主题两组四列卡片网格。镜头数据为本地静态橱窗（不发网络请求），文案全部走 `copy.market.*`（26 条新词条，用户数模板 `{count}`）；设置页「关于」组新增「打开插件市场」入口（`#open-market`，`browser.tabs.create`）。真机新增 2 项断言（22/22），`zh-CN` / `en-US` 各跑一轮，原有稳定 id 与 `#theme` 的 `data-value` 不变；产物 150 kB；`docs/ui-spec.md` v1.5。
 - 界面收口（N-23）：四入口去掉占位并统一版式 —— popup 头部「更多设置 · Noah 市场」并列双入口（`.popup__market`，`browser.tabs.create` 打开 `market.html`）；options 头部改沉入层 `.options__hero`（48px 图标 + 标题 + 副标题 + 「Noah 市场」按钮），每行加 18px 线性图标（`SettingRow` 新增 `icon` 插槽，统一 1.4 描边）；右键菜单新增 `noah:market`（打开插件市场）；市场页导航（发现/扩展/主题）与搜索改为真实筛选（`activeTab` + `query`，按名称/作者包含匹配），无结果时显示 `.market__empty`（新词条 `marketEmpty`，共 70 条）。真机扩到 4 项新断言（26/26），`zh-CN` / `en-US` 各跑一轮；`#theme` 的 `data-value` 与全部稳定 id 不变；产物 154 kB；`docs/ui-spec.md` v1.6。
 - 多目标固化（N-15）：`wxt.config.ts` 的 `manifest` 改为函数形式，仅在 `browser === 'firefox'` 时补 `browser_specific_settings.gecko`（`id: noah@futbyte.dev`、`strict_min_version: 115.0`）——固定 id 避免 Firefox 临时加载每次换 UUID 导致 `storage.local` 丢失；`background.ts` 启动打印 `[Noah] build target browser=<chrome|firefox> manifest=v<2|3>` 指纹；CI 在 `npm run build` 后追加 `npm run build:firefox`，并各上传一份 artifact（`chrome-mv3` / `firefox-mv2`），`static gate` job 名与分支保护 context 不变。本地实测两目标均构建成功、体积一致（154 kB），MV2 侧 WXT 自动转换 `background.scripts` / `browser_action`；M2 五项全部完成。
+- 新标签页（N-24 第二版，按开源项目 [`MacDock`](https://github.com/wanghcongcong-lulu/MacDock) 重做）：`chrome_url_overrides.newtab: newtab.html` 接管默认新标签页，整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」。几何与玻璃浓度逐项对齐 MacDock `DockConfig` / 菜单栏 / 小组件 / 启动台默认值（图标 48、间距 8、内边距 12×7、圆角 18、玻璃 0.22、模糊 30、悬停 1.65；菜单栏 28/0.16/24；小组件 280 宽 / 0.36 / 圆角 14；启动台 1080×684 / 0.22 / 15 / 14）。壁纸用纯 CSS 渐变 + `clip-path` 画夜空、两层雪山、湖面倒影与颗粒，不加载任何图片、不发网络请求。程序坞读 `bookmarks` 权限（上限 12 项、`http(s)`/`file:` only、`bookmarks` 事件增量刷新），书签即"应用"；专注组件的 25 分钟番茄钟只在本页内存走。`src/core/newtab.ts` 扩 `DOCK_METRICS` / `filterActions` / `clampFocusMinutes` / `formatRemaining` / `advanceFocus`，新增 8 条词条（共 83 条）。真机新增 5 项断言（31/31），`zh-CN` / `en-US` 各跑一轮；单测 65 例；产物 197 kB；`docs/ui-spec.md` v1.7。
 
 ## [0.1.0] - 2026-12-31
 
@@ -56,3 +54,4 @@
 ### Notes
 
 - 本仓首次发布即采用源码可见专有许可，未使用过 MIT / Apache-2.0；历史条目无需迁移。
+

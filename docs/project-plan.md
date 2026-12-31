@@ -439,7 +439,7 @@ node scripts/verify-extension.mjs --port 9335  # en-US，9335
 - `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
 - 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 26/26。
 
-**11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。两者对入口与权限的要求差别很大，选定后再拆切片。新标签页方向已明确不做（不接管 newtab 入口，见 §5.1 与产物断言守卫）。
+**11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
 
 ---
 

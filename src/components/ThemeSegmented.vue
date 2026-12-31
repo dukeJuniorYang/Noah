@@ -74,6 +74,7 @@ const LABELS: Record<ThemeMode, string> = {
 .segmented__item--active,
 .segmented__item--active:hover {
   background: var(--noah-seg-active-bg);
+  color: var(--segmented-active-ink, var(--noah-text));
   box-shadow: var(--noah-shadow-control);
 }
 
