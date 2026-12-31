@@ -1,0 +1,439 @@
+#!/usr/bin/env node
+/**
+ * 产物断言（N-16）：对 `wxt build` / `wxt build -b firefox` / `wxt zip` 的输出做结构断言。
+ *
+ * 前置条件：先跑 `npm run build`、`npm run build:firefox`、`npm run zip`、`npm run zip:firefox`。
+ * gate 已按该顺序串好，所以本地跑 `npm run gate` 就不会缺产物。
+ *
+ * 用法：node scripts/check-artifacts.mjs [--target chrome|firefox|all] [--output .output] [--no-zip]
+ * 退出码 0 表示全部断言通过；1 表示有失败项（逐条打印，便于判断是哪个产物坏了）。
+ *
+ * 断言范围：manifest 版本/名称/版本号与 package.json 对齐、权限集合恰为预期、图标五尺寸齐、
+ * 双目标结构差异（MV3 service_worker / MV2 background.scripts + gecko id）、词条表双语键集一致、
+ * 包体单文件与总体积阈值、zip 体积阈值。不覆盖：运行时行为（由 verify-extension.mjs 负责）。
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+const ROOT = resolve(import.meta.dirname, '..')
+const DEFAULT_OUTPUT = '.output'
+
+/** 与 `wxt.config.ts` 的 permissions 保持一致的权威集合；多一个或少一个都算回归。 */
+const EXPECTED_PERMISSIONS = ['storage', 'contextMenus']
+/** N-24 新标签页已回退；这两个键再出现说明有人把接管新标签页的改动带回产物。 */
+const FORBIDDEN_MANIFEST_KEYS = ['chrome_url_overrides']
+const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128']
+const EXPECTED_LOCALES = ['en', 'zh_CN']
+const LOCALE_DEFAULT = 'zh_CN'
+/** 单张图标上限（超了说明用了未压缩原图）。 */
+const ICON_FILE_LIMIT_KB = 10
+/** 五张图标合计上限（manifest 图标整体预算）。 */
+const ICON_TOTAL_LIMIT_KB = 50
+/** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 74 kB）。 */
+const LARGEST_FILE_LIMIT_KB = 100
+/** 包体总体积上限：当前 chrome-mv3 约 150 kB。 */
+const TOTAL_SIZE_LIMIT_KB = 200
+/** zip 体积上限：当前 chrome zip 约 68 kB（含双语文案表）。 */
+const ZIP_LIMIT_KB = 100
+
+const TARGETS = {
+  chrome: { dir: 'chrome-mv3', manifestVersion: 3, zipSuffix: 'chrome' },
+  firefox: { dir: 'firefox-mv2', manifestVersion: 2, zipSuffix: 'firefox' },
+}
+
+function parseArgs(argv) {
+  const args = { target: 'all', output: DEFAULT_OUTPUT, zip: true }
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i]
+    const value = argv[i + 1]
+    if (flag === '--target' && value) {
+      args.target = value
+      i += 1
+    } else if (flag === '--output' && value) {
+      args.output = value
+      i += 1
+    } else if (flag === '--no-zip') {
+      args.zip = false
+    }
+  }
+  return args
+}
+
+function toKb(bytes) {
+  return Math.round((bytes / 1024) * 100) / 100
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'))
+}
+
+function listFiles(dir, base = dir) {
+  const entries = []
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name)
+    const stat = statSync(full)
+    if (stat.isDirectory()) entries.push(...listFiles(full, base))
+    else entries.push({ path: full, relative: full.slice(base.length + 1), size: stat.size })
+  }
+  return entries
+}
+
+/** 断言收集器：统一格式化，失败项在结尾集中汇总。 */
+function createReport() {
+  const failures = []
+  const lines = []
+  return {
+    ok(scope, message) {
+      lines.push(`  ✓ ${scope} ${message}`)
+    },
+    fail(scope, message, detail) {
+      failures.push(`[${scope}] ${message}${detail ? ` — ${detail}` : ''}`)
+      lines.push(`  ✗ ${scope} ${message}${detail ? ` — ${detail}` : ''}`)
+    },
+    /** condition 为真记 ok，否则记 fail；返回是否通过，便于链式跳过后续检查。 */
+    expect(scope, condition, message, detail) {
+      if (condition) this.ok(scope, message)
+      else this.fail(scope, message, detail)
+      return Boolean(condition)
+    },
+    get failures() {
+      return failures
+    },
+    get lines() {
+      return lines
+    },
+  }
+}
+
+function checkLocales(bundleDir, scope, report) {
+  const localeDir = join(bundleDir, '_locales')
+  if (!report.expect(scope, existsSync(localeDir), '_locales 目录存在')) return { name: null }
+
+  const tables = {}
+  for (const locale of EXPECTED_LOCALES) {
+    const file = join(localeDir, locale, 'messages.json')
+    if (!report.expect(scope, existsSync(file), `词条表 ${locale}/messages.json 存在`)) continue
+    tables[locale] = readJson(file)
+  }
+  if (EXPECTED_LOCALES.some((locale) => !tables[locale])) return { name: null }
+
+  const keysOf = (table) => Object.keys(table).sort()
+  const [first, ...rest] = EXPECTED_LOCALES
+  const firstKeys = keysOf(tables[first])
+  for (const locale of rest) {
+    const otherKeys = keysOf(tables[locale])
+    const missing = firstKeys.filter((key) => !otherKeys.includes(key))
+    const extra = otherKeys.filter((key) => !firstKeys.includes(key))
+    report.expect(
+      scope,
+      missing.length === 0 && extra.length === 0,
+      `${locale} 键集与 ${first} 完全一致（${firstKeys.length} 条）`,
+      `缺 ${missing.join(',') || '无'} / 多 ${extra.join(',') || '无'}`,
+    )
+  }
+
+  const defaultTable = tables[LOCALE_DEFAULT]
+  const extName = defaultTable.extName?.message ?? null
+  const extDescription = defaultTable.extDescription?.message ?? null
+  report.expect(scope, Boolean(extName), `${LOCALE_DEFAULT} 含 extName 词条`)
+  report.expect(scope, Boolean(extDescription), `${LOCALE_DEFAULT} 含 extDescription 词条`)
+  return { name: extName, description: extDescription }
+}
+
+function checkIcons(bundleDir, manifest, scope, report) {
+  const icons = manifest.icons ?? {}
+  const sizes = Object.keys(icons).sort((a, b) => Number(a) - Number(b))
+  if (
+    !report.expect(
+      scope,
+      sizes.join(',') === EXPECTED_ICON_SIZES.join(','),
+      `icons 为五尺寸 ${EXPECTED_ICON_SIZES.join('/')}`,
+      `实际 ${sizes.join(',') || '缺失'}`,
+    )
+  ) {
+    return
+  }
+
+  let total = 0
+  for (const size of sizes) {
+    const file = join(bundleDir, icons[size])
+    if (!report.expect(scope, existsSync(file), `图标 icon-${size}.png 落在产物内`)) continue
+    const kb = toKb(statSync(file).size)
+    total += kb
+    report.expect(
+      scope,
+      kb <= ICON_FILE_LIMIT_KB,
+      `icon-${size}.png ${kb} kB ≤ ${ICON_FILE_LIMIT_KB} kB`,
+    )
+  }
+  report.expect(
+    scope,
+    Math.round(total * 100) / 100 <= ICON_TOTAL_LIMIT_KB,
+    `五张图标合计 ${Math.round(total * 100) / 100} kB ≤ ${ICON_TOTAL_LIMIT_KB} kB`,
+  )
+}
+
+function checkManifest(bundleDir, target, pkg, report) {
+  const scope = target.dir
+  const manifestPath = join(bundleDir, 'manifest.json')
+  if (!report.expect(scope, existsSync(manifestPath), 'manifest.json 存在')) return null
+  const manifest = readJson(manifestPath)
+
+  report.expect(
+    scope,
+    manifest.manifest_version === target.manifestVersion,
+    `manifest_version=${target.manifestVersion}`,
+    `实际 ${manifest.manifest_version}`,
+  )
+  report.expect(
+    scope,
+    manifest.version === pkg.version,
+    `version=${pkg.version} 与 package.json 一致`,
+    `实际 ${manifest.version}`,
+  )
+  report.expect(scope, manifest.name === '__MSG_extName__', 'name 走 __MSG_extName__ 词条')
+  report.expect(
+    scope,
+    manifest.description === '__MSG_extDescription__',
+    'description 走 __MSG_extDescription__ 词条',
+  )
+  report.expect(
+    scope,
+    manifest.default_locale === LOCALE_DEFAULT,
+    `default_locale=${LOCALE_DEFAULT}`,
+    `实际 ${manifest.default_locale}`,
+  )
+
+  const permissions = [...(manifest.permissions ?? [])].sort()
+  report.expect(
+    scope,
+    permissions.join(',') === [...EXPECTED_PERMISSIONS].sort().join(','),
+    `permissions 恰为 [${EXPECTED_PERMISSIONS.join(', ')}]`,
+    `实际 [${permissions.join(', ') || '空'}]`,
+  )
+  report.expect(
+    scope,
+    !(manifest.permissions ?? []).includes('bookmarks'),
+    '未重新引入 bookmarks 权限（N-24 已回退）',
+  )
+  for (const key of FORBIDDEN_MANIFEST_KEYS) {
+    report.expect(scope, manifest[key] === undefined, `不含 ${key}（新标签页接管已回退）`)
+  }
+
+  const popup = manifest.action?.default_popup ?? manifest.browser_action?.default_popup
+  report.expect(
+    scope,
+    Boolean(popup) && existsSync(join(bundleDir, popup)),
+    `popup 入口 ${popup} 存在`,
+  )
+  report.expect(
+    scope,
+    Boolean(manifest.options_ui?.page) && existsSync(join(bundleDir, manifest.options_ui.page)),
+    `options 入口 ${manifest.options_ui?.page} 存在`,
+  )
+  report.expect(scope, manifest.options_ui?.open_in_tab === true, 'options_ui.open_in_tab=true')
+
+  if (target.manifestVersion === 3) {
+    const worker = manifest.background?.service_worker
+    report.expect(
+      scope,
+      Boolean(worker) && existsSync(join(bundleDir, worker)),
+      `MV3 service_worker ${worker} 存在`,
+    )
+    report.expect(scope, manifest.background?.scripts === undefined, 'MV3 不含 background.scripts')
+    report.expect(scope, manifest.action !== undefined, 'MV3 用 action 键')
+    report.expect(scope, manifest.browser_action === undefined, 'MV3 不含 browser_action')
+  } else {
+    const scripts = manifest.background?.scripts ?? []
+    report.expect(
+      scope,
+      scripts.length > 0 && scripts.every((script) => existsSync(join(bundleDir, script))),
+      `MV2 background.scripts [${scripts.join(', ')}] 存在`,
+    )
+    report.expect(
+      scope,
+      manifest.background?.service_worker === undefined,
+      'MV2 不含 service_worker',
+    )
+    report.expect(scope, manifest.browser_action !== undefined, 'MV2 用 browser_action 键')
+    report.expect(scope, manifest.action === undefined, 'MV2 不含 action')
+    report.expect(
+      scope,
+      manifest.browser_specific_settings?.gecko?.id === 'noah@futbyte.dev',
+      'gecko.id=noah@futbyte.dev（固定 id，Firefox 临时加载不换 UUID）',
+      `实际 ${manifest.browser_specific_settings?.gecko?.id}`,
+    )
+    report.expect(
+      scope,
+      manifest.browser_specific_settings?.gecko?.strict_min_version === '115.0',
+      'gecko.strict_min_version=115.0',
+    )
+  }
+
+  checkIcons(bundleDir, manifest, scope, report)
+  const locale = checkLocales(bundleDir, scope, report)
+  report.expect(
+    scope,
+    typeof locale.name === 'string' && locale.name.toLowerCase() === pkg.name,
+    `extName「${locale.name ?? ''}」与 package.json name「${pkg.name}」对应`,
+  )
+  return manifest
+}
+
+function checkSize(bundleDir, scope, report) {
+  const files = listFiles(bundleDir)
+  const total = files.reduce((sum, file) => sum + file.size, 0)
+  const largest = files.reduce((max, file) => (file.size > max.size ? file : max), files[0])
+  report.expect(
+    scope,
+    toKb(largest.size) <= LARGEST_FILE_LIMIT_KB,
+    `最大单文件 ${largest.relative} ${toKb(largest.size)} kB ≤ ${LARGEST_FILE_LIMIT_KB} kB`,
+  )
+  report.expect(
+    scope,
+    toKb(total) <= TOTAL_SIZE_LIMIT_KB,
+    `包体合计 ${toKb(total)} kB ≤ ${TOTAL_SIZE_LIMIT_KB} kB（${files.length} 个文件）`,
+  )
+}
+
+/**
+ * 只读 ZIP 中央目录，取条目名与压缩前体积——避免为一个断言引入 zip 解析依赖。
+ * 结构：EOCD（签名 0x06054b50）给出中央目录偏移与条目数，再逐条读 0x02014b50 记录。
+ */
+function listZipEntries(file) {
+  const buffer = readFileSync(file)
+  const EOCD_SIGNATURE = 0x06054b50
+  const CENTRAL_SIGNATURE = 0x02014b50
+  let eocd = -1
+  for (let i = buffer.length - 22; i >= 0; i -= 1) {
+    if (buffer.readUInt32LE(i) === EOCD_SIGNATURE) {
+      eocd = i
+      break
+    }
+  }
+  if (eocd < 0) throw new Error(`${file} 不是合法 zip：找不到中央目录结尾`)
+
+  const count = buffer.readUInt16LE(eocd + 10)
+  let offset = buffer.readUInt32LE(eocd + 16)
+  const entries = []
+  for (let index = 0; index < count; index += 1) {
+    if (buffer.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
+      throw new Error(`${file} 中央目录第 ${index} 条记录签名不合法`)
+    }
+    const nameLength = buffer.readUInt16LE(offset + 28)
+    const extraLength = buffer.readUInt16LE(offset + 30)
+    const commentLength = buffer.readUInt16LE(offset + 32)
+    const size = buffer.readUInt32LE(offset + 24)
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength)
+    entries.push({ name, size })
+    offset += 46 + nameLength + extraLength + commentLength
+  }
+  return entries
+}
+
+function checkZip(outputDir, target, pkg, report) {
+  const scope = `${target.zipSuffix}.zip`
+  const name = `${pkg.name}-${pkg.version}-${target.zipSuffix}.zip`
+  const file = join(outputDir, name)
+  if (!report.expect(scope, existsSync(file), `${name} 已生成`)) return
+  const kb = toKb(statSync(file).size)
+  report.expect(scope, kb <= ZIP_LIMIT_KB, `${name} ${kb} kB ≤ ${ZIP_LIMIT_KB} kB`)
+
+  let entries
+  try {
+    entries = listZipEntries(file)
+  } catch (error) {
+    report.fail(scope, 'zip 可解析', error.message)
+    return
+  }
+  const names = entries.map((entry) => entry.name)
+  report.expect(scope, names.includes('manifest.json'), 'zip 内含 manifest.json')
+  report.expect(
+    scope,
+    names.every((entry) => !entry.startsWith('node_modules/') && !entry.startsWith('.git/')),
+    'zip 不含 node_modules 与 .git',
+  )
+}
+
+/** Firefox 商店要求提交 sources zip；只在 firefox 目标下断言，避免 chrome 单独跑时误报。 */
+function checkSourcesZip(outputDir, pkg, report) {
+  const scope = 'sources.zip'
+  const name = `${pkg.name}-${pkg.version}-sources.zip`
+  const file = join(outputDir, name)
+  if (!report.expect(scope, existsSync(file), `${name} 已生成（npm run zip:firefox 产出）`)) return
+
+  let entries
+  try {
+    entries = listZipEntries(file)
+  } catch (error) {
+    report.fail(scope, 'sources zip 可解析', error.message)
+    return
+  }
+  const names = entries.map((entry) => entry.name)
+  report.expect(
+    scope,
+    names.some((entry) => entry === 'package.json'),
+    '含 package.json',
+  )
+  report.expect(
+    scope,
+    names.some((entry) => entry.startsWith('src/')),
+    '含 src/ 源码树',
+  )
+  const leaked = names.filter(
+    (entry) => /\/(\.env|\.env\.[^/]+)$/.test(entry) || entry.startsWith('.env'),
+  )
+  report.expect(scope, leaked.length === 0, '不含 .env 文件', `命中 ${leaked.join(', ')}`)
+  report.expect(
+    scope,
+    names.every((entry) => !entry.startsWith('node_modules/')),
+    '不含 node_modules',
+  )
+  report.expect(
+    scope,
+    names.every((entry) => !entry.startsWith('.git/')),
+    '不含 .git',
+  )
+  report.expect(
+    scope,
+    names.every((entry) => !entry.startsWith('.output/') && !entry.startsWith('.wxt/')),
+    '不含本地构建缓存 .output / .wxt',
+  )
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2))
+  const outputDir = resolve(ROOT, args.output)
+  const pkg = readJson(join(ROOT, 'package.json'))
+  const targets =
+    args.target === 'all' ? Object.values(TARGETS) : [TARGETS[args.target]].filter(Boolean)
+
+  if (targets.length === 0) {
+    console.error(`未知目标：${args.target}（可选 chrome / firefox / all）`)
+    process.exit(1)
+  }
+
+  const report = createReport()
+  console.log(`产物断言 @ ${args.output}（package.json ${pkg.version}）`)
+  for (const target of targets) {
+    const bundleDir = join(outputDir, target.dir)
+    if (!report.expect(target.dir, existsSync(bundleDir), `${target.dir} 已构建`)) continue
+    const manifest = checkManifest(bundleDir, target, pkg, report)
+    if (manifest) checkSize(bundleDir, target.dir, report)
+    if (args.zip) checkZip(outputDir, target, pkg, report)
+  }
+  if (args.zip && targets.some((target) => target.manifestVersion === 2)) {
+    checkSourcesZip(outputDir, pkg, report)
+  }
+
+  console.log(report.lines.join('\n'))
+
+  if (report.failures.length > 0) {
+    console.error(`\n${report.failures.length} 项断言失败：`)
+    for (const failure of report.failures) console.error(`  - ${failure}`)
+    process.exit(1)
+  }
+  console.log(`\n全部断言通过（${targets.length} 个目标${args.zip ? ' + zip' : ''}）`)
+}
+
+main()

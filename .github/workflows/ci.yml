@@ -28,9 +28,9 @@ jobs:
       # npm ci 会触发 prepare（wxt prepare）生成 .wxt 类型，tsc 依赖它；此处显式再跑一次，避免 CI 生命周期差异。
       - run: npm ci
       - run: npm run prepare
+      # gate 已含双目标构建（build / build:firefox）、zip 矩阵与产物断言（N-16~N-18），
+      # 故此处不再单列 build 步骤；job 名与分支保护 context 保持 `static gate` 不变。
       - run: npm run gate
-      - run: npm run build
-      - run: npm run build:firefox
       - name: upload chrome output
         uses: actions/upload-artifact@v7
         with:
@@ -44,6 +44,16 @@ jobs:
           name: firefox-mv2
           path: .output/firefox-mv2
           if-no-files-found: error
+          retention-days: 7
+      # 分发用 zip（chrome / firefox / sources），名称与 `npm run zip` 产物一致。
+      # 产物在 `.output/`（点开头），通配时 upload-artifact 默认跳过隐藏目录，故需 include-hidden-files。
+      - name: upload zips
+        uses: actions/upload-artifact@v7
+        with:
+          name: zips
+          path: .output/*.zip
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
   # 可选：打 Tag 时归档发布包；启用后按需补商店上传步骤。
