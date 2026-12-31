@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGreeting } from '../src/shared/greeting'
+import { buildGreeting } from '../src/core/greeting'
 
 describe('buildGreeting', () => {
   it('拼接传入的名称', () => {
