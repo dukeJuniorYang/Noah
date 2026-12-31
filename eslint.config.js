@@ -40,7 +40,7 @@ export default tseslint.config(
     },
   },
   {
-    // Node 侧验证脚本：不在扩展运行时里，只认 Node 与浏览器提供的全局。
+    // Node 侧脚本（验证 / 开发装载）：不在扩展运行时里，只认 Node 与浏览器提供的全局。
     files: ['scripts/**/*.mjs'],
     languageOptions: {
       globals: {
@@ -48,6 +48,7 @@ export default tseslint.config(
         process: 'readonly',
         fetch: 'readonly',
         WebSocket: 'readonly',
+        AbortSignal: 'readonly',
         setTimeout: 'readonly',
       },
     },

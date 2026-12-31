@@ -101,7 +101,7 @@ Noah/
 | 测试 | `WxtVitest()` + `fakeBrowser` | 手写内存替身，`@/` 不可用 | **接插件**，storage 测试改用 fakeBrowser 测真实实现 | P0 |
 | 结构 | 约定目录 / `srcDir` | `src/core` `src/runtime` 非约定目录，无 `components/composables/utils` | **启用 `srcDir: 'src'`** 并建约定目录（§11-1 可改选扁平） | P1 |
 | 存储 | `defineItem` + version/migrations/watch | 手写读写 + 手动归一 | **换 `wxt/utils/storage`** + 键迁移 | P1 |
-| 开发回路 | `web-ext` 自动开 Edge | 手动开浏览器 + CDP 装载 | **加 `web-ext.config.ts`（gitignore）+ `dev:edge`** | P1 |
+| 开发回路 | web-ext 自动开 Edge | 已落地 `dev:edge` + `dev:browser`（Edge 159 无法自动侧载，改 CDP 装载），HMR 双向实测 | 完成（N-10） | — |
 | i18n | `default_locale` + `_locales` | 中文硬编码在 `App.vue` | **启用 `zh_CN` 为默认，同步提供 en**（N-13） | P2 |
 | 协议 | 用社区封装 | 自研三型协议 | **保留**，写明切换触发条件 | — |
 | 多浏览器 | `import.meta.env.BROWSER` 分支 | 未使用 | 在背景/初始化处按需引入，暂无分支需求 | P3 |
@@ -271,16 +271,16 @@ export default defineWebExtConfig({
 })
 ```
 
-- `package.json` 加 `"dev:edge": "wxt -b edge"`。
-- Edge 159 起忽略 `--load-extension`（已实测），web-ext 走 CDP 装载，若自动装载失败仍以 `verify:extension` 为准。
-- HMR：dev 下改 `App.vue` 观察 popup 是否即时更新，作为 N-09 验收项之一。
+- `package.json` 加 `"dev:edge": "wxt -b edge"` 与 `"dev:browser": "node scripts/open-dev-browser.mjs"`。
+- **实测结论（2026-12-31）**：Edge 159 忽略 `--load-extension`，web-ext 无法自动侧载扩展——`dev:edge` 只起 dev server（`localhost:3000`）与 `edge-mv3-dev` 产物，控制台提示「手动加载已解压的扩展」。因此回路改为两步：`dev:edge` 起服务，`dev:browser` 用 CDP `Extensions.loadUnpacked` 装载 dev 产物并打开 popup（浏览器未启动时脚本自行拉起，profile `.wxt/dev-profile`、端口 9334）。
+- HMR 已双向实测：改 `App.vue` 的 `h1` 文案 → 4 秒内 popup DOM 变为新值；回滚 → 同步复原，无需刷新。
 
 ---
 
 ## 7. 里程碑与任务台账
 
 > 历史 M0（N-01~N-07）已完成，记录见 `docs/checklists/roadmap.md`，本节不重复。
-> **当前进度（2026-12-31）**：M1 已合入 N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标，manifest 已有 `icons`）、N-11（`WxtVitest` + `fakeBrowser`，20 测）；仅剩 N-10（Edge 开发回路，需交互验证 HMR）。
+> **当前进度（2026-12-31）**：**M1 已全部合入**——N-08（`srcDir` + `@/` 别名 + 约定目录）、N-09（5 尺寸图标，manifest 已有 `icons`）、N-10（`dev:edge` + `dev:browser` 两步回路，HMR 双向实测）、N-11（`WxtVitest` + `fakeBrowser`，20 测）。下一步进 M2（N-12 存储迁移优先）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
