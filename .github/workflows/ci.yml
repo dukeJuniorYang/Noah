@@ -46,12 +46,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       # 分发用 zip（chrome / firefox / sources），名称与 `npm run zip` 产物一致。
+      # 产物在 `.output/`（点开头），通配时 upload-artifact 默认跳过隐藏目录，故需 include-hidden-files。
       - name: upload zips
         uses: actions/upload-artifact@v7
         with:
           name: zips
           path: .output/*.zip
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
   # 可选：打 Tag 时归档发布包；启用后按需补商店上传步骤。
