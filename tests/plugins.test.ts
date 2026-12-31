@@ -590,6 +590,70 @@ describe('插件间 API 声明', () => {
     }
   })
 
+  it('服务端点必须落在宿主内置服务白名单里', () => {
+    const accepted = parseManifest({
+      ...demoManifest(),
+      provides: [
+        {
+          api: 'demo.read',
+          kind: 'service',
+          service: 'settings.read',
+          title: { zh: '读设置', en: 'Read settings' },
+        },
+      ],
+    })
+
+    expect(accepted.ok).toBe(true)
+    if (accepted.ok) {
+      expect(accepted.manifest.provides[0]).toEqual({
+        api: 'demo.read',
+        kind: 'service',
+        service: 'settings.read',
+        title: { zh: '读设置', en: 'Read settings' },
+      })
+    }
+
+    for (const service of ['shell.exec', '', null]) {
+      const rejected = parseManifest({
+        ...demoManifest(),
+        provides: [{ api: 'demo.read', kind: 'service', service, title: { zh: 'a', en: 'b' } }],
+      })
+
+      expect(rejected.ok).toBe(false)
+    }
+  })
+
+  it('consumes 的 input 可省略，给了就必须是 1~200 字符', () => {
+    const withInput = parseManifest({
+      ...demoManifest(),
+      consumes: [{ api: 'other.ping', input: '一句话' }],
+    })
+
+    expect(withInput.ok).toBe(true)
+    if (withInput.ok) {
+      expect(withInput.manifest.consumes[0]).toEqual({ api: 'other.ping', input: '一句话' })
+    }
+
+    const withoutInput = parseManifest({ ...demoManifest(), consumes: [{ api: 'other.ping' }] })
+
+    expect(withoutInput.ok).toBe(true)
+    if (withoutInput.ok) {
+      expect(withoutInput.manifest.consumes[0]).toEqual({ api: 'other.ping' })
+    }
+
+    for (const input of ['', 'x'.repeat(201), 42]) {
+      const rejected = parseManifest({
+        ...demoManifest(),
+        consumes: [{ api: 'other.ping', input }],
+      })
+
+      expect(rejected.ok).toBe(false)
+      if (!rejected.ok) {
+        expect(rejected.error).toContain('input')
+      }
+    }
+  })
+
   it('重复提供同一条 API、或引用自己的 API 都被拒', () => {
     const duplicated = parseManifest({
       ...demoManifest(),

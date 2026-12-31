@@ -14,7 +14,10 @@
     "mark": "R",
     "apiVersion": 1,
     "permissions": ["host:all"],
-    "consumes": [{ "api": "quick-note.capture" }],
+    "consumes": [
+      { "api": "quick-note.capture" },
+      { "api": "quick-note.append", "input": "读到好句子，先存一条便签" }
+    ],
     "capabilities": [
       {
         "kind": "command",
@@ -74,6 +77,15 @@
     "users": 41800,
     "tone": "is-violet",
     "mark": "P",
+    "apiVersion": 1,
+    "provides": [
+      {
+        "api": "palette.theme",
+        "kind": "service",
+        "service": "theme.read",
+        "title": { "zh": "读取当前主题", "en": "Read the active theme" }
+      }
+    ],
     "capabilities": [
       {
         "kind": "theme",
@@ -125,7 +137,7 @@
     "tone": "is-ink",
     "mark": "S",
     "apiVersion": 1,
-    "consumes": [{ "api": "tab-tidy.sweep" }],
+    "consumes": [{ "api": "tab-tidy.sweep" }, { "api": "palette.theme" }],
     "capabilities": [
       {
         "kind": "command",
@@ -159,6 +171,12 @@
         "kind": "command",
         "action": "open-options",
         "title": { "zh": "记一条便签", "en": "Capture a note" }
+      },
+      {
+        "api": "quick-note.append",
+        "kind": "service",
+        "service": "notes.append",
+        "title": { "zh": "追加一条便签", "en": "Append a note" }
       }
     ],
     "capabilities": [

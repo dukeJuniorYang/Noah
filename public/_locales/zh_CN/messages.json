@@ -230,6 +230,9 @@
   "marketDetailInstalledVersion": {
     "message": "已装 {version}"
   },
+  "marketDetailServiceTag": {
+    "message": "服务"
+  },
   "marketCapabilityTheme": {
     "message": "主题配色"
   },

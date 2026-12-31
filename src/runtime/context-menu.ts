@@ -10,6 +10,8 @@ import { currentPluginLocale } from '@/utils/locale'
 import { copy } from '@/utils/copy'
 
 import type { PluginRepository } from './plugin-storage'
+import { createNoteRepository } from './note-storage'
+import { runHostService } from './plugin-host-services'
 import type { SettingsRepository } from './storage'
 
 /**
@@ -22,7 +24,11 @@ import type { SettingsRepository } from './storage'
  * 点击执行清单里那个预定义动作——插件不提供代码，只声明意图。停用即从菜单消失。
  *
  * M5-5 起再进一步：声明了 `consumes` 的插件，其菜单项变成**父项**，子项是本插件引用的
- * 别家 API（`noah:plugin:<id>:api:<api>`），点击执行的是**提供方**声明的动作。
+ * 别家 API（`noah:plugin:<id>:api:<api>`），点击执行的是**提供方**声明的端点。
+ *
+ * M5-6 起端点分两类：`command` 仍走预定义动作；`service` 由宿主执行内置服务并回值。
+ * 菜单点击拿不到返回值可用处，但 `notes.append` 这类**有真实副作用**的服务在菜单里点一下
+ * 就是「记一条便签」，副作用本身可观测。
  */
 
 export const CONTEXT_MENU_IDS = {
@@ -171,7 +177,26 @@ export async function handleContextMenuClick(
   const apiTarget = resolvePluginApiMenuTarget(menuItemId, chains)
 
   if (apiTarget) {
-    await executeCommandAction(apiTarget.action, repository, plugins)
+    if (apiTarget.kind === 'command' && apiTarget.action) {
+      await executeCommandAction(apiTarget.action, repository, plugins)
+
+      return
+    }
+
+    if (apiTarget.kind === 'service' && apiTarget.service) {
+      // 服务可能写宿主存储（便签），但菜单点击后没有可展示结果的界面，静默执行即可
+      const result = await runHostService(apiTarget.service, {
+        settings: await repository.read(),
+        views: await plugins.list(),
+        input: apiTarget.input,
+        source: apiTarget.providerId,
+        notes: createNoteRepository(),
+      })
+
+      if (!result.ok) {
+        console.warn('[Noah] 插件服务执行失败', apiTarget.api, result.error)
+      }
+    }
 
     return
   }

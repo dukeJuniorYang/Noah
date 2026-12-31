@@ -61,6 +61,27 @@ export const PLUGIN_API_VERSION = 1
 /** API 名字：`<提供方命名空间>.<方法>`，命名空间必须等于提供方 id 的最后一段。 */
 export const PLUGIN_API_NAME_PATTERN = /^[a-z0-9-]+\.[a-z0-9-]+$/
 
+/**
+ * 端点类别：`command` 只触发宿主动作（无返回值），`service` 由宿主执行一件真实的事并回值。
+ *
+ * 插件永远不执行代码，所以 `service` 的「实现」必须是**宿主内置服务**（见 `HOST_SERVICES`）：
+ * 提供方决定暴露哪个名字、消费方决定传什么入参，真正的执行者只有宿主。
+ */
+export const PLUGIN_API_KINDS = ['command', 'service'] as const
+export type PluginApiKind = (typeof PLUGIN_API_KINDS)[number]
+
+/**
+ * 宿主内置服务白名单。
+ *
+ * 加一项要同时满足：纯读或只写宿主自己的存储、结果可 JSON 序列化、不需要网页权限。
+ * 出现在这里的服务才允许被清单引用，清单无法凭空创造出第三种效果。
+ */
+export const HOST_SERVICES = ['settings.read', 'theme.read', 'notes.append'] as const
+export type HostServiceId = (typeof HOST_SERVICES)[number]
+
+/** 消费方传给服务的入参上限（字符数）；只对需要入参的服务生效。 */
+export const PLUGIN_API_INPUT_LIMIT = 200
+
 /** `<all_urls>` 或 `scheme://host/path` 形式的 match pattern。 */
 const MATCH_PATTERN = /^(<all_urls>|(https?|file|ftp|\*):\/\/\S+)$/
 
@@ -118,21 +139,36 @@ export type PluginCapability =
   ThemeCapability | CommandCapability | WidgetCapability | InjectCapability
 
 /**
- * 对外暴露的一个 API 端点。
+ * 对外暴露的一个 API 端点，两种之一。
  *
- * 一期 API 的「实现」只能是宿主预定义动作——插件不提供代码，所以 API 的效果就是
- * 让宿主执行 `action`。将来要扩展成 host service 时，在这里加 `kind` 而不是改协议。
+ * - `command`：宿主执行一个预定义动作（打开设置页之类），没有返回值。
+ * - `service`：宿主执行一个内置服务并回值（`settings.read` / `theme.read` / `notes.append`）。
  */
-export interface PluginApiEndpoint {
+export interface PluginCommandEndpoint {
   readonly api: string
   readonly kind: 'command'
   readonly action: CommandAction
   readonly title: LocalizedText
 }
 
-/** 对别人 API 的一次引用：只写名字，解析交给宿主（见 `core/plugin-api.ts`）。 */
+export interface PluginServiceEndpoint {
+  readonly api: string
+  readonly kind: 'service'
+  readonly service: HostServiceId
+  readonly title: LocalizedText
+}
+
+export type PluginApiEndpoint = PluginCommandEndpoint | PluginServiceEndpoint
+
+/**
+ * 对别人 API 的一次引用。
+ *
+ * `input` 是**消费方预先声明**的入参：插件不执行代码，宿主没有界面去问用户，所以入参只能
+ * 随清单一起声明、由宿主按需喂给服务（目前只有 `notes.append` 用它当便签正文）。
+ */
 export interface PluginApiReference {
   readonly api: string
+  readonly input?: string
 }
 
 export interface PluginManifest {
@@ -218,6 +254,10 @@ function isCategory(value: unknown): value is PluginCategory {
 
 function isCommandAction(value: unknown): value is CommandAction {
   return typeof value === 'string' && COMMAND_ACTIONS.some((item) => item === value)
+}
+
+function isHostService(value: unknown): value is HostServiceId {
+  return typeof value === 'string' && HOST_SERVICES.some((item) => item === value)
 }
 
 function isWidgetKind(value: unknown): value is WidgetKind {
@@ -351,30 +391,63 @@ function parseEndpoint(raw: unknown, id: string): EndpointResult {
     return { ok: false, error: `${id} 只能提供 ${namespace}.* 命名空间下的 API，实际 ${raw.api}` }
   }
 
-  if (raw.kind !== 'command') {
-    return { ok: false, error: `${id} 的 API ${raw.api} 暂时只支持 kind=command` }
+  if (!isLocalizedText(raw.title)) {
+    return { ok: false, error: `${id} 的 API ${raw.api} 需要双语 title` }
   }
 
-  if (!isCommandAction(raw.action) || !isLocalizedText(raw.title)) {
-    return { ok: false, error: `${id} 的 API ${raw.api} 需要合法 action 与双语 title` }
+  if (raw.kind === 'command') {
+    if (!isCommandAction(raw.action)) {
+      return { ok: false, error: `${id} 的 API ${raw.api} 的 action 不在预定义动作内` }
+    }
+
+    return {
+      ok: true,
+      endpoint: { api: raw.api, kind: 'command', action: raw.action, title: raw.title },
+    }
   }
 
-  return {
-    ok: true,
-    endpoint: { api: raw.api, kind: 'command', action: raw.action, title: raw.title },
+  if (raw.kind === 'service') {
+    if (!isHostService(raw.service)) {
+      return {
+        ok: false,
+        error: `${id} 的 API ${raw.api} 引用了未内置的宿主服务：${String(raw.service)}`,
+      }
+    }
+
+    return {
+      ok: true,
+      endpoint: { api: raw.api, kind: 'service', service: raw.service, title: raw.title },
+    }
   }
+
+  return { ok: false, error: `${id} 的 API ${raw.api} 的 kind 只能是 command / service` }
 }
 
-/** 单个 API 引用校验：只存名字，能否解析取决于别的插件，交给注册表级校验。 */
+/**
+ * 单个 API 引用校验：名字能否解析取决于别的插件，交给注册表级校验；入参在这里限长。
+ *
+ * `input` 可以省略（无参服务），给了就必须是 1~200 字符——空串是无意义的，直接拒。
+ */
 function parseReference(
   raw: unknown,
   id: string,
-): { ok: true; api: string } | { ok: false; error: string } {
+): { ok: true; reference: PluginApiReference } | { ok: false; error: string } {
   if (!isRecord(raw) || typeof raw.api !== 'string' || !PLUGIN_API_NAME_PATTERN.test(raw.api)) {
     return { ok: false, error: `${id} 的 consumes.api 必须是 <命名空间>.<方法>` }
   }
 
-  return { ok: true, api: raw.api }
+  if (raw.input === undefined) {
+    return { ok: true, reference: { api: raw.api } }
+  }
+
+  if (!isBoundedString(raw.input, PLUGIN_API_INPUT_LIMIT)) {
+    return {
+      ok: false,
+      error: `${id} 对 ${raw.api} 的 input 必须是 1~${PLUGIN_API_INPUT_LIMIT} 字符`,
+    }
+  }
+
+  return { ok: true, reference: { api: raw.api, input: raw.input } }
 }
 
 /**
@@ -544,11 +617,11 @@ export function parseManifest(raw: unknown): ManifestResult {
       return { ok: false, error: parsedReference.error }
     }
 
-    if (provides.some((endpoint) => endpoint.api === parsedReference.api)) {
-      return { ok: false, error: `${id} 不能引用自己提供的 API：${parsedReference.api}` }
+    if (provides.some((endpoint) => endpoint.api === parsedReference.reference.api)) {
+      return { ok: false, error: `${id} 不能引用自己提供的 API：${parsedReference.reference.api}` }
     }
 
-    consumes.push({ api: parsedReference.api })
+    consumes.push(parsedReference.reference)
   }
 
   return {

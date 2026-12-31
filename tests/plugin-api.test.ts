@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildPluginApiCommandChains,
+  planApiCall,
   pluginApiMenuId,
   resolvePluginApiMenuTarget,
   resolvePluginApis,
@@ -81,15 +82,17 @@ describe('跨插件 API 解析', () => {
     )
     const binding = resolvePluginApis(views, 'zh').find((item) => item.consumerId === SESSION)
 
-    expect(binding?.resolved).toEqual([
-      {
-        api: 'tab-tidy.sweep',
-        providerId: TIDY,
-        action: 'open-options',
-        title: '整理标签范围',
-      },
-    ])
-    expect(binding?.unresolved).toEqual([])
+    expect(binding?.resolved.find((item) => item.api === 'tab-tidy.sweep')).toEqual({
+      api: 'tab-tidy.sweep',
+      providerId: TIDY,
+      kind: 'command',
+      action: 'open-options',
+      service: null,
+      input: null,
+      title: '整理标签范围',
+    })
+    // palette 没装，它的服务端点解析不到，只能记成 provider-disabled（「提供方现在不可用」）
+    expect(binding?.unresolved).toEqual([{ api: 'palette.theme', reason: 'provider-disabled' }])
   })
 
   it('提供方被停用 → 记为 provider-disabled，不出可执行项', () => {
@@ -103,7 +106,10 @@ describe('跨插件 API 解析', () => {
     const binding = resolvePluginApis(views, 'en').find((item) => item.consumerId === SESSION)
 
     expect(binding?.resolved).toEqual([])
-    expect(binding?.unresolved).toEqual([{ api: 'tab-tidy.sweep', reason: 'provider-disabled' }])
+    expect(binding?.unresolved).toEqual([
+      { api: 'tab-tidy.sweep', reason: 'provider-disabled' },
+      { api: 'palette.theme', reason: 'provider-disabled' },
+    ])
   })
 
   it('英文界面取 en 标题', () => {
@@ -116,7 +122,30 @@ describe('跨插件 API 解析', () => {
     )
     const binding = resolvePluginApis(views, 'en').find((item) => item.consumerId === READER)
 
-    expect(binding?.resolved[0]?.title).toBe('Capture a note')
+    expect(binding?.resolved.find((item) => item.api === 'quick-note.capture')?.title).toBe(
+      'Capture a note',
+    )
+  })
+
+  it('服务端点解析出 service 名与消费方声明的入参', () => {
+    const views = toPluginViews(
+      registry,
+      storeWith(registry, {
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READER]: { enabled: true, installedAt: 2 },
+      }),
+    )
+    const binding = resolvePluginApis(views, 'zh').find((item) => item.consumerId === READER)
+
+    expect(binding?.resolved.find((item) => item.api === 'quick-note.append')).toEqual({
+      api: 'quick-note.append',
+      providerId: NOTE,
+      kind: 'service',
+      action: null,
+      service: 'notes.append',
+      input: '读到好句子，先存一条便签',
+      title: '追加一条便签',
+    })
   })
 })
 
@@ -156,8 +185,11 @@ describe('插件 API → 右键菜单链', () => {
     expect(target).toEqual({
       consumerId: SESSION,
       providerId: TIDY,
-      action: 'open-options',
       api: 'tab-tidy.sweep',
+      kind: 'command',
+      action: 'open-options',
+      service: null,
+      input: null,
     })
   })
 
@@ -195,5 +227,92 @@ describe('插件 API → 右键菜单链', () => {
     expect(buildPluginApiCommandChains(toPluginViews(registry, EMPTY_PLUGIN_STORE), 'zh')).toEqual(
       [],
     )
+  })
+})
+
+describe('服务端点的准入判定', () => {
+  const registry = loadRegistry()
+
+  function viewsOf(records: Record<string, { enabled: boolean; installedAt: number }>) {
+    return toPluginViews(registry, storeWith(registry, records))
+  }
+
+  it('消费方与提供方都启用 → 返回可执行计划，带上服务名与声明入参', () => {
+    const plan = planApiCall(
+      viewsOf({
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READER]: { enabled: true, installedAt: 2 },
+      }),
+      READER,
+      'quick-note.append',
+    )
+
+    expect(plan).toEqual({
+      ok: true,
+      consumerId: READER,
+      providerId: NOTE,
+      api: 'quick-note.append',
+      service: 'notes.append',
+      input: '读到好句子，先存一条便签',
+    })
+  })
+
+  it('提供方停用 → provider-disabled（消费方有资格，等对方启用即可）', () => {
+    const plan = planApiCall(
+      viewsOf({
+        [NOTE]: { enabled: false, installedAt: 1 },
+        [READER]: { enabled: true, installedAt: 2 },
+      }),
+      READER,
+      'quick-note.append',
+    )
+
+    expect(plan).toEqual({ ok: false, reason: 'provider-disabled' })
+  })
+
+  it('消费方没声明这条引用 → not-consumed', () => {
+    const plan = planApiCall(
+      viewsOf({
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [TIDY]: { enabled: true, installedAt: 2 },
+      }),
+      TIDY,
+      'quick-note.append',
+    )
+
+    expect(plan).toEqual({ ok: false, reason: 'not-consumed' })
+  })
+
+  it('消费方自己停用 → consumer-disabled', () => {
+    const plan = planApiCall(
+      viewsOf({
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READER]: { enabled: false, installedAt: 2 },
+      }),
+      READER,
+      'quick-note.append',
+    )
+
+    expect(plan).toEqual({ ok: false, reason: 'consumer-disabled' })
+  })
+
+  it('没装过的消费方 → unknown-consumer', () => {
+    expect(planApiCall(viewsOf({}), READER, 'quick-note.append')).toEqual({
+      ok: false,
+      reason: 'unknown-consumer',
+    })
+  })
+
+  it('想拿返回值却调了口令端点 → not-service', () => {
+    const plan = planApiCall(
+      viewsOf({
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READER]: { enabled: true, installedAt: 2 },
+      }),
+      READER,
+      'quick-note.capture',
+    )
+
+    expect(plan).toEqual({ ok: false, reason: 'not-service' })
   })
 })

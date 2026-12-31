@@ -373,6 +373,22 @@ const READ_PLUGIN_COMMANDS = `(async () => await chrome.runtime.sendMessage({ ty
 
 const READ_PLUGIN_VIEWS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/get' }))()`
 
+/** 插件间 API 的服务端点调用：只给消费方 id 与 API 名，入参由清单里的 `consumes.input` 决定。 */
+const CALL_PLUGIN_API = (consumerId, api) =>
+  `(async () => await chrome.runtime.sendMessage({ type: 'plugins/api', consumerId: ${JSON.stringify(consumerId)}, api: ${JSON.stringify(api)} }))()`
+
+/** 便签存储的两种键名（WXT 在真实 storage 里会去掉 `local:` 前缀，两种都探测）。 */
+const NOTE_STORAGE_CANDIDATES = ['noahNotes', 'local:noahNotes']
+
+const READ_NOTES = `(async () => {
+  const keys = ${JSON.stringify(NOTE_STORAGE_CANDIDATES)}
+  const raw = await chrome.storage.local.get(keys)
+  for (const key of keys) {
+    if (Array.isArray(raw[key])) return raw[key]
+  }
+  return []
+})()`
+
 /**
  * 把某条安装记录的 version 改写成旧版本，模拟「扩展升级带来新清单、旧记录还停在老版本」。
  *
@@ -1063,6 +1079,66 @@ async function main() {
         updatedView?.installedVersion === tidyManifest.version &&
         updatedView?.state === 'disabled',
       `applied=${updated?.data?.applied} installedVersion=${updatedView?.installedVersion} state=${updatedView?.state}`,
+    )
+
+    // 服务端点：被调用时宿主真的执行一件事并回值，而不是「触发一个菜单动作」。
+    // ① Session Saver 调 Palette 的 palette.theme（kind=service / theme.read）
+    const blockedByProvider = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.session-saver', 'palette.theme'),
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.palette', 'install'))
+    await sleep(500)
+    const themeViaApi = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.session-saver', 'palette.theme'),
+    )
+
+    record(
+      'service 端点：提供方停用回 provider_disabled、启用后返回主题 token',
+      blockedByProvider?.code === 'provider_disabled' &&
+        themeViaApi?.ok === true &&
+        themeViaApi?.data?.providerId === 'noah.ext.palette' &&
+        themeViaApi?.data?.value?.tokens?.['--noah-accent'] === '#8b5cf6' &&
+        (themeViaApi?.data?.value?.ids ?? []).includes('noah.ext.palette'),
+      `blocked=${JSON.stringify(blockedByProvider)} ok=${JSON.stringify(themeViaApi?.data)}`,
+    )
+
+    // ② Tab Tidy 调同一条 API：它没声明这条 consumes（先把启用态抬回来，证明不是「停用」挡的）
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'enable'))
+    await sleep(300)
+    const notConsumed = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.tab-tidy', 'palette.theme'),
+    )
+
+    record(
+      'service 端点：消费方没声明引用即 forbidden',
+      notConsumed?.code === 'forbidden',
+      JSON.stringify(notConsumed),
+    )
+
+    // ③ Reader Pro 调 quick-note.append（notes.append）：真写一条便签，正文取自清单里声明的 input
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.quick-note', 'install'))
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.reader-pro', 'install'))
+    await sleep(500)
+    const appended = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.reader-pro', 'quick-note.append'),
+    )
+    await sleep(300)
+    const notes = await run(marketPage.sessionId, READ_NOTES)
+    const lastNote = notes[notes.length - 1] ?? null
+
+    record(
+      'service 端点：写便签落库、正文等于消费方声明的 input',
+      appended?.ok === true &&
+        appended?.data?.providerId === 'noah.ext.quick-note' &&
+        appended?.data?.value?.count === notes.length &&
+        lastNote?.text === '读到好句子，先存一条便签' &&
+        lastNote?.source === 'noah.ext.quick-note',
+      `api=${JSON.stringify(appended?.data)} last=${JSON.stringify(lastNote)} notes=${notes.length}`,
     )
 
     await run(
