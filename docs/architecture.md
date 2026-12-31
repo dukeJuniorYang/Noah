@@ -44,10 +44,6 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 弹窗 | `src/entrypoints/popup/` | 320px 单页：hero + 两项设置 + 更多设置 + 撤销条 |
 | 设置页 | `src/entrypoints/options/` | 640px 整页四组（通用 / 个性化 / 撤销窗口 / 关于），独立标签页打开 |
 | 插件市场 | `src/entrypoints/market/` | 1080px 整页橱窗（`market.html`）：静态数据 + `copy.market.*` + 导航分组 / 搜索筛选（无空结果时显示空态），只读设置以跟随主题；从 popup、设置页 hero / 「关于」、右键菜单开新标签打开 |
-| 新标签页 | `src/entrypoints/newtab/` | 整页仪表（`newtab.html`，`chrome_url_overrides.newtab` 接管默认新标签页）：液态玻璃菜单栏 + 聚焦搜索 + 书签 Dock；书签读取走 `runtime/bookmarks.ts`，摊平 / 鱼眼缩放 / 筛选 / 时钟是 `core/newtab.ts` 的纯函数 |
-| 新标签页纯函数 | `src/core/newtab.ts` | `flattenBookmarks`（深度优先、书签栏优先、去重上限 12）、`isOpenableUrl`（只收 `http(s)://` 与 `file://`）、`fisheyeScaleDock` / `dockScales`、`filterDockItems`、`formatClock`、`tileInitial` / `tileHue` |
-| 书签读取 | `src/runtime/bookmarks.ts` | `readDockItems`（`getTree` 容错回 `[]`）、`watchBookmarks`（`onCreated/onRemoved/onChanged/onMoved` 订阅，返回取消函数）；唯一触碰 `browser.bookmarks` 的地方 |
-| 新标签页组合式 | `src/composables/useDock.ts` | 书签读取与订阅、查询筛选、打开行为（普通点击当前标签，⌘/Ctrl/Shift 与中键 `tabs.create`） |
 
 ## 3. 消息协议
 

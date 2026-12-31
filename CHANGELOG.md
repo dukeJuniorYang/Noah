@@ -14,7 +14,6 @@
 
 ### Added
 
-- 新标签页（N-24，第 5 个入口 `newtab.html`）：`chrome_url_overrides.newtab` 接管默认新标签页，新增 `bookmarks` 只读权限；版式取 MacDock 视觉语汇的液态玻璃菜单栏（品牌 + 市场 / 设置入口 + 日期时间）、灵动岛式聚焦搜索（`/` 聚焦、`Esc` 清空、回车开首项）、鱼眼放大 Dock（悬停 1.9 倍、邻居高斯衰减、标签胶囊）。Dock 读书签树：深度优先摊平、书签栏优先、只收 `http(s)://` 与 `file://`、忽略尾斜杠去重、上限 12，`onCreated/onRemoved/onChanged/onMoved` 后自动重读，权限缺失回落空态。新增 `src/core/newtab.ts`（摊平 / 鱼眼 / 筛选 / 时钟 / 首字母色相纯函数）、`src/runtime/bookmarks.ts`、`src/composables/useDock.ts`；单测 +15 例（58 例）、真机 +3 项（中英各 29/29），产物 168 kB。
 - 界面层采用 Vue 3.5（`@wxt-dev/module-vue`）：popup 改为 `App.vue`（`<script setup lang="ts">`），`main.ts` 只做挂载；保留 `#greeting` / `#enabled` / `#theme` / `#status` 四个 id，真机验证脚本无需改动，Vue 版实测 10/10 通过。
 - 类型门禁从 `tsc --noEmit` 换成 `vue-tsc --noEmit`（探针实测能报 `.vue` 内的类型错误），新增 `eslint-plugin-vue`（`flat/essential`，排版仍归 Prettier）。
 - `src/core` 的边界规则把 `vue` 与 `wxt` 同列禁止，`src/core/boundary-probe.ts` 探针实测报 `no-restricted-imports`。
