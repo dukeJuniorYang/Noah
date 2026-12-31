@@ -1,0 +1,18 @@
+/*
+ * Link Cleaner 的注入样式：把被跟踪参数污染的地址在页面上做弱化提示。
+ * 同样随包发布、一期不注册（无 scripting 权限），只作为产物内资源存在。
+ */
+
+html[data-noah-cleaner] a[href*='utm_'],
+html[data-noah-cleaner] a[href*='fbclid'],
+html[data-noah-cleaner] a[href*='gclid'] {
+  text-decoration-style: dotted;
+  text-decoration-line: underline;
+}
+
+html[data-noah-cleaner] a[href*='utm_']::after,
+html[data-noah-cleaner] a[href*='fbclid']::after {
+  content: ' *';
+  opacity: 0.55;
+  font-size: 0.85em;
+}

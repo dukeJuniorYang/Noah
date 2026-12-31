@@ -1,0 +1,297 @@
+[
+  {
+    "id": "noah.ext.reader-pro",
+    "name": "Reader Pro",
+    "author": "Noah Labs",
+    "version": "2.0.1",
+    "category": "extension",
+    "summary": {
+      "zh": "把正文提出来，去掉广告与干扰。",
+      "en": "Extracts the article body and strips ads and clutter."
+    },
+    "users": 128000,
+    "tone": "is-blue",
+    "mark": "R",
+    "permissions": ["host:all"],
+    "capabilities": [
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "打开阅读器设置", "en": "Open reader settings" }
+      },
+      { "kind": "widget", "widget": "note", "title": { "zh": "稍后读", "en": "Read later" } },
+      {
+        "kind": "inject",
+        "scripts": [],
+        "styles": ["/plugins/reader-pro/reader.css"],
+        "matches": ["<all_urls>"]
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.tab-tidy",
+    "name": "Tab Tidy",
+    "author": "Noah Labs",
+    "version": "1.4.0",
+    "category": "extension",
+    "summary": {
+      "zh": "按域名归拢标签页，一次收起一整组。",
+      "en": "Groups tabs by domain and collapses a whole set at once."
+    },
+    "users": 64200,
+    "tone": "is-green",
+    "mark": "T",
+    "capabilities": [
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "整理标签规则", "en": "Tab tidy rules" }
+      },
+      { "kind": "widget", "widget": "focus", "title": { "zh": "专注分组", "en": "Focus set" } }
+    ]
+  },
+  {
+    "id": "noah.ext.palette",
+    "name": "Palette",
+    "author": "Noah Labs",
+    "version": "3.1.2",
+    "category": "extension",
+    "summary": {
+      "zh": "从当前页面取色，生成一套界面配色。",
+      "en": "Samples colors from the current page into a UI palette."
+    },
+    "users": 41800,
+    "tone": "is-violet",
+    "mark": "P",
+    "capabilities": [
+      {
+        "kind": "theme",
+        "tokens": {
+          "--noah-accent": "#8b5cf6",
+          "--noah-surface": "#2a2438"
+        }
+      },
+      {
+        "kind": "command",
+        "action": "open-market",
+        "title": { "zh": "打开配色市场", "en": "Open palette market" }
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.focus-guard",
+    "name": "Focus Guard",
+    "author": "Noah Labs",
+    "version": "1.0.6",
+    "category": "extension",
+    "summary": {
+      "zh": "番茄钟到点提醒，顺手关掉分心站点。",
+      "en": "Pomodoro reminders that quiet down distracting sites."
+    },
+    "users": 23600,
+    "tone": "is-amber",
+    "mark": "G",
+    "capabilities": [
+      { "kind": "widget", "widget": "focus", "title": { "zh": "专注计时", "en": "Focus timer" } },
+      {
+        "kind": "command",
+        "action": "toggle-enabled",
+        "title": { "zh": "临时关闭防打扰", "en": "Pause focus guard" }
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.session-saver",
+    "name": "Session Saver",
+    "author": "Noah Labs",
+    "version": "1.2.3",
+    "category": "extension",
+    "summary": {
+      "zh": "把当前窗口存成会话，一键全部复原。",
+      "en": "Saves the current window as a session and restores it in one click."
+    },
+    "users": 18900,
+    "tone": "is-ink",
+    "mark": "S",
+    "capabilities": [
+      {
+        "kind": "command",
+        "action": "reset-settings",
+        "title": { "zh": "恢复默认设置", "en": "Reset settings" }
+      },
+      {
+        "kind": "widget",
+        "widget": "note",
+        "title": { "zh": "待复原会话", "en": "Pending session" }
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.quick-note",
+    "name": "Quick Note",
+    "author": "Noah Labs",
+    "version": "0.9.4",
+    "category": "extension",
+    "summary": {
+      "zh": "随手记一行，落在新标签页的便签位上。",
+      "en": "Jot a line and it lands on the new tab note slot."
+    },
+    "users": 15200,
+    "tone": "is-amber",
+    "mark": "Q",
+    "capabilities": [
+      { "kind": "widget", "widget": "note", "title": { "zh": "便签", "en": "Notes" } },
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "便签设置", "en": "Note settings" }
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.link-cleaner",
+    "name": "Link Cleaner",
+    "author": "Noah Labs",
+    "version": "1.7.0",
+    "category": "extension",
+    "summary": {
+      "zh": "去掉链接里的跟踪参数，复制出来就是干净的。",
+      "en": "Strips tracking parameters so copied links stay clean."
+    },
+    "users": 12400,
+    "tone": "is-green",
+    "mark": "L",
+    "permissions": ["host:https"],
+    "capabilities": [
+      {
+        "kind": "inject",
+        "scripts": [],
+        "styles": ["/plugins/link-cleaner/cleaner.css"],
+        "matches": ["https://*/*"]
+      },
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "清洗规则", "en": "Cleaning rules" }
+      }
+    ]
+  },
+  {
+    "id": "noah.ext.tab-suspender",
+    "name": "Tab Suspender",
+    "author": "Noah Labs",
+    "version": "0.6.2",
+    "category": "extension",
+    "summary": {
+      "zh": "闲置标签自动休眠，内存立刻回来。",
+      "en": "Puts idle tabs to sleep and reclaims memory."
+    },
+    "users": 9800,
+    "tone": "is-blue",
+    "mark": "B",
+    "capabilities": [
+      { "kind": "widget", "widget": "focus", "title": { "zh": "休眠数量", "en": "Sleeping tabs" } },
+      {
+        "kind": "command",
+        "action": "toggle-enabled",
+        "title": { "zh": "暂停休眠", "en": "Pause sleeping" }
+      }
+    ]
+  },
+  {
+    "id": "noah.theme.aqua",
+    "name": "Aqua",
+    "author": "Noah Labs",
+    "version": "1.2.0",
+    "category": "theme",
+    "summary": {
+      "zh": "清透的水蓝配色，适合白天长时间使用。",
+      "en": "A clear aqua palette for long daytime sessions."
+    },
+    "users": 31200,
+    "tone": "is-green",
+    "mark": "A",
+    "capabilities": [
+      {
+        "kind": "theme",
+        "tokens": {
+          "--noah-accent": "#2aa8a0",
+          "--noah-bg": "#0f2a2c",
+          "--noah-surface": "#17383a"
+        }
+      }
+    ]
+  },
+  {
+    "id": "noah.theme.graphite",
+    "name": "Graphite",
+    "author": "Noah Labs",
+    "version": "1.0.3",
+    "category": "theme",
+    "summary": {
+      "zh": "中性灰阶，界面上只剩内容本身。",
+      "en": "Neutral greys that leave only the content on screen."
+    },
+    "users": 27400,
+    "tone": "is-ink",
+    "mark": "G",
+    "capabilities": [
+      {
+        "kind": "theme",
+        "tokens": {
+          "--noah-accent": "#8e8e93",
+          "--noah-bg": "#1b1b1d",
+          "--noah-surface": "#26262a"
+        }
+      }
+    ]
+  },
+  {
+    "id": "noah.theme.sunset",
+    "name": "Sunset",
+    "author": "Noah Labs",
+    "version": "0.8.1",
+    "category": "theme",
+    "summary": {
+      "zh": "傍晚的暖橙渐变，适合夜间阅读。",
+      "en": "Warm orange gradients tuned for night reading."
+    },
+    "users": 19800,
+    "tone": "is-amber",
+    "mark": "S",
+    "capabilities": [
+      {
+        "kind": "theme",
+        "tokens": {
+          "--noah-accent": "#ff8a5b",
+          "--noah-bg": "#2a1a24",
+          "--noah-surface": "#3a2531"
+        }
+      }
+    ]
+  },
+  {
+    "id": "noah.theme.lavender",
+    "name": "Lavender",
+    "author": "Noah Labs",
+    "version": "1.1.0",
+    "category": "theme",
+    "summary": {
+      "zh": "低饱和紫色，长时间注视也不刺眼。",
+      "en": "A low-saturation purple that stays gentle on the eyes."
+    },
+    "users": 16500,
+    "tone": "is-violet",
+    "mark": "L",
+    "capabilities": [
+      {
+        "kind": "theme",
+        "tokens": {
+          "--noah-accent": "#a78bfa",
+          "--noah-bg": "#1d1b2e",
+          "--noah-surface": "#282544"
+        }
+      }
+    ]
+  }
+]

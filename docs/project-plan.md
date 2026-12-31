@@ -330,6 +330,19 @@ export default defineWebExtConfig({
 | --- | --- | --- |
 | N-19 | 首个业务切片 | 候选见 §11-3；选定后按「纯函数→runtime→接线→单测→真机」模板拆成 N-19a/b/c |
 
+### M5 插件体系与插件市场（R-16，方案见 `docs/plugin-system.md`）
+
+> 形态定案：插件 = **随包发布的声明式清单 + 包内静态资源**，插件不执行代码，能力由宿主执行。依据是三条硬约束——MV3 禁远程代码、界面层零网络、扩展无法静默装扩展。
+
+| 编号 | 任务 | 动作 | 验收 | 依赖 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| M5-1 | 清单与模型 | 新增 `src/core/plugins.ts`（清单校验 + 状态机 + 视图投影 + 过滤）与 `src/data/plugins.json`（12 条，四类能力全覆盖）；注入资源落 `public/plugins/` | `tests/plugins.test.ts` 30 例：内置清单 12 条全合法、8 类反例、4 转移 × 幂等、no-op 不写、孤儿记录丢弃、三态过滤；gate 绿 | — | 完成 |
+| M5-2 | 存储与协议 | `local:noahPlugins` 仓储 + `normalizePluginStore` 接线、`plugins/get` / `plugins/action`、background 分发 | fakeBrowser 覆盖安装/启停/卸载/孤儿清理；未知 id 与非法 action 入站即拒；旧用户 `noahSettings` 不受影响 | M5-1 | 待做 |
+| M5-3 | 市场详情与装删 | market 卡片读真实视图 + 状态徽章 + 详情抽屉 + 四个动作按钮 + 已安装筛选；options 加「已安装 N 个」 | 真机新增 6 项；zh/en 各一轮 | M5-2 | 待做 |
+| M5-4 | 能力：主题 + 命令 | token 覆盖应用/撤销；右键菜单按启用态动态注册 | 启用主题后四页 accent 变化、停用恢复；菜单项随状态出现/消失 | M5-3 | 待做 |
+| M5-5 | 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件 | M5-4 | 待做 |
+| M5-6 | 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前后状态区分；停用注销干净；`check-artifacts` 权限白名单同步 | M5-5 | 待做 |
+
 ---
 
 ## 8. 门禁与验收口径
@@ -439,7 +452,9 @@ node scripts/verify-extension.mjs --port 9335  # en-US，9335
 - `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
 - 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 26/26。
 
-**11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
+**11-3 业务方向（N-19）—— 已由 M5 插件体系取代**
+
+市场页原本是静态橱窗，用户要求「插件市场全生命周期 + 插件全生命周期 + API」，于是 N-19 不再从「页面标注 / 新标签页仪表 / 纯设置型工具」里挑，而是升级成 M5 一整条线（方案见 `docs/plugin-system.md`，台账见 §7 M5 表）。原三个候选留档：① 页面标注/便签；② 新标签页仪表 + 稍后读；③ 纯设置型工具增强。三者若要做，都排在 M5 之后，且②③的部分能力会被 M5 的 `widget` / `command` 能力覆盖。
 
 ---
 
