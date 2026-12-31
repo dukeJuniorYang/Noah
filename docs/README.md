@@ -1,0 +1,17 @@
+# 文档总览
+
+本目录存放方案、ADR、里程碑与任务台账。口径：**决策随代码入库**，公开可追溯；ADR 一经采纳不静默覆盖，改向需新增 ADR 并标注「取代」。
+
+## 索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [`local-dev-general-plan.md`](local-dev-general-plan.md) | 通用开发方案：托管选型、仓库结构与元文件、许可路线、门禁分层、台账与 Issue 拆分、AI Agent / 虚拟桌面项目流程、工程化收口、交付清单、模板索引 |
+| [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分、M0 收尾清单、任务台账与暂缓边界 |
+| [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |
+
+## 维护约定
+
+- 里程碑与切片状态以 `checklists/roadmap.md` 为准；远端 Issue 承载可执行小任务，`Closes #<编号>` 关联。
+- 新增决策先落 `decisions/NNNN-<标题>.md`，再改代码，避免口径漂移。
+- 文档随对应 PR 一起更新；只改代码不改文档视为未完成。

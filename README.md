@@ -1,0 +1,102 @@
+# Noah
+
+基于 [WXT](https://wxt.dev) 的浏览器扩展项目（TypeScript + Manifest V3），可选 Chromium / Firefox 目标。
+
+> 当前阶段：仓库骨架初始化完成，业务切片尚未开始。方案与流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
+
+## 技术栈
+
+| 项 | 选型 |
+| --- | --- |
+| 扩展框架 | WXT 0.21（Vite 驱动，MV3） |
+| 语言 | TypeScript（strict） |
+| 单测 | Vitest |
+| 格式 / 静态 | Prettier / ESLint（flat config + typescript-eslint） |
+| 包管理 | npm（Node >= 22） |
+| CI | GitHub Actions（主），Gitee 镜像后置 |
+
+## 前置环境
+
+- Node.js 22 及以上（`node -v`）
+- npm 10 及以上（`npm -v`）
+- 可选：Chrome / Edge / Firefox 用于加载未打包扩展
+
+## 快速开始
+
+```powershell
+npm install
+npm run dev
+```
+
+- `npm run dev`：Chromium 开发模式（自动打开浏览器并热更新）
+- `npm run dev:firefox`：Firefox 开发模式
+- `npm run build`：生产构建，产物在 `.output/`
+- `npm run zip`：打包可上传的 zip
+- 手动加载：扩展管理页开启开发者模式 → 加载已解压的扩展 → 选择 `.output/chrome-mv3`
+
+## 本地门禁
+
+提交前必跑，统一入口：
+
+```powershell
+npm run gate
+```
+
+分步排查（失败时定位用）：
+
+```powershell
+npm run format:check
+npm run lint
+npm run compile
+npm run test
+```
+
+门禁口径：格式 → 静态 → 类型 → 单测。CI 复跑同一入口，不另写判断。
+
+## 目录结构
+
+```text
+Noah/
+├── entrypoints/            # 扩展入口（background / popup / content …）
+├── src/                    # 共享领域代码（纯函数优先，不依赖浏览器 API）
+├── tests/                  # 单测与集成测试
+├── scripts/                # 回归脚本 / 环境准备（当前预留）
+├── public/                 # 静态资源（图标等）
+├── assets/                 # 参与构建的素材
+├── docs/                   # 方案、ADR、里程碑与任务台账
+├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
+├── .gitee/workflows/       # Gitee Go 镜像流水线（预留）
+├── wxt.config.ts           # 扩展清单与构建配置
+└── package.json
+```
+
+## 分支与提交
+
+- 默认分支 `main`，受保护；特性分支 `feat/<切片编号>-<简述>`、修复 `fix/<简述>`、文档 `docs/<简述>`。
+- 提交前缀：`feat:` / `fix:` / `chore:` / `docs:` / `refactor:` / `test:`。
+- 一个切片对应一个 Issue，PR 正文用 `Closes #<编号>` 关联。
+
+## 仓库
+
+| 远端 | 地址 | 角色 |
+| --- | --- | --- |
+| GitHub | https://github.com/dukeJuniorYang/Noah | 主远端，CI 与 Issue 台账 |
+| Gitee | https://gitee.com/futbyte/Noah | 国内镜像，兜底同步 |
+
+> 两个远端仓库尚未创建；本地仓库未配置 remote，见 `docs/checklists/roadmap.md` 的 M0 收尾项。
+
+## 文档索引
+
+- [通用开发方案（含托管选型、元文件、门禁、台账、验收口径）](docs/local-dev-general-plan.md)
+- [文档总览](docs/README.md)
+- [里程碑与任务台账](docs/checklists/roadmap.md)
+- [ADR-0001 技术栈与仓结构](docs/decisions/0001-技术栈与仓结构.md)
+
+## 许可
+
+本项目采用**源码可见专有许可**：源码公开仅为便于检视，并非开源软件；使用、修改、分发、商用、托管或嵌入分发均需版权方书面授权。
+
+- 许可全文：[`LICENSE`](LICENSE)
+- 版权：Copyright (c) 2026 dukeJuniorYang，保留所有权利
+- 商业授权与许可咨询：见 `LICENSE` 末尾联系方式
+- 安全问题请走 [`SECURITY.md`](SECURITY.md) 的私下渠道，不要开公开 Issue

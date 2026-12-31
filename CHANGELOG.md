@@ -1,0 +1,23 @@
+# Changelog
+
+本文件记录 Noah 的可见变更，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+### Added
+
+- 预留：首个业务切片。
+
+## [0.1.0] - 2026-12-31
+
+### Added
+
+- 仓库骨架初始化：`entrypoints/`（background + popup）、`src/shared/` 纯函数层、`tests/` 单测。
+- WXT 0.21 + TypeScript strict + Vitest + ESLint（flat config）+ Prettier 工具链，`npm run gate` 统一门禁入口。
+- 元文件齐备：`LICENSE`（源码可见专有）、`CONTRIBUTING.md`、`CHANGELOG.md`、`.github/CODEOWNERS`、`.github/dependabot.yml`、`.github/SECURITY.md`、`.gitignore`、`.gitattributes`。
+- GitHub Actions 静态门禁工作流 `.github/workflows/ci.yml`（`npm ci` → `npm run gate` → `npm run build`）。
+- 文档：通用开发方案、里程碑台账、ADR-0001 技术栈与仓结构。
+
+### Notes
+
+- 本仓首次发布即采用源码可见专有许可，未使用过 MIT / Apache-2.0；历史条目无需迁移。
