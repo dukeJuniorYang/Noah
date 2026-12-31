@@ -105,8 +105,8 @@ Noah/
 | i18n | `default_locale` + `_locales` | 已启用：`zh_CN`（默认）+ `en` 两套词条，代码经 `copy.ts` 的 `t(key)` 查表并回落中文 | 完成（N-13） | — |
 | 协议 | 用社区封装 | 自研三型协议 | **保留**，写明切换触发条件 | — |
 | 多浏览器 | `import.meta.env.BROWSER` 分支 | 未使用 | 在背景/初始化处按需引入，暂无分支需求 | P3 |
-| 发布 | `zip -b firefox` sources、`wxt submit` | 仅 chrome zip | **加 `zip:firefox`**；submit 待账号密钥 | P2 |
-| 尺寸 | —（官方无门禁） | 67.2 kB / 27.77 kB | **设软阈值+断言脚本** | P2 |
+| 发布 | `zip -b firefox` sources、`wxt submit` | 已加 `zip:firefox`：`*-firefox.zip` + `*-sources.zip` | 完成（N-17）；`wxt submit` 待账号密钥 | — |
+| 尺寸 | —（官方无门禁） | 154 kB 包体 / 68 kB zip，已由 `check:artifacts` 设阈值 | 完成（N-16） | — |
 
 ---
 
@@ -292,6 +292,7 @@ export default defineWebExtConfig({
 > **N-22 插件市场整页已合入（2026-12-31）**：新增 `market.html`，版式对齐 Edge 扩展市场首页（sticky 顶栏 + 搜索、横向轮播 hero、三张入口卡、两组四列卡片网格），数据为本地静态橱窗、文案走 `copy.market.*`；设置页「关于」组加「打开插件市场」入口，真机扩到 22/22，产物 150 kB。
 > **N-23 界面收口已合入（2026-12-31）**：四入口版式统一并去掉占位——popup 头部并列「更多设置 · Noah 市场」、options 换沉入层 hero（含市场按钮）且每行加 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索改真实筛选并带空态；真机扩到 26/26、词条 70 条、产物 154 kB。
 > **N-15 多目标固化已合入（2026-12-31）**：manifest 改函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（`noah@futbyte.dev`、`strict_min_version: 115.0`）；`background.ts` 启动日志打出 `browser` / `manifestVersion` 指纹；CI 在 `build` 后追加 `build:firefox` 并各上传一份 artifact（`chrome-mv3` / `firefox-mv2`）。M2 五项至此全部完成，下一步 M3（N-16~N-18）。
+> **M3 验证与分发已合入（2026-12-31）**：N-16 新增 `scripts/check-artifacts.mjs`（双目标 manifest 结构、权限集合、五尺寸图标、双语键集、包体与 zip 阈值，自写中央目录解析顺带核对 zip 内容）；N-17 加 `zip:firefox`（产出 `noah-x.y.z-firefox.zip` + `noah-x.y.z-sources.zip`，sources 断言不含 `.env` / `node_modules` / `.git` / `.output` / `.wxt`）；N-18 把 build/zips/断言串进 `npm run gate`，CI 只跑 gate 并上传 `chrome-mv3` / `firefox-mv2` / `zips`。M3 三项全部完成。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
 
@@ -317,11 +318,11 @@ export default defineWebExtConfig({
 
 ### M3 验证与分发（R-13 ~ R-14）
 
-| 编号 | 任务 | 动作 | 验收 | 依赖 |
-| --- | --- | --- | --- | --- |
-| N-16 | 产物断言脚本 | `scripts/check-artifacts.mjs`：断言 `manifest_version`、`name`、`version` 与 `package.json` 一致、`permissions` 恰为 `['storage']`、`icons` 五尺寸齐、包体主文件 < 100 kB、zip < 40 kB | `npm run check:artifacts` 在 gate 中通过；人为删图标能报错 | N-09 |
-| N-17 | Firefox sources 与 zip 矩阵 | 加 `zip:firefox`；核对 sources zip 内容不含 `.env` / `node_modules` | 两个 zip 生成；`reason` 无（仅记录大小） | N-16 |
-| N-18 | CI 增强 | `ci.yml` 增 `check:artifacts` 与 `build:firefox`；artifact 两份 | PR 上 `static gate` 全绿且上传两份 artifact；保护规则 context 不改名 | N-16 |
+| 编号 | 任务 | 动作 | 验收 | 依赖 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| N-16 | 产物断言脚本 | `scripts/check-artifacts.mjs`：断言 `manifest_version`（chrome 3 / firefox 2）、`name` 走 `__MSG_extName__` 且与 `package.json` name 对应、`version` 与 `package.json` 一致、`permissions` 恰为 `['storage','contextMenus']`（N-20 加 `contextMenus`，原口径 `['storage']` 已过时）、`icons` 五尺寸齐且单张 < 10 kB / 合计 < 50 kB、双目标结构差异（MV3 `service_worker`+`action` / MV2 `background.scripts`+`browser_action`+gecko id）、双语词条键集一致、最大单文件 < 100 kB、包体 < 200 kB、zip < 100 kB（实测 68 kB，原口径 40 kB 不可达）；另加两条回归守卫：不含 `bookmarks` 权限、不含 `chrome_url_overrides` | `npm run check:artifacts` 在 gate 中通过；人为删 `public/icon-48.png` 后重建，脚本报「icons 为五尺寸 … 实际 16,32,96,128」并退出码 1（已实测） | N-09 | 完成 |
+| N-17 | Firefox sources 与 zip 矩阵 | 加 `zip:firefox`；核对 sources zip 内容不含 `.env` / `node_modules` / `.git` / `.output` / `.wxt`，且含 `package.json` 与 `src/` | `noah-0.1.0-firefox.zip`（66.14 kB）与 `noah-0.1.0-sources.zip`（175.67 kB）均生成；sources 断言全通过 | N-16 | 完成 |
+| N-18 | CI 增强 | `ci.yml` 改为 `npm ci → npm run prepare → npm run gate`（gate 内已含双目标构建、zip 与 `check:artifacts`），artifact 扩到三份（`chrome-mv3` / `firefox-mv2` / `zips`） | CI 绿且上传三份 artifact；job 名与保护规则 context 仍为 `static gate` | N-16 | 完成 |
 
 ### M4 业务能力（R-15，待定方向）
 
@@ -336,11 +337,13 @@ export default defineWebExtConfig({
 ### 8.1 本地 gate（M3 后）
 
 ```
-format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:artifacts → build → build:firefox
+format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest)
+  → build → build:firefox → zip → zip:firefox → check:artifacts
 ```
 
-- 前五项进 `npm run gate`；`build` 与 `build:firefox` 由 CI 执行并上传 artifact（本地可手动跑）。
-- 任一新增检查失败即视为阻塞合并，不改保护规则 context 名 `static gate`。
+- 全部九步都进 `npm run gate`：构建与 zip 放在断言之前，断言才有真实产物可查（原计划把 `check:artifacts` 排在 build 前，实际无法成立，已按此顺序固化）。
+- CI 只跑 `npm run gate` 一个入口，随后上传 `chrome-mv3` / `firefox-mv2` / `zips` 三份 artifact；不再单列 build 步骤。
+- 任一检查失败即视为阻塞合并，不改保护规则 context 名 `static gate`。
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 

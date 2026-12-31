@@ -269,7 +269,8 @@
 
 | 层 | 命令 | 结果（2026-12-31） |
 | --- | --- | --- |
-| 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest） |
+| 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest / build / zip / check:artifacts） |
+| 产物断言 | `npm run check:artifacts` | 通过：chrome-mv3 与 firefox-mv2 双目标结构、权限恰为 `storage`+`contextMenus`、五尺寸图标、双语键集 70 条一致、最大单文件 72 kB、包体 150 kB、zip 66 kB；不含 `bookmarks` 与 `chrome_url_overrides` |
 | 单测 | `npm test` | 43 例（settings 17、storage 7、greeting 6、copy 6、protocol 5、env 2） |
 | 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 26/26、26/26（Edge 159 / 4402.78） |
 | 产物 | `.output/chrome-mv3` | 154 kB（图标 13 kB + 两套 `_locales` 9.5 kB + `market.html` 与切片 13 kB），`name/description` 为 `__MSG_*`、`default_locale: zh_CN`，`permissions: ['storage','contextMenus']`，含 `options_ui.open_in_tab: true` 与 `market.html` |
