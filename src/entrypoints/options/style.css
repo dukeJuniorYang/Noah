@@ -124,3 +124,25 @@ body {
   font-family: var(--noah-mono);
   font-size: var(--noah-font-caption);
 }
+
+/* 系统按钮口径（22 高、5 圆角、0.5px 描边），用于「打开插件市场」这类页面级动作。 */
+.options__button {
+  height: var(--noah-control-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--noah-radius-control);
+  background: var(--noah-button-bg);
+  color: var(--noah-text);
+  box-shadow: 0 0 0 0.5px var(--noah-line);
+  font: inherit;
+  font-size: var(--noah-font-body);
+  cursor: pointer;
+}
+
+.options__button:hover {
+  background: var(--noah-button-bg-hover);
+}
+
+.options__button:active {
+  background: var(--noah-button-bg-active);
+}

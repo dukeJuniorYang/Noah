@@ -33,6 +33,7 @@ export default tseslint.config(
         Event: 'readonly',
         HTMLInputElement: 'readonly',
         HTMLSelectElement: 'readonly',
+        HTMLElement: 'readonly',
       },
       parserOptions: {
         parser: tseslint.parser,

@@ -57,6 +57,11 @@ function formatSeconds(seconds: number): string {
   return copy.options.seconds.replace('{seconds}', String(seconds))
 }
 
+/** 插件市场是独立的整页入口（market.html），从设置页开新标签打开，避免挤进 1040 宽的单页。 */
+function openMarket(): void {
+  void browser.tabs.create({ url: browser.runtime.getURL('/market.html') })
+}
+
 watch(
   () => settings.value.greetingName,
   (value) => {
@@ -141,6 +146,12 @@ onMounted(async () => {
     <section class="options__card">
       <h2 class="options__section">{{ copy.options.about }}</h2>
       <p class="options__section-hint">{{ copy.options.aboutHint }}</p>
+
+      <SettingRow :title="copy.market.name" :hint="copy.market.openInTab">
+        <button id="open-market" class="options__button" type="button" @click="openMarket">
+          {{ copy.market.openInTab }}
+        </button>
+      </SettingRow>
 
       <SettingRow :title="copy.options.version">
         <code class="options__code" id="version">{{ version }}</code>

@@ -29,6 +29,7 @@
 - 依赖升级：`actions/upload-artifact` 4 → 7、`actions/setup-node` 4 → 7（Dependabot PR #1 / #2，`static gate` 绿后合并）。
 - `.gitee/workflows/static-gate.yml`：与 GitHub `static gate` 对等的 Gitee Go 流水线定义（扁平 stages，公共池 `gitee-go`），供控制台建流水线时粘贴；建流水线与公共池可用性仍是待办。
 - i18n（N-13）：`manifest.default_locale` 固定 `zh_CN`，新增 `public/_locales/{zh_CN,en}/messages.json`（各 43 条，键集合与占位符一致）；`src/utils/copy.ts` 由中文常量表改为 `t(key)` → `browser.i18n.getMessage`（缺词条回落中文），模板与组件零改动；`manifest.name` / `description` 改走 `__MSG_extName__` / `__MSG_extDescription__`；右键菜单标题由词条组装；真机脚本改为按 `chrome.i18n.getUILanguage()` 读期望文案并新增 3 项断言（20/20），同一产物在 `en-US` 实例下复验 20/20；单测 43 例。
+- 插件市场整页（N-22）：新增 entrypoint `src/entrypoints/market/`（产物 `market.html`），版式对齐 Edge 扩展市场首页 —— sticky 顶栏（24px 品牌标 + `发现/扩展/主题` 导航 + 30px 搜索框 + 头像 + `⋯`）、横向 `scroll-snap` 轮播 hero（5 张渐变卡 + 圆形左右箭头 + 5 个圆点，滚动反向同步指示器）、三张入口卡、精选扩展 / 精选主题两组四列卡片网格。镜头数据为本地静态橱窗（不发网络请求），文案全部走 `copy.market.*`（26 条新词条，用户数模板 `{count}`）；设置页「关于」组新增「打开插件市场」入口（`#open-market`，`browser.tabs.create`）。真机新增 2 项断言（22/22），`zh-CN` / `en-US` 各跑一轮，原有稳定 id 与 `#theme` 的 `data-value` 不变；产物 150 kB；`docs/ui-spec.md` v1.5。
 
 ## [0.1.0] - 2026-12-31
 

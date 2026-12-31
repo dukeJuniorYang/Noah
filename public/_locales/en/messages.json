@@ -127,5 +127,83 @@
   },
   "menuOpenOptions": {
     "message": "Open settings"
+  },
+  "marketName": {
+    "message": "Noah Market"
+  },
+  "marketOpenInTab": {
+    "message": "Open extension market"
+  },
+  "marketTabDiscover": {
+    "message": "Discover"
+  },
+  "marketTabExtensions": {
+    "message": "Extensions"
+  },
+  "marketTabThemes": {
+    "message": "Themes"
+  },
+  "marketSearchPlaceholder": {
+    "message": "Search extensions, themes and more"
+  },
+  "marketHeroCta": {
+    "message": "See more"
+  },
+  "marketShortcutHot": {
+    "message": "Popular"
+  },
+  "marketShortcutHotHint": {
+    "message": "See what's trending"
+  },
+  "marketShortcutClassic": {
+    "message": "Classic colours"
+  },
+  "marketShortcutClassicHint": {
+    "message": "Classic theme collection"
+  },
+  "marketShortcutStart": {
+    "message": "Get started"
+  },
+  "marketShortcutStartHint": {
+    "message": "Starter kit for extensions"
+  },
+  "marketSectionFeatured": {
+    "message": "Featured extensions"
+  },
+  "marketSectionThemes": {
+    "message": "Featured themes"
+  },
+  "marketCardUsers": {
+    "message": "{count} users"
+  },
+  "marketSlideOneTitle": {
+    "message": "Focus reading"
+  },
+  "marketSlideOneHint": {
+    "message": "Strip page noise and keep just the article"
+  },
+  "marketSlideTwoTitle": {
+    "message": "Tab tidying"
+  },
+  "marketSlideTwoHint": {
+    "message": "Group the tabs in this window by topic"
+  },
+  "marketSlideThreeTitle": {
+    "message": "Instant themes"
+  },
+  "marketSlideThreeHint": {
+    "message": "Switch light and dark palettes anytime"
+  },
+  "marketSlideFourTitle": {
+    "message": "Privacy gate"
+  },
+  "marketSlideFourHint": {
+    "message": "Wipe local traces for this site in one click"
+  },
+  "marketSlideFiveTitle": {
+    "message": "Focus timer"
+  },
+  "marketSlideFiveHint": {
+    "message": "Pomodoro with a site allowlist"
   }
 }

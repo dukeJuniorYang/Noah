@@ -2,7 +2,7 @@
 
 基于 [WXT](https://wxt.dev) 的浏览器扩展项目（TypeScript + Manifest V3），可选 Chromium / Firefox 目标。
 
-> 当前阶段：仓库骨架与框架分层完成，界面已按 [`docs/ui-spec.md`](docs/ui-spec.md) 重做（popup + options 整页 + 右键菜单，即改即存 + 可撤销），全面采用 macOS 系统设计语言（系统语义色、22px 控件规范、正文 13 / 辅助 11、Apple 图标网格 824/1024），业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
+> 当前阶段：仓库骨架与框架分层完成，界面已按 [`docs/ui-spec.md`](docs/ui-spec.md) 重做（popup + options 整页 + 插件市场整页 + 右键菜单，即改即存 + 可撤销），全面采用 macOS 系统设计语言（系统语义色、22px 控件规范、正文 13 / 辅助 11、Apple 图标网格 824/1024），业务切片尚未开始。主方案见 [`docs/project-plan.md`](docs/project-plan.md)（按 WXT 官方文档重制，含需求台账与 M1~M4 任务）；通用流程口径见 [`docs/local-dev-general-plan.md`](docs/local-dev-general-plan.md)。
 
 ## 技术栈
 
@@ -50,7 +50,7 @@ npm run dev:browser
 
 - `dev:browser` 用 CDP `Extensions.loadUnpacked` 装载 `.output/edge-mv3-dev`，再打开 `popup.html`；浏览器与 dev server 保持运行，改 `App.vue` 由 HMR 直接推送（实测：改标题 4 秒内 DOM 更新，回滚同样即时）。
 - 浏览器配置在 `web-ext.config.ts`（不入库，见 `.gitignore`）：`binaries.edge` 指 Edge、profile 固定 `.wxt/chrome-data`、调试端口 9334、`--enable-unsafe-extension-debugging`。
-- 生产产物仍以 `verify:extension`（CDP 装载 + 17 项断言）为准，两条路径互不依赖。
+- 生产产物仍以 `verify:extension`（CDP 装载 + 22 项断言）为准，两条路径互不依赖。
 
 ## 本地门禁
 
@@ -91,8 +91,8 @@ npm run verify:extension
 
 - 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
 - Edge 159 起不再接受 `--load-extension` 侧载，必须带 `--enable-unsafe-extension-debugging`，否则装载会被拒。
-- 断言链（20 项）：双语文案表 key/占位符/译文一致（静态）→ popup 新结构 → popup 文案取自当前 locale → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整 → options 标题取自当前 locale → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理。
-- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：20/20 项通过`、退出码 0。
+- 断言链（22 项）：双语文案表 key/占位符/译文一致（静态）→ popup 新结构与文案 → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整与标题 → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理 → 插件市场页渲染完整（5 轮播卡 + 5 圆点 + 3 入口卡 + 4×2 网格）→ 市场页文案取自当前 locale。
+- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：22/22 项通过`、退出码 0。
 - 文案不硬编码：脚本按 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json` 断言，因此英文界面可直接复验 —— 另起一个带 `--lang=en-US` 的实例（端口 9335、profile `%TEMP%\noah-verify-en`）后跑 `node scripts/verify-extension.mjs --port 9335`。
 - 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量；界面 id 契约见 `docs/ui-spec.md` §7。
 - 右键菜单项无法经 CDP 列举，靠 background 启动无异常 + 人工目视（登记在 `docs/ui-spec.md` §11）。
@@ -102,7 +102,7 @@ npm run verify:extension
 ```text
 Noah/
 ├── src/                    # 源码根（wxt.config.ts 设 srcDir: 'src'）
-│   ├── entrypoints/        # 扩展入口：background.ts、popup/、options/
+│   ├── entrypoints/        # 扩展入口：background.ts、popup/、options/、market/（插件市场整页）
 │   ├── components/         # Vue 展示组件：ToggleSwitch / ThemeSegmented / UndoBar / SettingRow
 │   ├── composables/        # useSettings（即改即存 + 撤销）、useThemeMode
 │   ├── utils/              # copy.ts：i18n 查表（t(key) → browser.i18n，缺词条回落中文）
@@ -112,7 +112,7 @@ Noah/
 ├── public/                 # 静态资源（图标、_locales/{zh_CN,en}/messages.json 词条表）
 ├── modules/                # 本地 WXT 模块（预留）
 ├── tests/                  # 单测（外部依赖用 fakeBrowser）
-├── scripts/                # 真机验证脚本（CDP 装载扩展 + 三入口链路断言）
+├── scripts/                # 真机验证脚本（CDP 装载扩展 + 四入口链路断言）
 ├── docs/                   # 方案、UI 规格、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
 ├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，与 static gate 对等）

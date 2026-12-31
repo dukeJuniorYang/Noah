@@ -1,0 +1,481 @@
+/* 插件市场页：整页 tab 口径（版式对齐 Edge 扩展市场首页）——
+   顶栏（品牌 + 导航 + 搜索 + 头像）+ 轮播 hero（露出相邻卡 + 圆形箭头 + 圆点）
+   + 三张入口卡横排 + 分组标题 + 四列卡片网格。
+   颜色与尺寸全部走 tokens.css 的 --noah-* 变量，不写死主题相关的值。 */
+
+body {
+  min-height: 100vh;
+}
+
+.market {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* —— 顶栏 —— */
+.market__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--noah-space-4);
+  height: 56px;
+  padding: 0 var(--noah-space-5);
+  background: var(--noah-bg);
+  box-shadow: 0 0.5px 0 var(--noah-line);
+}
+
+.market__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--noah-space-2);
+  flex: none;
+}
+
+.market__brand-icon {
+  border-radius: var(--noah-radius-control);
+}
+
+.market__brand-name {
+  font-size: var(--noah-font-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.market__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--noah-space-4);
+  height: 100%;
+}
+
+/* 导航项：选中项文字提亮 + 底部 2px 系统蓝短线，与 macOS 分段导航的视觉重量一致。 */
+.market__tab {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--noah-text-dim);
+  font: inherit;
+  font-size: var(--noah-font-body);
+  cursor: pointer;
+}
+
+.market__tab--active {
+  color: var(--noah-text);
+  font-weight: 600;
+}
+
+.market__tab--active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--noah-accent);
+}
+
+.market__tab[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* 搜索框：靠右，系统搜索框口径（30 高、5 圆角、0.5px 描边）。 */
+.market__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 360px;
+  margin-left: auto;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--noah-radius-control);
+  background: var(--noah-surface);
+  box-shadow: 0 0 0 0.5px var(--noah-line-strong);
+}
+
+.market__search-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--noah-text-muted);
+}
+
+.market__search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--noah-text);
+  font: inherit;
+  font-size: var(--noah-font-body);
+  outline: none;
+}
+
+.market__search-input::placeholder {
+  color: var(--noah-text-muted);
+}
+
+.market__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--noah-radius-pill);
+  background: var(--noah-accent-soft);
+  color: var(--noah-accent);
+  font-size: var(--noah-font-caption);
+  font-weight: 600;
+}
+
+.market__more {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--noah-radius-pill);
+  background: none;
+  color: var(--noah-text-dim);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.market__more:hover {
+  background: var(--noah-glass);
+}
+
+/* —— 主体容器 —— */
+.market__body {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--noah-space-5) var(--noah-space-5) 48px;
+}
+
+/* —— 轮播 hero —— */
+.market__hero {
+  position: relative;
+}
+
+.market__track {
+  display: flex;
+  gap: var(--noah-space-4);
+  overflow-x: auto;
+  padding: 2px 0;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.market__track::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 88%;
+  min-height: 232px;
+  padding: 26px 28px;
+  border-radius: var(--noah-radius-card);
+  color: #fff;
+  overflow: hidden;
+  scroll-snap-align: center;
+}
+
+/* 背景大字：卡片牌面的装饰记号，压在渐变色块上做面积极对比。 */
+.hero-card__mark {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  transform: translateY(-50%);
+  font-size: 150px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.14);
+}
+
+.hero-card__title {
+  margin: 0;
+  font-size: var(--noah-font-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hero-card__hint {
+  margin: 0;
+  max-width: 60%;
+  font-size: var(--noah-font-body);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.hero-card__cta {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: var(--noah-radius-control);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1b1b1d;
+  font-size: var(--noah-font-caption);
+  font-weight: 600;
+}
+
+.hero-card.is-blue {
+  background: linear-gradient(120deg, #1b3b6f, #2f6fd0 62%, #4a8ee8);
+}
+
+.hero-card.is-green {
+  background: linear-gradient(120deg, #12362a, #2b7d55 60%, #3f9d6d);
+}
+
+.hero-card.is-violet {
+  background: linear-gradient(120deg, #2a2350, #5b4bd6 62%, #7d67ee);
+}
+
+.hero-card.is-amber {
+  background: linear-gradient(120deg, #4c2a12, #b9651d 62%, #d5852c);
+}
+
+.hero-card.is-ink {
+  background: linear-gradient(120deg, #14161b, #333a45 60%, #4b5563);
+}
+
+/* 圆形左右箭头：浮在轨道两侧，用控件阴影保证在渐变上也清楚。 */
+.market__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--noah-radius-pill);
+  background: var(--noah-surface);
+  color: var(--noah-text);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--noah-shadow-control);
+}
+
+.market__arrow:hover {
+  background: var(--noah-surface-hover);
+}
+
+.market__arrow--prev {
+  left: -18px;
+}
+
+.market__arrow--next {
+  right: -18px;
+}
+
+.market__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--noah-space-3);
+}
+
+.market__dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--noah-radius-pill);
+  background: var(--noah-text-muted);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.market__dot--active {
+  background: var(--noah-text);
+  transform: scale(1.2);
+}
+
+/* —— 三张入口卡 —— */
+.market__shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--noah-space-4);
+  margin-top: var(--noah-space-4);
+}
+
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: var(--noah-space-3);
+  padding: var(--noah-space-4);
+  border-radius: var(--noah-radius-card);
+  background: var(--noah-surface);
+  box-shadow: 0 0 0 0.5px var(--noah-line);
+}
+
+.shortcut__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--noah-radius-card);
+  color: #fff;
+  font-size: var(--noah-font-heading);
+  font-weight: 700;
+}
+
+.shortcut__icon.is-0 {
+  background: linear-gradient(140deg, #f6a623, #e0632c);
+}
+
+.shortcut__icon.is-1 {
+  background: linear-gradient(140deg, #8e6cf0, #5b8def);
+}
+
+.shortcut__icon.is-2 {
+  background: linear-gradient(140deg, #ef5b5b, #b93b36);
+}
+
+.shortcut__text {
+  min-width: 0;
+}
+
+.shortcut__title {
+  margin: 0;
+  font-size: var(--noah-font-body);
+  font-weight: 600;
+}
+
+.shortcut__hint {
+  margin: 2px 0 0;
+  font-size: var(--noah-font-caption);
+  color: var(--noah-text-dim);
+}
+
+/* —— 分组标题 + 卡片网格 —— */
+.market__section {
+  margin-top: var(--noah-space-5);
+}
+
+.market__section-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: var(--noah-space-3);
+}
+
+.market__section-title {
+  margin: 0;
+  font-size: var(--noah-font-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.market__section-more {
+  color: var(--noah-text-muted);
+  font-size: var(--noah-font-heading);
+}
+
+.market__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--noah-space-4);
+}
+
+.ext-card {
+  border-radius: var(--noah-radius-card);
+  background: var(--noah-surface);
+  overflow: hidden;
+  box-shadow: 0 0 0 0.5px var(--noah-line);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ext-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--noah-shadow-card);
+}
+
+.ext-card__cover {
+  display: grid;
+  place-items: center;
+  height: 116px;
+  color: #fff;
+}
+
+.ext-card__cover.is-blue {
+  background: linear-gradient(135deg, #1b3b6f, #3b82e0);
+}
+
+.ext-card__cover.is-green {
+  background: linear-gradient(135deg, #12362a, #358f63);
+}
+
+.ext-card__cover.is-violet {
+  background: linear-gradient(135deg, #2a2350, #6a58e6);
+}
+
+.ext-card__cover.is-amber {
+  background: linear-gradient(135deg, #4c2a12, #cf7422);
+}
+
+.ext-card__cover.is-ink {
+  background: linear-gradient(135deg, #14161b, #454e5b);
+}
+
+.ext-card__mark {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ext-card__meta {
+  padding: 10px var(--noah-space-3) var(--noah-space-3);
+}
+
+.ext-card__name {
+  margin: 0;
+  font-size: var(--noah-font-body);
+  font-weight: 600;
+}
+
+.ext-card__sub {
+  margin: 2px 0 0;
+  font-size: var(--noah-font-caption);
+  color: var(--noah-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 窄窗口：导航让位给搜索，入口卡与网格降列，避免文字挤压。 */
+@media (max-width: 900px) {
+  .market__tabs {
+    display: none;
+  }
+
+  .market__shortcuts {
+    grid-template-columns: 1fr;
+  }
+
+  .market__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-card {
+    flex-basis: 96%;
+  }
+}

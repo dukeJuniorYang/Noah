@@ -127,5 +127,83 @@
   },
   "menuOpenOptions": {
     "message": "打开设置"
+  },
+  "marketName": {
+    "message": "Noah 市场"
+  },
+  "marketOpenInTab": {
+    "message": "打开插件市场"
+  },
+  "marketTabDiscover": {
+    "message": "发现"
+  },
+  "marketTabExtensions": {
+    "message": "扩展"
+  },
+  "marketTabThemes": {
+    "message": "主题"
+  },
+  "marketSearchPlaceholder": {
+    "message": "搜索扩展、主题等"
+  },
+  "marketHeroCta": {
+    "message": "查看详情"
+  },
+  "marketShortcutHot": {
+    "message": "热门"
+  },
+  "marketShortcutHotHint": {
+    "message": "了解热门内容"
+  },
+  "marketShortcutClassic": {
+    "message": "经典配色"
+  },
+  "marketShortcutClassicHint": {
+    "message": "经典主题合集"
+  },
+  "marketShortcutStart": {
+    "message": "开始使用"
+  },
+  "marketShortcutStartHint": {
+    "message": "扩展新手工具包"
+  },
+  "marketSectionFeatured": {
+    "message": "精选扩展"
+  },
+  "marketSectionThemes": {
+    "message": "精选主题"
+  },
+  "marketCardUsers": {
+    "message": "{count} 位用户"
+  },
+  "marketSlideOneTitle": {
+    "message": "专注阅读"
+  },
+  "marketSlideOneHint": {
+    "message": "一键去掉页面噪音，只留正文"
+  },
+  "marketSlideTwoTitle": {
+    "message": "标签整理"
+  },
+  "marketSlideTwoHint": {
+    "message": "按主题归类当前窗口的标签页"
+  },
+  "marketSlideThreeTitle": {
+    "message": "快捷主题"
+  },
+  "marketSlideThreeHint": {
+    "message": "白天与夜间配色随时切换"
+  },
+  "marketSlideFourTitle": {
+    "message": "隐私守门"
+  },
+  "marketSlideFourHint": {
+    "message": "一键清掉当前站点的本地痕迹"
+  },
+  "marketSlideFiveTitle": {
+    "message": "专注计时"
+  },
+  "marketSlideFiveHint": {
+    "message": "番茄钟与站点白名单"
   }
 }

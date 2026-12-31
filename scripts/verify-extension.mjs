@@ -12,7 +12,7 @@
  * 退出码 0 表示全部断言通过；1 表示有失败项。
  *
  * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写、
- * i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
+ * 插件市场页结构与文案、i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
  * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）。
  */
 import { readFileSync } from 'node:fs'
@@ -137,8 +137,37 @@ const READ_OPTIONS = `(() => ({
   undoSeconds: document.querySelector('#undo-seconds input:checked')?.value ?? null,
 }))()`
 
-const READ_STORAGE = `(async () => (await chrome.storage.local.get(null)))()`
+const READ_MARKET = `(() => {
+  const dots = [...document.querySelectorAll('.market__dot')]
+  return {
+    brand: document.querySelector('.market__brand-name')?.textContent?.trim() ?? null,
+    tabs: [...document.querySelectorAll('.market__tab')].map((node) => node.textContent.trim()),
+    searchPlaceholder: document.querySelector('.market__search-input')?.placeholder ?? null,
+    slideTitles: [...document.querySelectorAll('.hero-card__title')].map((node) =>
+      node.textContent.trim(),
+    ),
+    cta: document.querySelector('.hero-card__cta')?.textContent?.trim() ?? null,
+    shortcutTitles: [...document.querySelectorAll('.shortcut__title')].map((node) =>
+      node.textContent.trim(),
+    ),
+    sectionTitles: [...document.querySelectorAll('.market__section-title')].map((node) =>
+      node.textContent.trim(),
+    ),
+    gridSizes: [...document.querySelectorAll('.market__grid')].map(
+      (grid) => grid.querySelectorAll('.ext-card').length,
+    ),
+    cardNames: [...document.querySelectorAll('.ext-card__name')].map((node) =>
+      node.textContent.trim(),
+    ),
+    cardSubs: [...document.querySelectorAll('.ext-card__sub')].map((node) =>
+      node.textContent.trim(),
+    ),
+    dots: dots.length,
+    activeDot: dots.findIndex((node) => node.classList.contains('market__dot--active')),
+  }
+})()`
 
+const READ_STORAGE = `(async () => (await chrome.storage.local.get(null)))()`
 const PING_BACKGROUND = `(async () => await chrome.runtime.sendMessage({ type: 'ping' }))()`
 
 const READ_UI_LANGUAGE = `(() => ({
@@ -297,6 +326,7 @@ async function main() {
 
   let page = null
   let optionsPage = null
+  let marketPage = null
   let snapshot
 
   try {
@@ -497,6 +527,42 @@ async function main() {
       `legacy=${JSON.stringify(finalStore[LEGACY_KEY] ?? null)}`,
     )
 
+    // 插件市场页（独立整页入口 market.html）
+    marketPage = await openPage(client, loaded.id, 'market.html')
+    const market = await run(marketPage.sessionId, READ_MARKET)
+    const marketTabs = [
+      textOf(text, 'marketTabDiscover'),
+      textOf(text, 'marketTabExtensions'),
+      textOf(text, 'marketTabThemes'),
+    ]
+    const usersSuffix = textOf(text, 'marketCardUsers').replace('{count}', '')
+    const marketSectionTitles = [
+      textOf(text, 'marketSectionFeatured'),
+      textOf(text, 'marketSectionThemes'),
+    ]
+
+    record(
+      'market 页渲染完整',
+      market.brand === textOf(text, 'marketName') &&
+        market.dots === 5 &&
+        market.activeDot === 0 &&
+        market.slideTitles.length === 5 &&
+        market.shortcutTitles.length === 3 &&
+        market.gridSizes.join(',') === '4,4' &&
+        market.cardNames.length === 8 &&
+        market.cardSubs.length === 8 &&
+        market.cardSubs.every((sub) => sub.includes(usersSuffix)),
+      `brand=${JSON.stringify(market.brand)} dots=${market.dots}/${market.activeDot} slides=${market.slideTitles.length} shortcuts=${market.shortcutTitles.length} grids=${JSON.stringify(market.gridSizes)}`,
+    )
+    record(
+      'market 文案取自当前 locale',
+      market.tabs.join('|') === marketTabs.join('|') &&
+        market.searchPlaceholder === textOf(text, 'marketSearchPlaceholder') &&
+        market.cta === textOf(text, 'marketHeroCta') &&
+        market.sectionTitles.join('|') === marketSectionTitles.join('|'),
+      `locale=${locale} tabs=${JSON.stringify(market.tabs)} sections=${JSON.stringify(market.sectionTitles)} cta=${JSON.stringify(market.cta)}`,
+    )
+
     const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))
     console.log(`存储恢复：${restoreResult}`)
   } finally {
@@ -505,6 +571,9 @@ async function main() {
     }
     if (optionsPage) {
       await client.send('Target.closeTarget', { targetId: optionsPage.targetId }).catch(() => {})
+    }
+    if (marketPage) {
+      await client.send('Target.closeTarget', { targetId: marketPage.targetId }).catch(() => {})
     }
     client.ws.close()
   }

@@ -52,6 +52,7 @@
 | N-15 | 多目标固化：`import.meta.env` 记录 + Firefox 构建进 CI | N-08 | 两个目标均构建成功；CI 出两份 artifact | 未开始 |
 | N-20 | 界面重设计：popup 重做 + options 整页 + 右键菜单 + macOS 系统设计（语义色/22px 控件/Apple 图标网格）+ 即改即存/撤销 | N-08 | `docs/ui-spec.md` §10：gate 绿、37 单测、真机 17/17、manifest 含 `contextMenus` 与 `options_ui.open_in_tab` | 完成 |
 | N-21 | popup 版式改造（个人资料面板式）：头部沉入层卡片（64px 圆形徽标 + 17px 标题 + 13px 问候 + 蓝链）+ 18px 图标列表行 + 底部状态条 | N-20 | 稳定 id 与 `.popup__*` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；亮/暗截图核对 | 完成 |
+| N-22 | 插件市场整页：新增 `market.html`（sticky 顶栏 + 搜索、scroll-snap 轮播 5 卡 + 圆点、三张入口卡、两组四列网格），静态橱窗数据 + `copy.market.*` 26 条词条 + options 入口按钮 | N-20 / N-13 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增 market 2 项）；原有 id 契约不变；产物 150 kB | 完成 |
 | N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
 | N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
 | N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
@@ -77,6 +78,7 @@
 | 2026-12-31 | 界面切 macOS 系统设计 | 全部界面改为 macOS 系统语义色（`labelColor` / `separatorColor` / `systemBlue` / `systemRed`）+ 22px 控件规范（开关 38×22、分段选中浅灰、圆角 5/10、正文 13 / 辅助 11、单选 14）+ Apple 图标网格（824/1024、圆角 22.5%）；popup 加 32px、options 加 48px 应用徽标；`docs/ui-spec.md` v1.2 |
 | 2026-12-31 | i18n 落地（N-13） | `default_locale: 'zh_CN'` + `public/_locales/{zh_CN,en}/messages.json`（各 43 条）；`copy.ts` 改 `t(key)` → `browser.i18n.getMessage` 并回落中文；manifest `name`/`description` 走 `__MSG_*`；右键菜单标题由词条组装；验证脚本按 `getUILanguage()` 选词条表；gate 绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 128 kB；`docs/ui-spec.md` v1.3 |
 | 2026-12-31 | popup 版式改造（个人资料面板式） | 头部沉入层卡片：居中 64px 圆形徽标 + `Noah`（17px/600）+ 问候（13px secondary）+「更多设置」蓝链；分组卡改 18px 线性图标 + 标签 + 右侧控件（行高 40、hairline）；新增令牌 `--noah-surface-sunken`；稳定 id 与选择器不变，gate 绿、43 单测、真机 zh-CN 20/20 与 en-US 20/20、产物 129 kB；`docs/ui-spec.md` v1.4 |
+| 2026-12-31 | 插件市场整页（N-22） | 新增 `src/entrypoints/market/`（产物 `market.html`）：sticky 顶栏（品牌 + 发现/扩展/主题 + 搜索 + 头像）、scroll-snap 轮播 5 卡（圆形箭头 + 5 圆点）、三张入口卡、精选扩展/精选主题两组四列网格；静态橱窗数据 + `copy.market.*` 26 条词条（占位符 `{count}`）；options「关于」加「打开插件市场」；真机扩到 zh-CN 22/22 与 en-US 22/22，产物 150 kB；`docs/ui-spec.md` v1.5 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
