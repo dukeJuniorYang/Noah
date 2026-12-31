@@ -7,6 +7,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [`local-dev-general-plan.md`](local-dev-general-plan.md) | 通用开发方案：托管选型、仓库结构与元文件、许可路线、门禁分层、台账与 Issue 拆分、AI Agent / 虚拟桌面项目流程、工程化收口、交付清单、模板索引 |
+| [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分、M0 收尾清单、任务台账与暂缓边界 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |
 

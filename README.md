@@ -57,13 +57,14 @@ npm run test
 
 ```text
 Noah/
-├── entrypoints/            # 扩展入口（background / popup / content …）
-├── src/                    # 共享领域代码（纯函数优先，不依赖浏览器 API）
-├── tests/                  # 单测与集成测试
+├── entrypoints/            # 扩展入口（background / popup）
+├── src/core/               # 纯函数层：设置模型、消息协议、纯数据变换（零宿主依赖）
+├── src/runtime/            # 适配层：storage / messaging，唯一触碰 browser.* 的地方
+├── tests/                  # 单测（外部依赖用内存替身）
 ├── scripts/                # 回归脚本 / 环境准备（当前预留）
 ├── public/                 # 静态资源（图标等）
 ├── assets/                 # 参与构建的素材
-├── docs/                   # 方案、ADR、里程碑与任务台账
+├── docs/                   # 方案、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
 ├── .gitee/workflows/       # Gitee Go 镜像流水线（预留）
 ├── wxt.config.ts           # 扩展清单与构建配置
@@ -89,6 +90,7 @@ Noah/
 ## 文档索引
 
 - [通用开发方案（含托管选型、元文件、门禁、台账、验收口径）](docs/local-dev-general-plan.md)
+- [架构与分层（依赖方向、消息协议、设置归一）](docs/architecture.md)
 - [文档总览](docs/README.md)
 - [里程碑与任务台账](docs/checklists/roadmap.md)
 - [ADR-0001 技术栈与仓结构](docs/decisions/0001-技术栈与仓结构.md)

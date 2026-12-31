@@ -15,10 +15,13 @@ body {
 
 .popup {
   padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .popup__title {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
 }
@@ -27,4 +30,23 @@ body {
   margin: 0;
   font-size: 13px;
   opacity: 0.75;
+}
+
+.popup__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.popup__row input[type='checkbox'] {
+  margin: 0;
+}
+
+.popup__status {
+  margin: 0;
+  min-height: 1em;
+  font-size: 12px;
+  opacity: 0.6;
 }
