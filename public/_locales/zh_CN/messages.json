@@ -120,7 +120,7 @@
     "message": "权限"
   },
   "optionsPermissionsValue": {
-    "message": "storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）"
+    "message": "storage：本地保存设置；contextMenus：右键菜单"
   },
   "menuToggle": {
     "message": "启用 Noah"
@@ -208,20 +208,5 @@
   },
   "marketSlideFiveHint": {
     "message": "番茄钟与站点白名单"
-  },
-  "newtabSearchPlaceholder": {
-    "message": "搜索书签，回车打开"
-  },
-  "newtabEmpty": {
-    "message": "还没有可用的书签"
-  },
-  "newtabEmptyHint": {
-    "message": "在浏览器书签栏添加站点后，会自动出现在下方 Dock"
-  },
-  "newtabNoMatch": {
-    "message": "没有匹配的书签"
-  },
-  "newtabSettings": {
-    "message": "设置"
   }
 }
