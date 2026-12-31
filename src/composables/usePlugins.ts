@@ -9,6 +9,7 @@ import {
 } from '@/core/plugins'
 import { request } from '@/runtime/messaging'
 import { copy } from '@/utils/copy'
+import { prefersChinese } from '@/utils/locale'
 
 /**
  * 插件市场状态：清单视图 + 导航/搜索/已安装过滤 + 装删动作。
@@ -47,18 +48,6 @@ export interface UsePlugins {
   summaryOf(view: PluginView): string
   localizedText(text: LocalizedText): string
   capabilityLabel(kind: CapabilityKind): string
-}
-
-/** 界面语言只看「是否为中文」，因为清单的 `summary` 只有 zh / en 两套。 */
-function prefersChinese(): boolean {
-  try {
-    const language = browser.i18n.getUILanguage?.() ?? navigator.language ?? ''
-
-    return language.toLowerCase().startsWith('zh')
-  } catch {
-    // 非扩展上下文（单测 / 纯 Node）按默认语言处理
-    return true
-  }
 }
 
 const CAPABILITY_LABELS: Record<CapabilityKind, keyof typeof copy.market.capabilities> = {

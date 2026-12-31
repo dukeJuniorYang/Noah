@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v2.0，2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v2.1，2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -306,9 +306,10 @@
 | `public/_locales/en/messages.json` | 英文词条（与中文键集合、占位符一一对应） |
 | `src/entrypoints/popup/` | 弹窗页（320px） |
 | `src/entrypoints/options/` | 设置整页（640px，独立标签页） |
-| `src/entrypoints/market/` | 插件市场整页（`market.html`，1080px 内容区，本地静态数据 + 导航分组 / 搜索筛选 / 空态） |
+| `src/entrypoints/market/` | 插件市场整页（`market.html`，1080px 内容区，读 `plugins/get` 真实视图 + 导航分组 / 搜索筛选 / 空态 / 详情抽屉） |
 | `src/entrypoints/newtab/` (+ `src/components/newtab/`) | 新标签页整页：`App.vue` 组合 + `style.css` 壁纸与玻璃；`MacMenuBar` / `MacSpotlight` / `MacLaunchpad` / `MacDock` / `MacWidgetClock` / `MacWidgetFocus` 六个组件 |
-| `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听、协议分发 |
+| `src/runtime/plugin-theme.ts` | 四页入口在 mount 前调 `mountPluginTheme()`：应用启用中的主题 token、监听 `storage.onChanged` 重算 |
+| `src/entrypoints/background.ts` | 启动迁移、菜单安装与监听（设置 + 插件安装态双订阅）、协议分发 |
 
 ## 10. 验收
 
@@ -405,3 +406,39 @@ M5-1 / M5-2 落地了清单模型与存储协议，但市场页仍是写死的�
 
 - **搜索命中集合含双语简介**，所以拿首卡名前三个字符搜 `Reader Pro` 会同时命中简介里含 `read` 的 `Sunset`（2 张）。断言因此写成「命中数在 1..11 且包含被搜那张」，而不是「全部命中项都含关键字」。
 - **插件存储的真实键会掉 `local:` 前缀**（WXT `defineItem('local:noahPlugins')` 落到 `chrome.storage.local` 是 `noahPlugins`），脚本里按 `['noahPlugins', 'local:noahPlugins']` 两个候选探测，否则「卸载后记录清空」这类断言会恒真式通过。
+
+## 15. 插件能力执行层（v2.1，M5-4）
+
+一期只「装得进、看得见」，这一版把 `theme` 与 `command` 两类能力真正执行起来；`widget` 与 `inject` 留在 M5-5 / M5-6。
+
+### 15.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/plugin-abilities.ts`（新） | 纯函数翻译层：`resolveThemeApplication()` 合并所有启用主题的 token，`buildPluginCommands()` 产出已启用插件的命令项，`pluginMenuId()` / `pluginIdOfMenu()` 成对反解 |
+| `src/runtime/plugin-theme.ts`（新） | `applyThemeToRoot()` 把 token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`；`mountPluginTheme()` 在页面入口调一次 |
+| 四页 `main.ts` | 统一在 `createApp(...).mount('#app')` 之前调 `mountPluginTheme()`（popup / options / market / newtab） |
+| `src/runtime/context-menu.ts` | `buildContextMenus(settings, commands)` 在「打开插件市场」之后多一段分隔符 + 插件命令项；`runPluginCommand()` 执行清单里的预定义动作 |
+| `src/utils/locale.ts`（新） | `prefersChinese()` / `currentPluginLocale()`：清单双语字段只判中英，市场页与 background 共用同一处 |
+
+### 15.2 三条口径
+
+- **多主题叠加是确定结果**：按 `installedAt` 升序依次覆盖（后安装的赢），同时间值按注册表顺序。不额外存「当前主题是哪个」——状态永远能从 `PluginView[]` 推出来，停用后自然回落到下一个。
+- **撤销逐项做**：只 `removeProperty` 上一轮设置过的名字，不整表重置（否则会把 `tokens.css` 的默认值一起删掉）；`data-plugin-theme` 同时移除。
+- **菜单不可枚举，用消息代理观测**：`contextMenus` 没有查询接口，因此新增 `plugins/commands` 返回「当前应注册的命令项」（`menuId` / `pluginId` / `action` / `title`）。它既是给将来界面用的只读接口，也让「停用即消失」可断言。
+
+### 15.3 断言与实测
+
+真机 37 → 41 项，market 段新增 4 项（读 `--noah-accent` / `--noah-bg` / `--noah-surface` 与 `data-plugin-theme`）：
+
+1. 基线：`attr=null`、三个 token 的内联值为空、computed accent 为 `#0a84ff`；
+2. 启用 `noah.theme.aqua`：`attr="noah.theme.aqua"`、内联三值恰为 `#2aa8a0` / `#0f2a2c` / `#17383a`；
+3. 停用：`attr=null`、内联清空、computed accent 回到基线值；
+4. 启用 `noah.ext.tab-tidy` 后 `plugins/commands` 恰为 `noah:plugin:noah.ext.tab-tidy`，标题取自清单（zh「整理标签规则」/ en「Tab tidy rules」），停用后为空。
+
+zh（9333）与 en（9335）各一轮 41/41 全绿。包体 233.6 → 236.69 kB（+3.09 kB，在 M5-4 的 6 kB 切片预算内）。
+
+### 15.4 两条踩坑
+
+- **别在页面里用仓储的 `watch()`**：`plugin-theme` 最初引 `pluginItem.watch`，把随包清单（7.8 kB）连同 `core/plugins` 一起链进四个页面 chunk，`Σ Total size` 一次涨到 263 kB（+23 kB，超切片预算）。改成原生 `storage.onChanged` + `isPluginStoreChange()` 只判键名后回到 242 kB。键名常量因此从 `runtime/plugin-storage.ts` 上移到 `core/plugins.ts`（`PLUGIN_STORAGE_KEY` / `PLUGIN_STORAGE_KEY_ALIASES`），仓储只做 re-export。
+- **扩展刷新后第一次跑脚本可能仍旧版**：新构建的 background 若没被重新加载，`plugins/commands` 会回 `未知的消息类型`，表现为命令断言拿到空数组。先跑一次 `node scripts/verify-extension.mjs --port <port>` 触发 `Extensions.loadUnpacked`，再跑第二轮即为最终结果（本版即如此：第一轮 40/41、第二轮 41/41）。
