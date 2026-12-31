@@ -15,7 +15,7 @@
 2. **不存在「必须补的框架功能」**，存在 **6 处「未按官方推荐用法落地」**：图标缺失、无 `srcDir` 结构约定、单测未接 `WxtVitest`、存储未用 `wxt/utils/storage`、无 i18n、开发期无 Edge 浏览器接线（截至 2026-12-31：图标/结构/单测/存储/i18n 已补齐，Edge 回路已由 CDP 装载落地）。
 3. 其中 **图标缺失是唯一的功能性缺陷**（产物 manifest 无 `icons`，商店与浏览器 UI 均无图标）；**单测未接 `WxtVitest` 是最大的工程缺陷**（`@/` 别名不可用、`browser` 靠手写替身而非内存实现）。
 4. 存储换官方 API 会引入**键名迁移**（`noah:settings` → `local:noahSettings`），必须带迁移逻辑，不能直接替换，否则存量设置静默丢失。
-5. 本方案给出 **M1~M4 共 4 个里程碑、16 个任务（N-08~N-23）**，全部为可独立合并的小 PR，每项都有可执行的验收口径。
+5. 本方案给出 **M1~M4 共 4 个里程碑、17 个任务（N-08~N-24）**，全部为可独立合并的小 PR，每项都有可执行的验收口径。
 
 ---
 
@@ -145,13 +145,13 @@ Noah/
 | R-13 | 产物尺寸与 manifest 关键字段有断言门禁 | 工程 | M3 | 待办 |
 | R-14 | Firefox sources zip 与商店提交流程就绪 | 官方 O14 | M3 | 待办 |
 | R-15 | 至少一个真实业务能力上线 | 用户 | M4 | 待定 |
-| R-16 | 三入口界面（popup / options / 右键菜单）+ 即改即存与撤销窗口 | 用户（2026-12-31 界面决策） | M2 前置 | 完成 |
+| R-16 | 五入口界面（popup / options / 插件市场 / 新标签页 / 右键菜单）+ 即改即存与撤销窗口 | 用户（2026-12-31 界面决策） | M2 前置 | 完成（N-20~N-24） |
 
 ### 5.3 明确不做（本方案边界）
 
-- 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
-- options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
-- 不引入 router / Pinia / UI 组件库：popup / options / market 三页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 154 kB，含图标 13 kB）。
+- 不引入 content script / sidepanel / 快捷键 / 通知：无匹配业务需求，加了只是增加攻击面与审核成本。新标签页覆盖已于 N-24 引入（`chrome_url_overrides.newtab` + `bookmarks` 只读），口径见 `docs/ui-spec.md` §4.5。
+- options、右键菜单（2026-12-31 界面决策）与新标签页（N-24）已按 `docs/ui-spec.md` 引入，不再视为范围外。
+- 不引入 router / Pinia / UI 组件库：popup / options / market / newtab 四页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 168 kB，含图标 13 kB）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -164,7 +164,7 @@ Noah/
 
 ```
 Noah/
-  wxt.config.ts            srcDir: 'src' + modules + manifest（permissions: storage, contextMenus）
+  wxt.config.ts            srcDir: 'src' + modules + manifest（permissions: storage, contextMenus, bookmarks + chrome_url_overrides.newtab）
   web-ext.config.ts        本机 Edge 路径（gitignore，不入库）
   src/
     entrypoints/
@@ -255,7 +255,7 @@ export async function migrateLegacySettings(): Promise<'migrated' | 'noop'> {
 ### 6.6 manifest / 图标 / 权限（M1）
 
 - 图标：`public/icon-16/32/48/96/128.png`（WXT 按文件名自动生成 `manifest.icons`，MV2 额外生成 `browser_action.default_icon`）。
-- 权限 `['storage', 'contextMenus']`（2026-12-31 因界面重设计新增 `contextMenus`），新增须在 PR 说明用途（`wxt.config.ts` 已有注释约定）。
+- 权限 `['storage', 'contextMenus', 'bookmarks']`（2026-12-31：界面重设计新增 `contextMenus`，N-24 新标签页新增 `bookmarks` 只读），新增须在 PR 说明用途（`wxt.config.ts` 已有注释约定）。
 - 设置页以独立标签页打开：在 `src/entrypoints/options/index.html` 写 `<meta name="manifest.open_in_tab" content="true" />`，WXT 据此生成 `options_ui`；直接写在 `wxt.config.ts` 的 `manifest.options_ui` 会被 entrypoint 生成逻辑覆盖。
 - `version` 继续取 `package.json`（0.1.0）；升版只在发布任务里做，日常 PR 不动。
 - manifest 在 N-15 改为函数形式（`({ browser }) => ({...})`）：只有 `browser === 'firefox'` 时才补 `browser_specific_settings.gecko`，chrome 分支不出现该键。固定 gecko id 是必须的——Firefox 临时加载若没有 id，每次给新 UUID，`storage.local` 随之丢失，双目标回归无从谈起。
@@ -291,6 +291,7 @@ export default defineWebExtConfig({
 >
 > **N-22 插件市场整页已合入（2026-12-31）**：新增 `market.html`，版式对齐 Edge 扩展市场首页（sticky 顶栏 + 搜索、横向轮播 hero、三张入口卡、两组四列卡片网格），数据为本地静态橱窗、文案走 `copy.market.*`；设置页「关于」组加「打开插件市场」入口，真机扩到 22/22，产物 150 kB。
 > **N-23 界面收口已合入（2026-12-31）**：四入口版式统一并去掉占位——popup 头部并列「更多设置 · Noah 市场」、options 换沉入层 hero（含市场按钮）且每行加 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索改真实筛选并带空态；真机扩到 26/26、词条 70 条、产物 154 kB。
+> **N-24 新标签页已合入（2026-12-31）**：新增第 5 个入口 `newtab`（`chrome_url_overrides.newtab` 接管默认新标签页，新增 `bookmarks` 只读权限），版式取 MacDock 视觉语汇——液态玻璃菜单栏 + 灵动岛式聚焦搜索 + 鱼眼放大 Dock（书签即图标，悬停 1.9 倍推开邻居）；纯函数层 `src/core/newtab.ts` 带 15 例单测，真机扩到 29/29（双语各一轮），词条 75 条、产物 168 kB、`docs/ui-spec.md` v1.7。
 > **N-15 多目标固化已合入（2026-12-31）**：manifest 改函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（`noah@futbyte.dev`、`strict_min_version: 115.0`）；`background.ts` 启动日志打出 `browser` / `manifestVersion` 指纹；CI 在 `build` 后追加 `build:firefox` 并各上传一份 artifact（`chrome-mv3` / `firefox-mv2`）。M2 五项至此全部完成，下一步 M3（N-16~N-18）。
 
 ### M1 结构对齐与开发回路（R-06 ~ R-09）
@@ -314,6 +315,7 @@ export default defineWebExtConfig({
 | N-21 | popup 版式改造（个人资料面板式） | 头部改居中圆形徽标卡（64px 圆形图标 + 17px 标题 + 13px 问候 + 「更多设置」蓝链），设置区改 18px 线性图标 + 标签 + 右侧控件（行高 40、hairline 分隔），新增令牌 `--noah-surface-sunken` | 稳定 id 与 `.popup__brand` / `.popup__label` / `.popup__link` 选择器不变；gate 绿、43 单测；真机 zh-CN 20/20 与 en-US 20/20；`docs/ui-spec.md` v1.4 | N-20 | 完成 |
 | N-22 | 插件市场整页（Edge 扩展市场版式） | 新增 entrypoint `src/entrypoints/market/`（产物 `market.html`）：sticky 顶栏（品牌 + 发现/扩展/主题导航 + 搜索 + 头像）、横向 scroll-snap 轮播 hero（5 卡 + 圆形箭头 + 5 圆点）、三张入口卡、两组四列卡片网格；数据为本地静态橱窗，文案全部走 `copy.market.*`（新增 26 条词条，用户数模板 `{count}`）；options「关于」组加「打开插件市场」入口 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增「market 页渲染完整」「market 文案取自当前 locale」）；原有稳定 id 与 `#theme` 的 `data-value` 不变；`docs/ui-spec.md` v1.5 | N-20 / N-13 | 完成 |
 | N-23 | 界面收口（占位改真实、版式统一） | 四处补齐：popup 头部加「插件市场」文字链（与「更多设置」并列）、options 头部改沉入层 `.options__hero`（含「Noah 市场」按钮）且每行加 18px 图标（`SettingRow` 新增 `icon` 插槽）、右键菜单加 `noah:market`、市场页导航与搜索由占位改真实筛选（`activeTab` + `query` + `.market__empty` 空态） | gate 绿、43 单测；真机 zh-CN 26/26 与 en-US 26/26（新增 4 项）；`#theme` 的 `data-value` 与全部稳定 id 不变；`docs/ui-spec.md` v1.6 | N-20 / N-21 / N-22 | 完成 |
+| N-24 | 新标签页（MacDock 视觉语汇版） | 新增第 5 个入口 `src/entrypoints/newtab/`（`newtab.html`，manifest 加 `chrome_url_overrides.newtab` 与 `bookmarks` 权限）：顶部液态玻璃菜单栏（品牌 + 市场/设置 + 日期时间）、灵动岛式聚焦搜索、鱼眼放大 Dock（读浏览器书签，悬停 1.9 倍、邻居推开、点击跳转）；新增纯函数层 `src/core/newtab.ts`（摊平/缩放/筛选/时钟/色相）、`src/runtime/bookmarks.ts`、`composables/useDock.ts`，词条 +5 条 | gate 绿、58 单测（新增 newtab 15 例）；真机 zh-CN 29/29 与 en-US 29/29（新增 newtab 3 项）；目视核对明暗两套与搜索过滤；`docs/ui-spec.md` v1.7 | N-20 / N-23 | 完成 |
 
 ### M3 验证与分发（R-13 ~ R-14）
 
@@ -327,7 +329,7 @@ export default defineWebExtConfig({
 
 | 编号 | 任务 | 说明 |
 | --- | --- | --- |
-| N-19 | 首个业务切片 | 候选见 §11-3；选定后按「纯函数→runtime→接线→单测→真机」模板拆成 N-19a/b/c |
+| N-19 | 首个业务切片 | 候选见 §11-3；其中「新标签页仪表」已在 N-24 单独落地（Dock + 顶栏 + 搜索，范围收在书签），剩余候选（页面标注、快捷键增强）仍待定 |
 
 ---
 
@@ -344,9 +346,9 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest) → check:
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 26 项断言 + 存储快照复原）。
-- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态。
-- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 26 项在英文词条下全绿。
+- 命令：`npm run verify:extension`（CDP 装载 + 29 项断言 + 存储快照复原）。
+- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态、newtab 页渲染（品牌 + 时钟 + 搜索占位符 + 菜单项）、newtab Dock 与空态互斥、newtab 搜索无匹配提示。
+- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 29 项在英文词条下全绿。
 - 环境前提：Edge 路径、调试端口 9333（en 用 9335）、临时 profile；跑完清理后台 Edge（`noah-verify-profile` / `noah-verify-en`）。
 
 ### 8.3 每任务 DoD
@@ -436,7 +438,7 @@ node scripts/verify-extension.mjs --port 9335  # en-US，9335
 - `manifest.default_locale: 'zh_CN'`（现有文案即中文，切换面最小）；`en` 作为第二语言同步提供，二者键表必须一致。
 - 验证脚本的期望文案从 `public/_locales/<locale>/messages.json` 读取并按 `getUILanguage()` 选表，不硬编码中文，避免加 en 后假失败；2026-12-31 在 `zh-CN` 与 `en-US` 两个实例各跑 26/26。
 
-**11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
+**11-3 业务方向（N-19）**：候选 ① 页面标注/便签（需 content script + shadow root UI）；② 新标签页仪表（newtab 入口 + 稍后读）——**已在 N-24 落地前两件（Dock + 顶栏 + 搜索，范围收在书签）**，剩余「稍后读」仍可继续；③ 纯设置型工具增强（不出 popup，做快捷键与右键菜单）。三者对入口与权限的要求差别很大，选定后再拆切片。
 
 ---
 
