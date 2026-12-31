@@ -30,11 +30,19 @@ jobs:
       - run: npm run prepare
       - run: npm run gate
       - run: npm run build
-      - name: upload build output
+      - run: npm run build:firefox
+      - name: upload chrome output
         uses: actions/upload-artifact@v7
         with:
           name: chrome-mv3
           path: .output/chrome-mv3
+          if-no-files-found: error
+          retention-days: 7
+      - name: upload firefox output
+        uses: actions/upload-artifact@v7
+        with:
+          name: firefox-mv2
+          path: .output/firefox-mv2
           if-no-files-found: error
           retention-days: 7
 

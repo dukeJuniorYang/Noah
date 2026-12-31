@@ -105,3 +105,17 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 - 右键菜单无法经 CDP 列举菜单项，目前靠「background 启动无异常 + 人工目视」覆盖，登记在 ui-spec §11。
 
 `src/core` 仍是纯函数层：验证脚本放在 `scripts/`，属 Node 侧工具，不进入扩展运行时，也不参与 `src/**` 的边界规则。
+
+## 7. 多目标构建（N-15）
+
+同一份源码出两个产物，差异只由 WXT 与 manifest 函数分支决定，业务代码零分叉：
+
+| 目标 | 命令 | 产物 | manifest 关键差异 |
+| --- | --- | --- | --- |
+| Chrome / Edge | `npm run build` | `.output/chrome-mv3` | `manifest_version: 3`、`background.service_worker`、`action` |
+| Firefox | `npm run build:firefox` | `.output/firefox-mv2` | `manifest_version: 2`、`background.scripts`、`browser_action`、`browser_specific_settings.gecko`（`noah@futbyte.dev`、`strict_min_version: 115.0`） |
+
+- 两目标共用 `_locales`、图标与三个页面（`popup.html` / `options.html` / `market.html`），体积实测一致（154 kB）。
+- 运行时指纹：`background.ts` 启动打印 `[Noah] build target browser=<chrome|firefox> manifest=v<2|3>`，控制台即可分辨当前产物。
+- gecko id 固定是必需项：Firefox 临时加载若没有 id 每次换 UUID，`storage.local` 随之丢失。
+- CI 在 `static gate` job 内先 `build` 后 `build:firefox`，分别上传 `chrome-mv3` / `firefox-mv2` artifact；job 名不变，分支保护 context 不动。

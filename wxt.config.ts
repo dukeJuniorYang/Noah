@@ -6,7 +6,9 @@ export default defineConfig({
   srcDir: 'src',
   // Vue 只服务界面层（entrypoints），core 仍是纯函数，不引框架。
   modules: ['@wxt-dev/module-vue'],
-  manifest: {
+  // manifest 按目标浏览器分化（N-15）：chrome 出 MV3，firefox 出 MV2 并补固定 gecko id。
+  // 没有固定 id 时 Firefox 临时加载每次给新 UUID，storage.local 跟着丢，无法做双目标回归。
+  manifest: ({ browser }) => ({
     // 名称与描述取自 public/_locales/<locale>/messages.json（键 extName/extDescription），
     // 浏览器按界面语言解析 __MSG_*__，与 src/utils/copy.ts 走同一份词条表。
     name: '__MSG_extName__',
@@ -17,5 +19,12 @@ export default defineConfig({
     // contextMenus: action/page 右键菜单（src/runtime/context-menu.ts）必需。
     // 新增权限须在 PR 说明用途。
     permissions: ['storage', 'contextMenus'],
-  },
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: { id: 'noah@futbyte.dev', strict_min_version: '115.0' },
+          },
+        }
+      : {}),
+  }),
 })
