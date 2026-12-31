@@ -19,9 +19,9 @@ const ROOT = resolve(import.meta.dirname, '..')
 const DEFAULT_OUTPUT = '.output'
 
 /** 与 `wxt.config.ts` 的 permissions 保持一致的权威集合；多一个或少一个都算回归。 */
-const EXPECTED_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
-/** 新标签页（N-24 MacDock 版）由 `chrome_url_overrides` 接管，单独断言其指向 newtab.html。 */
-const FORBIDDEN_MANIFEST_KEYS = []
+const EXPECTED_PERMISSIONS = ['storage', 'contextMenus']
+/** N-24 新标签页已回退；这两个键再出现说明有人把接管新标签页的改动带回产物。 */
+const FORBIDDEN_MANIFEST_KEYS = ['chrome_url_overrides']
 const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128']
 const EXPECTED_LOCALES = ['en', 'zh_CN']
 const LOCALE_DEFAULT = 'zh_CN'
@@ -31,8 +31,8 @@ const ICON_FILE_LIMIT_KB = 10
 const ICON_TOTAL_LIMIT_KB = 50
 /** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 74 kB）。 */
 const LARGEST_FILE_LIMIT_KB = 100
-/** 包体总体积上限：当前 chrome-mv3 约 197 kB（新标签页六组件 + 壁纸 CSS 后）。 */
-const TOTAL_SIZE_LIMIT_KB = 220
+/** 包体总体积上限：当前 chrome-mv3 约 150 kB。 */
+const TOTAL_SIZE_LIMIT_KB = 200
 /** zip 体积上限：当前 chrome zip 约 68 kB（含双语文案表）。 */
 const ZIP_LIMIT_KB = 100
 
@@ -211,18 +211,14 @@ function checkManifest(bundleDir, target, pkg, report) {
     `permissions 恰为 [${EXPECTED_PERMISSIONS.join(', ')}]`,
     `实际 [${permissions.join(', ') || '空'}]`,
   )
-  for (const key of FORBIDDEN_MANIFEST_KEYS) {
-    report.expect(scope, manifest[key] === undefined, `不含 ${key}`)
-  }
-
-  // 新标签页接管（MacDock 版式）：覆盖页必须指向 newtab.html 且产物里真有这个文件
-  const override = manifest.chrome_url_overrides?.newtab
   report.expect(
     scope,
-    override === 'newtab.html' && existsSync(join(bundleDir, override)),
-    'chrome_url_overrides.newtab 指向存在的 newtab.html',
-    `实际 ${override ?? '缺失'}`,
+    !(manifest.permissions ?? []).includes('bookmarks'),
+    '未重新引入 bookmarks 权限（N-24 已回退）',
   )
+  for (const key of FORBIDDEN_MANIFEST_KEYS) {
+    report.expect(scope, manifest[key] === undefined, `不含 ${key}（新标签页接管已回退）`)
+  }
 
   const popup = manifest.action?.default_popup ?? manifest.browser_action?.default_popup
   report.expect(

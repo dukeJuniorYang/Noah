@@ -120,7 +120,7 @@
     "message": "Permissions"
   },
   "optionsPermissionsValue": {
-    "message": "storage: store settings locally; contextMenus: right-click menu; bookmarks: read bookmarks for the new tab page (read-only)"
+    "message": "storage: store settings locally; contextMenus: right-click menu"
   },
   "menuToggle": {
     "message": "Enable Noah"
@@ -208,44 +208,5 @@
   },
   "marketSlideFiveHint": {
     "message": "Pomodoro with a site allowlist"
-  },
-  "newtabSearchPlaceholder": {
-    "message": "Search bookmarks, press Enter"
-  },
-  "newtabEmpty": {
-    "message": "No bookmarks yet"
-  },
-  "newtabEmptyHint": {
-    "message": "Sites you add to the bookmarks bar show up in the Dock below"
-  },
-  "newtabNoMatch": {
-    "message": "No matching bookmarks"
-  },
-  "newtabSettings": {
-    "message": "Settings"
-  },
-  "newtabSpotlight": {
-    "message": "Spotlight"
-  },
-  "newtabLaunchpad": {
-    "message": "Launchpad"
-  },
-  "newtabFocusTimer": {
-    "message": "Focus"
-  },
-  "newtabFocusStart": {
-    "message": "Start"
-  },
-  "newtabFocusPause": {
-    "message": "Pause"
-  },
-  "newtabFocusReset": {
-    "message": "Reset"
-  },
-  "newtabClose": {
-    "message": "Close"
-  },
-  "newtabClockWidget": {
-    "message": "Clock"
   }
 }

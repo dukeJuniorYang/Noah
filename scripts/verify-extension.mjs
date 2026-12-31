@@ -12,10 +12,8 @@
  * 退出码 0 表示全部断言通过；1 表示有失败项。
  *
  * 覆盖范围：即改即存、撤销回滚、patch 不全量覆盖、旧键迁移后无残留、设置页可读写、
- * 插件市场页结构与文案、新标签页（菜单栏 / 时钟 / 聚焦搜索 / Dock 与空态互斥）、
- * i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
- * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）；
- * 鱼眼放大比例与书签读取细节（由 tests/newtab.test.ts 断言）。
+ * 插件市场页结构与文案、i18n（词条表双语一致 + 界面文案取自当前浏览器语言）。
+ * 不覆盖：默认值口径与归一规则（由 tests/settings.test.ts、tests/storage.test.ts 断言）。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -182,38 +180,6 @@ const READ_MARKET = `(() => {
 const READ_STORAGE = `(async () => (await chrome.storage.local.get(null)))()`
 const PING_BACKGROUND = `(async () => await chrome.runtime.sendMessage({ type: 'ping' }))()`
 
-const READ_NEWTAB = `(() => ({
-  brand: document.querySelector('.newtab__brand')?.textContent?.trim() ?? null,
-  clockTime: document.querySelector('.newtab__clock-time')?.textContent?.trim() ?? null,
-  clockDate: document.querySelector('.newtab__clock-date')?.textContent?.trim() ?? null,
-  placeholder: document.querySelector('#newtab-search')?.placeholder ?? null,
-  menuItems: [...document.querySelectorAll('.newtab__menu-item')].map((node) =>
-    node.textContent.trim(),
-  ),
-  dockItems: document.querySelectorAll('.newtab__dock-item').length,
-  emptyTitle: document.querySelector('.newtab__empty-title')?.textContent?.trim() ?? null,
-  hint: document.querySelector('.newtab__hint')?.textContent?.trim() ?? null,
-  rows: document.querySelectorAll('.newtab__spotlight-row').length,
-  widgets: document.querySelectorAll('.newtab__widget').length,
-}))()`
-
-/** 聚焦与启动台改为按需渲染：先从菜单栏点开「聚焦」，页面里才有 #newtab-search。 */
-const OPEN_NEWTAB_PANEL = (index) => `(() => {
-  const items = [...document.querySelectorAll('.newtab__menu-item')]
-  const target = items[${index}]
-  if (!target) throw new Error('未找到新标签页菜单项：${index}')
-  target.click()
-  return target.textContent.trim()
-})()`
-
-const SEARCH_NEWTAB = (value) => `(() => {
-  const el = document.querySelector('#newtab-search')
-  if (!el) throw new Error('未找到新标签页搜索框')
-  el.value = ${JSON.stringify(value)}
-  el.dispatchEvent(new Event('input', { bubbles: true }))
-  return el.value
-})()`
-
 const READ_UI_LANGUAGE = `(() => ({
   uiLanguage: chrome.i18n.getUILanguage(),
   message: chrome.i18n.getMessage('popupToggle'),
@@ -284,8 +250,9 @@ async function evaluate(client, sessionId, expression) {
 }
 
 async function openPage(client, extensionId, path) {
-  const url = `chrome-extension://${extensionId}/${path}`
-  const created = await client.send('Target.createTarget', { url })
+  const created = await client.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/${path}`,
+  })
   const attached = await client.send('Target.attachToTarget', {
     targetId: created.targetId,
     flatten: true,
@@ -293,22 +260,19 @@ async function openPage(client, extensionId, path) {
   await client.send('Runtime.enable', {}, attached.sessionId)
   await sleep(600)
   const page = { targetId: created.targetId, sessionId: attached.sessionId }
-  // chrome_url_overrides.newtab 生效后，新开 target 可能先落到 newtab.html 再导航到目标页，
-  // 只等 noahReady 会读到「就绪但错页」，所以必须同时校验路径；超时后再补一次导航兜底。
-  if (!(await waitForReady(client, page.sessionId, path))) {
-    await client.send('Page.navigate', { url }, page.sessionId)
-    await waitForReady(client, page.sessionId, path)
-  }
+  await waitForReady(client, page.sessionId)
   return page
 }
 
 /** 等首屏数据加载完成（后台首次冷启动可能要秒级），避免与默认值比较造成假失败。 */
-async function waitForReady(client, sessionId, path, timeoutMs = 8000) {
-  const expectPath = path ? `location.pathname.endsWith(${JSON.stringify(`/${path}`)}) && ` : ''
-  const readyExpression = `${expectPath}document.documentElement.dataset.noahReady === '1'`
+async function waitForReady(client, sessionId, timeoutMs = 8000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const ready = await evaluate(client, sessionId, readyExpression).catch(() => false)
+    const ready = await evaluate(
+      client,
+      sessionId,
+      `document.documentElement.dataset.noahReady === '1'`,
+    ).catch(() => false)
     if (ready) return true
     await sleep(150)
   }
@@ -388,7 +352,6 @@ async function main() {
   let page = null
   let optionsPage = null
   let marketPage = null
-  let newtabPage = null
   let snapshot
 
   try {
@@ -684,75 +647,6 @@ async function main() {
       `hit=${JSON.stringify(hitNeedle)}→${marketHit.cardNames.length} noHit=${marketNoHit.cardNames.length}/${JSON.stringify(marketNoHit.empty)} reset=${marketReset.cardNames.length}`,
     )
 
-    // 新标签页（chrome_url_overrides.newtab → newtab.html）：菜单栏 + 小组件 + 程序坞 + 聚焦 / 启动台
-    newtabPage = await openPage(client, loaded.id, 'newtab.html')
-    const newtab = await run(newtabPage.sessionId, READ_NEWTAB)
-
-    record(
-      'newtab 页渲染完整',
-      newtab.brand === 'Noah' &&
-        /^\d{2}:\d{2}$/.test(newtab.clockTime ?? '') &&
-        Boolean(newtab.clockDate) &&
-        newtab.menuItems.includes(textOf(text, 'newtabSettings')) &&
-        newtab.menuItems.includes(textOf(text, 'newtabSpotlight')) &&
-        // 程序坞固定项：启动台 + 专注卡 + 市场 + 设置（书签可有可无）
-        newtab.dockItems >= 4 &&
-        newtab.widgets === 2,
-      `brand=${JSON.stringify(newtab.brand)} clock=${JSON.stringify(newtab.clockTime)}+${JSON.stringify(newtab.clockDate)} menu=${JSON.stringify(newtab.menuItems)} dock=${newtab.dockItems} widgets=${newtab.widgets}`,
-    )
-    // 程序坞固定项 4 个（启动台 / 专注 / 市场 / 设置），多出来的才是书签
-    const bookmarkCount = newtab.dockItems - 4
-    record(
-      'newtab 空态只跟书签数量走',
-      (bookmarkCount === 0 && newtab.emptyTitle === textOf(text, 'newtabEmpty')) ||
-        (bookmarkCount > 0 && newtab.emptyTitle === null),
-      `dock=${newtab.dockItems} bookmarks=${bookmarkCount} empty=${JSON.stringify(newtab.emptyTitle)}`,
-    )
-
-    // 聚焦面板：菜单栏第一项「聚焦」→ 面板里才有搜索框
-    await run(newtabPage.sessionId, OPEN_NEWTAB_PANEL(0))
-    await sleep(250)
-    const newtabSpotlight = await run(newtabPage.sessionId, READ_NEWTAB)
-
-    record(
-      'newtab 聚焦面板可打开',
-      newtabSpotlight.placeholder === textOf(text, 'newtabSearchPlaceholder') &&
-        newtabSpotlight.rows > 0,
-      `placeholder=${JSON.stringify(newtabSpotlight.placeholder)} rows=${newtabSpotlight.rows}`,
-    )
-
-    await run(newtabPage.sessionId, SEARCH_NEWTAB('zzzz-no-hit'))
-    await sleep(250)
-    const newtabNoHit = await run(newtabPage.sessionId, READ_NEWTAB)
-    await run(newtabPage.sessionId, SEARCH_NEWTAB(''))
-
-    record(
-      'newtab 搜索无匹配提示',
-      newtabNoHit.rows === 0 && newtabNoHit.hint === textOf(text, 'newtabNoMatch'),
-      `rows=${newtabNoHit.rows} hint=${JSON.stringify(newtabNoHit.hint)}`,
-    )
-
-    // 启动台：菜单栏第二项，面板里应出现图标网格
-    await run(newtabPage.sessionId, OPEN_NEWTAB_PANEL(1))
-    await sleep(300)
-    const launchpad = await run(
-      newtabPage.sessionId,
-      `(() => ({
-        cells: document.querySelectorAll('.newtab__launchpad-tile').length,
-        title: document.querySelector('.newtab__launchpad-title')?.textContent?.trim() ?? null,
-      }))()`,
-    )
-
-    record(
-      'newtab 启动台可打开',
-      launchpad.cells >= 4 && launchpad.title === textOf(text, 'newtabLaunchpad'),
-      `cells=${launchpad.cells} title=${JSON.stringify(launchpad.title)}`,
-    )
-    await run(
-      newtabPage.sessionId,
-      `document.querySelector('.newtab__launchpad-close')?.click() ?? true`,
-    )
-
     const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))
     console.log(`存储恢复：${restoreResult}`)
   } finally {
@@ -764,9 +658,6 @@ async function main() {
     }
     if (marketPage) {
       await client.send('Target.closeTarget', { targetId: marketPage.targetId }).catch(() => {})
-    }
-    if (newtabPage) {
-      await client.send('Target.closeTarget', { targetId: newtabPage.targetId }).catch(() => {})
     }
     client.ws.close()
   }
