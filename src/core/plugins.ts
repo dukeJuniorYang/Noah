@@ -37,6 +37,16 @@ export type CapabilityKind = (typeof CAPABILITY_KINDS)[number]
 /** 主题能力只能覆盖设计令牌，不能碰任意 CSS 变量。 */
 export const THEME_TOKEN_PREFIX = '--noah-'
 
+/**
+ * 清单里唯一能表达「会碰网页」的权限声明，只有两档。
+ *
+ * 它**不是**授权依据：真实授权范围一律由能力的 `matches` 求出来（见
+ * `docs/plugin-system.md` §8.1）。这里只做等级声明，并强制与 `matches` 严格一致，
+ * 既防少报（声称只碰 https、实际全站）也防多报（不碰网页却申请 all）。
+ */
+export const HOST_PERMISSION_SCOPES = ['host:all', 'host:https'] as const
+export type HostPermissionScope = (typeof HOST_PERMISSION_SCOPES)[number]
+
 export const PLUGIN_ID_PATTERN = /^[a-z0-9]+(\.[a-z0-9-]+)+$/
 export const PLUGIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/
 
@@ -243,6 +253,59 @@ function parseCapability(raw: unknown): CapabilityResult {
 
 type ManifestResult = { ok: true; manifest: PluginManifest } | { ok: false; error: string }
 
+/**
+ * 由 inject 的 matches 求实际需要的最小 host 范围。
+ *
+ * 口径是「最小覆盖」而不是「最宽覆盖」：只有全部 pattern 都落在 https 上才算 `host:https`，
+ * 一旦出现 `http` / `file` / `ftp` / `*://` / `<all_urls>` 就升到 `host:all`。
+ */
+export function hostScopeOf(matches: readonly string[]): HostPermissionScope {
+  return matches.every((pattern) => pattern.startsWith('https://')) ? 'host:https' : 'host:all'
+}
+
+/**
+ * 权限声明与能力实际范围的一致性校验（严格相等，不做宽松容纳）。
+ *
+ * 三条规则：① 只有 `host:all` / `host:https` 两个值合法；② 声明了 inject 就必须恰有一项
+ * host 声明，且它等于 `matches` 求出来的范围；③ 没有 inject 能力就不许有任何 host 声明。
+ */
+function permissionScopeError(
+  id: string,
+  permissions: readonly string[],
+  capabilities: readonly PluginCapability[],
+): string | null {
+  const injects = capabilities.filter(
+    (capability): capability is InjectCapability => capability.kind === 'inject',
+  )
+
+  const unknown = permissions.filter(
+    (permission) => !HOST_PERMISSION_SCOPES.some((scope) => scope === permission),
+  )
+
+  if (unknown.length > 0) {
+    return `${id} 的 permissions 只允许 ${HOST_PERMISSION_SCOPES.join(' / ')}，多出：${unknown.join(', ')}`
+  }
+
+  if (injects.length === 0) {
+    return permissions.length === 0
+      ? null
+      : `${id} 没有 inject 能力，不该声明 host 权限：${permissions.join(', ')}`
+  }
+
+  if (permissions.length !== 1) {
+    return `${id} 声明了 inject，permissions 必须恰为一项 host 范围，实际 ${permissions.length} 项`
+  }
+
+  const required = hostScopeOf(injects.flatMap((capability) => [...capability.matches]))
+  const declared = permissions[0] as HostPermissionScope
+
+  if (declared !== required) {
+    return `${id} 的 host 声明与实际范围不一致：匹配规则需要 ${required}，清单声明 ${declared}`
+  }
+
+  return null
+}
+
 /** 单条清单校验：字段级别全覆盖，不做兜底回落（清单是随包发布的，写错就该在构建期暴露）。 */
 export function parseManifest(raw: unknown): ManifestResult {
   if (!isRecord(raw)) {
@@ -306,6 +369,12 @@ export function parseManifest(raw: unknown): ManifestResult {
 
   if (!permissions) {
     return { ok: false, error: `${id} 的 permissions 必须是字符串数组` }
+  }
+
+  const scopeError = permissionScopeError(id, permissions, capabilities)
+
+  if (scopeError) {
+    return { ok: false, error: scopeError }
   }
 
   return {

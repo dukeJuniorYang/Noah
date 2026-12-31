@@ -43,14 +43,15 @@
 | `tone` | enum | 是 | `is-blue/is-green/is-violet/is-amber/is-ink` | 封面配色，复用现有 tone 类 |
 | `mark` | string | 是 | 1 个字符或 1 个 emoji | 封面字标 |
 | `capabilities` | Capability[] | 是 | 1~4 项，`kind` 不重复 | 见 §4 |
-| `permissions` | string[] | 否 | 只能是已知枚举 | 需要宿主额外授权的提示，如 `'host:all'`；安装时在详情页明示 |
+| `permissions` | string[] | 否 | 只能是 `host:all` / `host:https`，且必须与 `inject.matches` 严格一致 | 等级声明，**不是授权依据**；真实授权范围由 `matches` 求出（见 §8.1） |
 
 校验规则（`parseRegistry` 全部检查，任一失败整体拒绝并报错，不做「跳过坏条目」）：
 
 1. `id` 唯一且匹配正则；`version` 严格三段数字。
 2. `capabilities` 非空、`kind` 不重复、每类能力自身字段齐全。
 3. `inject` 能力的 `scripts` / `styles` 路径必须以 `/` 开头（包内绝对路径），且 `matches` 非空、每项是合法 match pattern。
-4. 未知字段忽略（向前兼容），未知 `kind` 视为错误（避免旧宿主误执行新能力）。
+4. 权限声明与能力实际范围严格一致（`hostScopeOf`）：声明 inject 就必须恰有一项 host 声明且等于 `matches` 求出的范围；没有 inject 就不许有任何 host 声明；白名单外取值一律拒。
+5. 未知字段忽略（向前兼容），未知 `kind` 视为错误（避免旧宿主误执行新能力）。
 
 示例（一个主题插件 + 一个带注入的扩展插件）：
 
@@ -168,14 +169,40 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 ## 8. 权限与安全
 
-| 项 | 一期 | 二期（能力执行） |
-| --- | --- | --- |
-| manifest `permissions` | 不变：`storage` / `contextMenus` / `bookmarks` | 新增 `scripting`（仅当 `inject` 能力落地） |
-| `optional_host_permissions` | 不加 | 加 `"<all_urls>"`，由用户在启用注入型插件时手势授权；未授权则能力挂起 |
-| 远程代码 | 永不：所有资源随包 | 永不 |
-| 恶意清单防护 | `parseRegistry` 拒绝越界 token 前缀（只允许 `--noah-*`）、拒绝非包内路径、拒绝未知 `kind` | 注入脚本仅允许包内路径，且注册前校验 `matches` 合法性 |
+### 8.1 两道口径（M5-0 定案，2027-01-01）
 
-`check-artifacts` 相应口径：一期权限集合保持 `['storage','contextMenus','bookmarks']` 不变，新增的两条断言是「产物含 `plugins.json` 对应的内置清单数据」与「manifest 不含 `scripting` / `host_permissions`」（防止二期权限提前泄漏进产物）。
+**口径一：权限集合是「基础 + 已开门能力」，不是写死的常量。**
+
+`check-artifacts.mjs` 里只有一个开关 `PLUGIN_ABILITY_GATES = { inject: false }`，权限断言由它推出：
+
+| 门 | 状态 | 断言结果 |
+| --- | --- | --- |
+| `inject: false` | 现在 | `permissions` 恰为 `['storage','contextMenus','bookmarks']`；不含 `scripting`；不含 `optional_host_permissions` |
+| `inject: true` | M5-6 落地时翻开关 | `permissions` 恰为 `[...,'scripting']`；且**必须**有 `optional_host_permissions === ['<all_urls>']` |
+
+这样 M5-6 不需要「改写禁令」，只需翻一个布尔值，断言自动从「禁止」变「必须有」，且不允许半开（有 `scripting` 却没有 host 授权等于能注入但无处注入，直接判失败）。已实测：把门临时打开跑 `check-artifacts`，两个目标各报 2 项失败（`scripting` 缺失、`optional_host_permissions` 缺失），退出码 1；改回即恢复全绿。
+
+`host_permissions`（必授）与静态 `content_scripts`（无法按启用态注销）**任何阶段都禁止**。
+
+**口径二：授权范围以 `matches` 为准，`permissions` 只是等级声明。**
+
+清单里的 `permissions: ['host:all']` 不会被宿主当作授权依据。真实范围由 inject 能力的 `matches` 并集求出（`hostScopeOf`），`permissions` 必须与之**严格相等**——少报（声称只碰 https、实际全站）、多报（不碰网页却申请 all）都在 `parseRegistry` 阶段拒绝。
+
+- `hostScopeOf`：全部 pattern 都是 `https://` 开头才算 `host:https`；出现 `http` / `file` / `ftp` / `*://` / `<all_urls>` 任何一项即升到 `host:all`。
+- 现状：`reader-pro` 声明 `host:all` 对应 `["<all_urls>"]`；`link-cleaner` 声明 `host:https` 对应 `["https://*/*"]`；其余 10 条无 host 声明。
+- 六类反例已进单测：少报、多报、漏声明、非白名单取值（`tabs` / `host:<all_urls>` / `host:file`）、`hostScopeOf` 七种 pattern 归类。
+
+### 8.2 分阶段权限表
+
+| 项 | 一期（现况） | 二期（能力执行，M5-4 起） |
+| --- | --- | --- |
+| manifest `permissions` | `storage` / `contextMenus` / `bookmarks` | 仅在 `inject` 门打开后追加 `scripting` |
+| `optional_host_permissions` | 不加 | 门开后加 `["<all_urls>"]`，由用户在启用注入型插件时手势授权；未授权则能力挂起 |
+| 远程代码 | 永不：所有资源随包 | 永不 |
+| 恶意清单防护 | `parseRegistry` 拒绝越界 token 前缀、非包内路径、未知 `kind`、权限与 matches 不一致 | 注入脚本仅允许包内路径，注册前按 `matches` 复核 |
+| 主题 / 命令 / 小组件所需权限 | 无（走 DOM 与既有 `contextMenus`） | 无 |
+
+**三类能力零新增权限**这一点是刻意设计的：`theme` 只改 `html` 上的 `--noah-*` 变量、`command` 复用一期已声明的 `contextMenus`、`widget` 只渲染在扩展自己的 newtab 里。因此 M5-4 / M5-5 不会触碰任何授权弹窗，只有 M5-6 会。
 
 ## 9. UI 落点
 
@@ -190,12 +217,13 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 
 | 切片 | 内容 | 验收 | 依赖 |
 | --- | --- | --- | --- |
-| ✅ M5-1 清单与模型 | `src/data/plugins.json`（12 条：8 扩展 + 4 主题，覆盖四类能力）、`src/core/plugins.ts`（`parseRegistry` / 状态机 / `applyAction` / `toView` / `filterPlugins`）、`tests/plugins.test.ts` | `parseRegistry` 正例 + 6 类反例；状态机 4 转移 × 幂等；`filterPlugins` 分组/搜索/已安装三态；gate 绿 | — |
+| ✅ M5-0 包体与权限口径 | 把两个前置问题定案落地：权限集合改为「基础 + 已开门能力」（`PLUGIN_ABILITY_GATES`）、授权范围以 `matches` 为准（`hostScopeOf` + 严格一致校验）、包体上限 240 → 260 kB 并增设增长预算与切片预算 | 门开/门关各跑一次 `check-artifacts` 验证断言自动收紧（门开 4 项失败、门关全绿）；`tests/plugins.test.ts` 30 → 36 例（少报 / 多报 / 漏声明 / 白名单外 / `hostScopeOf` 归类 / 内置两条对齐） | — |
+| ✅ M5-1 清单与模型 | `src/data/plugins.json`（12 条：8 扩展 + 4 主题，覆盖四类能力）、`src/core/plugins.ts`（`parseRegistry` / 状态机 / `applyAction` / `toView` / `filterPlugins`）、`tests/plugins.test.ts` | `parseRegistry` 正例 + 6 类反例；状态机 4 转移 × 幂等；`filterPlugins` 分组/搜索/已安装三态；gate 绿 | M5-0 |
 | ✅ M5-2 存储与协议 | `local:noahPlugins` 仓储 + `normalizeStore`、`plugins/get`、`plugins/action`、background 接线 | fakeBrowser 覆盖安装/启停/卸载/孤儿清理；协议入站拒绝未知 id 与非法 action；旧用户升级后 `noahSettings` 不受影响 | M5-1 |
 | ✅ M5-3 市场详情与装删 | market 卡片读真实视图、状态徽章、详情抽屉、四个动作按钮、已安装筛选、options 计数行 | 真机 31 → 37 项：市场段 6 项新增（基线无角标、点卡开详情、详情能力与权限、安装后角标与按钮翻转、停用/卸载回落、只看已安装筛选与空态），options 段 1 项新增（计数与 `plugins/get` 同源）；期望从 8 张卡改 12 张；zh/en 各一轮全绿 | M5-2 |
 | M5-4 能力：主题 + 命令 | token 覆盖应用/撤销；右键菜单动态注册 | 启用主题插件后四页 accent 变化；停用即恢复；菜单项出现/消失与真机断言 | M5-3 |
 | M5-5 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-4 |
-| M5-6 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前标「待授权」；授权后目标页生效；停用注销干净；`check-artifacts` 权限白名单同步收紧 | M5-5 |
+| M5-6 能力：注入 | `scripting` + `optional_host_permissions`、启用时授权、注册/注销 | 授权前标「待授权」；授权后目标页生效；停用注销干净；**只需把 `PLUGIN_ABILITY_GATES.inject` 翻成 `true`**，`check-artifacts` 的权限断言自动由「禁 scripting」变「必须有 scripting + optional_host 恰为 `<all_urls>`」 | M5-5 |
 
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
 
@@ -208,6 +236,8 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 | 孤儿记录（插件从包内移除但用户装过） | 界面出现空卡或动作报错 | `normalizeStore` 读时丢弃；`plugins/action` 对未知 id 直接拒绝 |
 | 状态在 UI 与存储之间双写漂移 | 徽章与实际不符 | UI 只读 `PluginView`，写入一律经 `plugins/action`，响应里回带最新视图 |
 | 注入能力的权限范围过大 | 用户信任受损 | 用 `optional_host_permissions`，默认不授权；详情页明确写「会读取并修改网页内容」 |
+| 清单 `permissions` 与 `matches` 不一致（少报或虚报） | 授权范围失真，详情页提示与实际不符 | **授权范围以 `matches` 为准**，`hostScopeOf` 严格比对，`parseRegistry` 直接拒绝（M5-0 已落地 + 6 例单测） |
+| 包体在二期逐切片膨胀，上限永远够用 | 无意识胖化，加载变慢 | 除总上限外增设「相对基线增长」断言与切片预算表（§13），gate 每次打印余量 |
 
 ## 12. 与既有文档的关系
 
@@ -217,3 +247,20 @@ filterPlugins(views: PluginView[], opts: { tab?: 'discover' | 'extensions' | 'th
 | `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行 |
 | `docs/project-plan.md` | M5 台账写入 §7；§11-3 的 N-19 候选由本方向取代 |
 | `docs/checklists/roadmap.md` | 按 M5 切片重排 |
+
+## 13. 包体预算（M5-0 定案）
+
+**决策：不压文案，改为「总上限留余量 + 相对基线增长守卫 + 切片预算表」。**
+
+压 `summary` 的理由本来就不成立：12 条双语简介源码里共 1236 B（中文 606 + 英文 630），压缩一半也只省 0.6 kB，而详情页恰恰靠它承载插件说明——省小钱伤体验。真正会吃包体的是 M5-4 / M5-5 / M5-6 的执行层代码。
+
+| 项 | 数值 | 说明 |
+| --- | --- | --- |
+| 当前包体 | chrome 233.59 kB / firefox 233.68 kB（27 文件） | 含随包清单约 7.8 kB、注入样式约 1.3 kB、最大单文件 75.47 kB |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 240 → **260 kB** | 余量 26.4 kB，够三期执行层 |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 16 kB` 即失败 |
+| 切片预算 | M5-4 主题+命令 6 kB、M5-5 小组件 6 kB、M5-6 注入 4 kB | 合计 16 kB，与增长上限对齐；超出即在报告里点名，便于定位是哪层吃掉的 |
+
+为什么是「增长守卫」而不是单纯上限：只设上限时，每个切片涨几 kB 都能过，累积到某一轮突然撞墙才被动返工。把基线写进脚本后，任何一轮都能看到「相对交付基线涨了多少」，膨胀变成显式决策。
+
+代价与不做的事：暂不做按路由拆包或运行时懒加载（MV3 下收益低、复杂度高）；若将来真需再涨，先调基线并写明是哪一期吃掉的，而不是默默抬上限。

@@ -35,7 +35,7 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 界面文案 | `src/utils/copy.ts` + `public/_locales/*/messages.json` | `t(key)` 查 `browser.i18n.getMessage` 并回落中文；`copy.*` 是组件/组合式唯一文案入口；两套词条 key 与占位符必须一致（`tests/copy.test.ts` 守） |
 | 通用守卫 | `src/core/guards.ts` | `isRecord` 等结构判定 |
 | 消息协议 | `src/core/protocol.ts` | `RequestMessage` / `ResponseMessage`、`parseRequest`、`okResponse` / `errorResponse` |
-| 插件模型 | `src/core/plugins.ts` | 清单校验（`parseManifest` / `parseRegistry`）、安装状态机（`pluginStateOf` / `nextPluginState` / `applyPluginAction`）、视图投影（`toPluginView(s)`）、过滤与计数；纯函数，零宿主依赖 |
+| 插件模型 | `src/core/plugins.ts` | 清单校验（`parseManifest` / `parseRegistry`，含 `hostScopeOf` 与「授权范围以 `matches` 为准」的严格一致校验）、安装状态机（`pluginStateOf` / `nextPluginState` / `applyPluginAction`）、视图投影（`toPluginView(s)`）、过滤与计数；纯函数，零宿主依赖 |
 | 插件清单 | `src/data/plugins.json` | 随包发布的声明式清单（12 条：8 扩展 + 4 主题），四类能力 `theme` / `command` / `widget` / `inject`；注入资源在 `public/plugins/<id>/` |
 | 插件仓储 | `src/runtime/plugin-storage.ts` | `pluginItem`（`storage.defineItem('local:noahPlugins')`）+ `createPluginRepository`（`list` / `apply`）；清单解析失败直接抛，未知 id 返回 `null` 交消息层转 `bad_request` |
 | 插件界面状态 | `src/composables/usePlugins.ts` | 读 `plugins/get` 的 `PluginView[]`、`tab` / `query` / `installedOnly` 三态过滤、`apply()` 走 `plugins/action` 并按 `applied` 决定是否刷新；`primaryActionOf()` 把状态映射成 `install` / `enable` / `disable` 文案，`summaryOf` / `localizedText` 做 zh-en 投影 |

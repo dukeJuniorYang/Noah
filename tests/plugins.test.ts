@@ -7,6 +7,7 @@ import {
   countInstalled,
   EMPTY_PLUGIN_STORE,
   filterPlugins,
+  hostScopeOf,
   nextPluginState,
   normalizePluginStore,
   parseManifest,
@@ -186,6 +187,97 @@ describe('parseRegistry', () => {
     if (!parsed.ok) {
       expect(parsed.errors[0]).toContain('id 重复')
     }
+  })
+})
+
+describe('权限范围与能力一致', () => {
+  const injectAll = {
+    kind: 'inject',
+    scripts: [],
+    styles: ['/plugins/x/a.css'],
+    matches: ['<all_urls>'],
+  }
+  const injectHttps = {
+    kind: 'inject',
+    scripts: [],
+    styles: ['/plugins/x/a.css'],
+    matches: ['https://*/*'],
+  }
+
+  it('内置两条注入插件的 host 声明与 matches 严格对上', () => {
+    const registry = loadRegistry()
+    const scopes = registry
+      .filter((plugin) => plugin.permissions.length > 0)
+      .map((plugin) => [
+        plugin.id,
+        plugin.permissions[0],
+        hostScopeOf(
+          plugin.capabilities
+            .filter((capability) => capability.kind === 'inject')
+            .flatMap((capability) => [...capability.matches]),
+        ),
+      ])
+
+    expect(scopes).toEqual([
+      ['noah.ext.reader-pro', 'host:all', 'host:all'],
+      ['noah.ext.link-cleaner', 'host:https', 'host:https'],
+    ])
+  })
+
+  it('少报：匹配全站却只声明 host:https', () => {
+    const parsed = parseManifest({
+      ...demoManifest(),
+      capabilities: [injectAll],
+      permissions: ['host:https'],
+    })
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.error).toContain('实际范围不一致')
+    }
+  })
+
+  it('多报：不碰网页却声明 host:all', () => {
+    const parsed = parseManifest({ ...demoManifest(), permissions: ['host:all'] })
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.error).toContain('不该声明 host 权限')
+    }
+  })
+
+  it('声明 inject 但漏掉 host 声明', () => {
+    const parsed = parseManifest({ ...demoManifest(), capabilities: [injectHttps] })
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.error).toContain('必须恰为一项 host 范围')
+    }
+  })
+
+  it('白名单外的权限一律拒（如 tabs / host:<all_urls>）', () => {
+    for (const permission of ['tabs', 'host:<all_urls>', 'host:file']) {
+      const parsed = parseManifest({
+        ...demoManifest(),
+        capabilities: [injectAll],
+        permissions: [permission],
+      })
+
+      expect(parsed.ok).toBe(false)
+      if (!parsed.ok) {
+        expect(parsed.error).toContain('只允许 host:all / host:https')
+      }
+    }
+  })
+
+  it('hostScopeOf 取最小覆盖：全 https 才算 host:https', () => {
+    expect(hostScopeOf(['https://*/*'])).toBe('host:https')
+    expect(hostScopeOf(['https://example.com/*'])).toBe('host:https')
+    expect(hostScopeOf(['https://*/*', 'http://*/*'])).toBe('host:all')
+    expect(hostScopeOf(['*://*/*'])).toBe('host:all')
+    expect(hostScopeOf(['file:///*'])).toBe('host:all')
+    expect(hostScopeOf(['ftp://*/*'])).toBe('host:all')
+    expect(hostScopeOf(['<all_urls>'])).toBe('host:all')
   })
 })
 
