@@ -13,6 +13,8 @@
 - 单测扩到 18 例（设置归一、协议校验、仓储替身、文案生成）。
 - 真机验证脚本 `scripts/verify-extension.mjs`：CDP `Extensions.loadUnpacked` 装载产物，断言 `popup → background → chrome.storage` 的初始渲染、改主题落库、改勾选落库、关闭重开回读，跑完复原存储快照；入口 `npm run verify:extension`（10/10 项通过）。
 - ESLint 为 `scripts/**/*.mjs` 补 Node 全局声明，验证脚本不参与扩展运行时与 `src/core` 边界规则。
+- 远端协作配置：Issue 表单模板（任务 / 缺陷 / 关闭空 Issue）与四组共 15 个标签（`type` / `area` / `stage` / `status`），标签口径记入 roadmap 第 6 节。
+- 依赖升级：`actions/upload-artifact` 4 → 7、`actions/setup-node` 4 → 7（Dependabot PR #1 / #2，`static gate` 绿后合并）。
 
 ## [0.1.0] - 2026-12-31
 

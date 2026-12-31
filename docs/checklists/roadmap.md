@@ -23,8 +23,9 @@
 - [x] 配置 `main` 分支保护：必过 `static gate`（strict）、禁强推、禁删默认分支、对话解决、含管理员
 - [x] Gitee 镜像同步（`git push gitee main` 已通）
 - [x] 真实扩展环境验证：popup ↔ background ↔ `chrome.storage` 链路（`scripts/verify-extension.mjs`，10/10 项通过）
-- [ ] Gitee Go 静态门禁流水线
-- [ ] 远端 Issue 模板、标签体系与 Projects 看板四列
+- [x] 远端 Issue 模板（issue forms：任务 / 缺陷 + 关闭空 Issue）与标签体系（`type` / `area` / `stage` / `status` 四组共 15 个）
+- [ ] Projects 看板四列（阻塞：当前 PAT 仅 `repo, workflow` 两个 scope，缺 `project`）
+- [ ] Gitee Go 静态门禁流水线（Gitee 侧分支保护的前置）
 
 ## 3. 任务台账
 
@@ -54,3 +55,20 @@
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
 - 命名口径固定为三处同名：本地目录 `Noah` / GitHub `dukeJuniorYang/Noah` / Gitee `futbyte/Noah`。
+
+## 6. 远端协作口径
+
+模板在 `.github/ISSUE_TEMPLATE/`：`task.yml`（任务 / 切片）、`bug.yml`（缺陷）、`config.yml`（关闭空 Issue，指向 `SECURITY.md` 与台账）。
+
+标签四组，前缀即分组，靠前缀筛选即可，不用额外建视图：
+
+| 组 | 取值 |
+| --- | --- |
+| `type:` | `feature` / `bug` / `docs` / `chore` |
+| `area:` | `core` / `runtime` / `entrypoints` / `ci` / `docs`（对应 `docs/architecture.md` 的分层） |
+| `stage:` | `M0` / `M1` / `M2`（对应里程碑） |
+| `status:` | `blocked`（等外部条件）/ `needs-decision`（等口径拍板） |
+
+另有 `deps` 标记依赖升级与许可证事项。
+
+看板列口径已定，待有 `project` scope 的凭据后建：**待办 → 进行中 → 待验收 → 完成**；一条 Issue 同一时刻只在一列，「待验收」表示 PR 已开但 `static gate` 未绿或未合并。

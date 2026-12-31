@@ -1,0 +1,65 @@
+name: 任务 / 切片
+description: 一条可执行任务，对应 roadmap 里的一个编号与一次 PR
+title: '[任务] '
+labels: ['type: feature']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一个 Issue 对应一个可执行任务，一次 PR 只关一个编号。
+        编号取 `docs/checklists/roadmap.md` 的任务台账（如 `N-06`、`M0-3`）；不存在的编号先补台账再开 Issue。
+  - type: input
+    id: task-id
+    attributes:
+      label: 任务编号
+      description: 与 roadmap 台账一致
+      placeholder: N-06
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标与范围
+      description: 做完之后什么变了，边界在哪（不做什么也写清）
+      placeholder: 新增 …；不改动 …
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: 影响层
+      description: 按 docs/architecture.md 的分层选择；跨层时在正文说明依赖方向
+      options:
+        - src/core（纯函数，零宿主依赖）
+        - src/runtime（storage / messaging 适配）
+        - entrypoints（background / popup 接线）
+        - scripts（Node 侧验证工具）
+        - docs / 元文件
+        - CI / 门禁
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收口径
+      description: 可判定的证据，例如单测数、门禁结果、真机验证项
+      placeholder: |
+        - `npm run gate` 全绿
+        - `npm run verify:extension` 无 FAIL
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: 依赖
+      description: 前置编号或外部条件；无则填「无」
+      placeholder: 无
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 备注
+      description: 已知风险、待定口径、参考链接
+    validations:
+      required: false

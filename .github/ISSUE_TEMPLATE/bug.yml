@@ -1,0 +1,62 @@
+name: 缺陷
+description: 门禁、构建、扩展运行时或文档中的可复现问题
+title: '[缺陷] '
+labels: ['type: bug']
+body:
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 现象
+      description: 现在是什么表现，报错原文请贴完整输出
+      placeholder: |
+        执行 `npm run gate` 时 lint 阶段失败，报错：
+        …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从干净工作区开始的命令序列
+      placeholder: |
+        1. `git checkout main && git pull`
+        2. `npm ci && npm run prepare`
+        3. `npm run gate`
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+      placeholder: 门禁全绿，退出码 0
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: 可疑层
+      options:
+        - src/core
+        - src/runtime
+        - entrypoints
+        - scripts
+        - CI / 门禁
+        - 文档 / 元文件
+        - 不确定
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: Node / 浏览器 / 系统版本
+      placeholder: Node 22.23.2 / Edge 159.0.4402.78 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充材料
+      description: 日志、截图、相关提交或 PR 链接
+    validations:
+      required: false
