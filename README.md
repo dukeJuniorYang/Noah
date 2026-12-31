@@ -30,10 +30,27 @@ npm run dev
 ```
 
 - `npm run dev`：Chromium 开发模式（自动打开浏览器并热更新）
+- `npm run dev:edge`：Edge 开发模式（本机无 Chrome 时用）
 - `npm run dev:firefox`：Firefox 开发模式
 - `npm run build`：生产构建，产物在 `.output/`
 - `npm run zip`：打包可上传的 zip
 - 手动加载：扩展管理页开启开发者模式 → 加载已解压的扩展 → 选择 `.output/chrome-mv3`
+
+### Edge 开发回路（本机专用）
+
+Edge 159 起忽略 `--load-extension`，`wxt dev`（web-ext）只能起浏览器与 dev server、无法自动侧载扩展。两个终端配合：
+
+```powershell
+npm run dev:edge
+```
+
+```powershell
+npm run dev:browser
+```
+
+- `dev:browser` 用 CDP `Extensions.loadUnpacked` 装载 `.output/edge-mv3-dev`，再打开 `popup.html`；浏览器与 dev server 保持运行，改 `App.vue` 由 HMR 直接推送（实测：改标题 4 秒内 DOM 更新，回滚同样即时）。
+- 浏览器配置在 `web-ext.config.ts`（不入库，见 `.gitignore`）：`binaries.edge` 指 Edge、profile 固定 `.wxt/chrome-data`、调试端口 9334、`--enable-unsafe-extension-debugging`。
+- 生产产物仍以 `verify:extension`（CDP 装载 + 10 项断言）为准，两条路径互不依赖。
 
 ## 本地门禁
 
