@@ -9,7 +9,8 @@ import type { PluginTone, PluginView, WidgetKind } from './plugins'
  * - 顺序沿用清单顺序（`views` 本身就是清单顺序），同一插件内按 capability 声明顺序；
  * - 标题取能力自带的双语 `title`，不拿插件名冒充——一个插件可以声明多个小组件。
  *
- * `kind` 决定小组件画什么：`clock` / `focus` 与宿主内置的两枚同源，`note` 读宿主便签存储。
+ * `kind` 决定小组件画什么：`focus` 只读镜像宿主专注剩余，`note` 读宿主便签存储
+ * （M7-4 起只剩这两种——`clock` 因无任何插件声明而收敛，见 `WIDGET_KINDS`）。
  * 插件不执行代码，所以「小组件内容」只能由宿主按 `kind` 决定，清单只能选种类与标题。
  */
 

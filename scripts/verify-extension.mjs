@@ -72,6 +72,17 @@ function widgetTitleOf(pluginId, locale) {
  * 不写死一个数字——清单里多装一枚 widget 插件不该让这条断言变红。
  */
 const BUILTIN_NEWTAB_WIDGETS = 2
+/**
+ * 声明了 `widget` 的插件在清单里的先后（`resolvePluginWidgets` 就是按这个顺序输出的）。
+ *
+ * 真机断言拿它给「已启用的几枚」排序，于是断言检查的是「顺序等于清单顺序」这件事本身，
+ * 而不是「quick-note 排第一」这种会随清单调整而失效的写死结论。
+ */
+const WIDGET_PLUGIN_REGISTRY_ORDER = PLUGIN_REGISTRY.filter((item) =>
+  (item.capabilities ?? []).some((capability) => capability.kind === 'widget'),
+).map((item) => item.id)
+const widgetOrderOf = (pluginIds) =>
+  WIDGET_PLUGIN_REGISTRY_ORDER.filter((pluginId) => pluginIds.includes(pluginId))
 const consumesOf = (pluginId) => manifestOf(pluginId)?.consumes ?? []
 const providesOf = (pluginId) => manifestOf(pluginId)?.provides ?? []
 /** 某个插件消费的 API 名，排好序便于与菜单子项集合比对。 */
@@ -326,6 +337,7 @@ const READ_NEWTAB = `(() => ({
   hint: document.querySelector('.newtab__hint')?.textContent?.trim() ?? null,
   rows: document.querySelectorAll('.newtab__spotlight-row').length,
   widgets: document.querySelectorAll('.newtab__widget').length,
+  focusTime: document.querySelector('.newtab__widget-focus-time')?.textContent?.trim() ?? null,
   pluginWidgets: [...document.querySelectorAll('[data-plugin-widget]')].map((node) => ({
     key: node.dataset.pluginWidget ?? null,
     pluginId: node.dataset.pluginId ?? null,
@@ -333,6 +345,8 @@ const READ_NEWTAB = `(() => ({
     title: node.querySelector('.newtab__widget-plugin-title')?.textContent?.trim() ?? null,
     pluginName: node.querySelector('.newtab__widget-label')?.textContent?.trim() ?? null,
     mark: node.querySelector('.newtab__widget-plugin-mark')?.textContent?.trim() ?? null,
+    value: node.querySelector('.newtab__widget-plugin-value')?.textContent?.trim() ?? null,
+    meta: node.querySelector('.newtab__widget-plugin-meta')?.textContent?.trim() ?? null,
     noteCount: node.querySelector('[data-widget-note-count]')?.textContent?.trim() ?? null,
     noteLatest: node.querySelector('[data-widget-note-latest]')?.textContent?.trim() ?? null,
   })),
@@ -2402,27 +2416,49 @@ async function main() {
       `dock=${newtab.dockItems} bookmarks=${bookmarkCount} empty=${JSON.stringify(newtab.emptyTitle)}`,
     )
 
-    // 插件小组件（M5-7）：装一枚 note 型 widget 插件后，新标签页应多出一枚清单声明的小组件
-    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.quick-note', 'install'))
+    // 插件小组件（M5-7 + M7-4）：装两枚 widget 插件（note 型 + focus 型），
+    // 期望的顺序、标题、种类全部从清单求，既不写死条数，也不写死谁在前。
+    const widgetPluginIds = ['noah.ext.quick-note', 'noah.ext.tab-tidy']
+    for (const pluginId of widgetPluginIds) {
+      await run(marketPage.sessionId, SEND_PLUGIN_ACTION(pluginId, 'install'))
+    }
     await client.send('Target.closeTarget', { targetId: newtabPage.targetId })
     newtabPage = await openPage(client, loaded.id, 'newtab.html')
     let newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
 
+    const expectOrder = widgetOrderOf(widgetPluginIds)
+    const widgetOf = (pluginId) =>
+      newtabWidgets.pluginWidgets.find((item) => item.pluginId === pluginId)
+    const noteWidget = widgetOf('noah.ext.quick-note')
+    const focusWidget = widgetOf('noah.ext.tab-tidy')
     const noteWidgetManifest = manifestOf('noah.ext.quick-note')
-    const noteWidget = newtabWidgets.pluginWidgets[0]
 
     record(
-      'newtab 插件小组件：启用后出现，标题与出处都取自清单',
-      newtabWidgets.pluginWidgets.length === 1 &&
-        noteWidget?.key === 'noah.ext.quick-note:note' &&
-        noteWidget?.pluginId === 'noah.ext.quick-note' &&
-        noteWidget?.kind === 'note' &&
-        noteWidget?.title === widgetTitleOf('noah.ext.quick-note', locale) &&
-        noteWidget?.pluginName === noteWidgetManifest?.name &&
-        noteWidget?.mark === noteWidgetManifest?.mark &&
+      'newtab 插件小组件：启用后出现，顺序 / 标题 / 出处都从清单派生',
+      newtabWidgets.pluginWidgets.map((item) => item.pluginId).join(',') ===
+        expectOrder.join(',') &&
+        newtabWidgets.pluginWidgets.every((item) => {
+          const manifest = manifestOf(item.pluginId)
+          return (
+            item.key === `${item.pluginId}:${item.kind}` &&
+            item.title === widgetTitleOf(item.pluginId, locale) &&
+            item.pluginName === manifest?.name &&
+            item.mark === manifest?.mark
+          )
+        }) &&
         // 插件小组件叠加在内置时钟 + 专注之外，总数按「内置 + 已启用 widget 数」派生
-        newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS + newtabWidgets.pluginWidgets.length,
-      `widgets=${newtabWidgets.widgets} plugin=${JSON.stringify(noteWidget)} titleExpect=${JSON.stringify(widgetTitleOf('noah.ext.quick-note', locale))} markExpect=${JSON.stringify(noteWidgetManifest?.mark)}`,
+        newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS + widgetPluginIds.length,
+      `widgets=${newtabWidgets.widgets} order=${newtabWidgets.pluginWidgets.map((item) => `${item.pluginId}:${item.kind}`).join(',')} expect=${expectOrder.join(',')} titleExpect=${JSON.stringify(widgetTitleOf('noah.ext.quick-note', locale))} markExpect=${JSON.stringify(noteWidgetManifest?.mark)}`,
+    )
+
+    // focus 型只读镜像：值必须等于本页内置专注卡上的剩余时间（同源，不另起一份计时）
+    record(
+      'newtab focus 小组件：只读镜像内置专注的剩余时间',
+      Boolean(newtabWidgets.focusTime) &&
+        focusWidget?.kind === 'focus' &&
+        focusWidget?.value === newtabWidgets.focusTime &&
+        focusWidget?.meta === textOf(text, 'newtabFocusStart'),
+      `builtin=${JSON.stringify(newtabWidgets.focusTime)} plugin=${JSON.stringify(focusWidget?.value)}+${JSON.stringify(focusWidget?.meta)}`,
     )
 
     // 内容由宿主给：便签为空时说「还没有便签」，写一条进存储后序号与正文就地跟着变
@@ -2440,7 +2476,9 @@ async function main() {
     )
     await sleep(350)
     newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
-    const noteWidgetAfter = newtabWidgets.pluginWidgets[0]
+    const noteWidgetAfter = newtabWidgets.pluginWidgets.find(
+      (item) => item.pluginId === 'noah.ext.quick-note',
+    )
 
     record(
       'newtab note 小组件：条数与最新一条跟着存储走（storage.onChanged 就地更新）',
@@ -2449,13 +2487,26 @@ async function main() {
       `count=${JSON.stringify(noteWidgetAfter?.noteCount)} latest=${JSON.stringify(noteWidgetAfter?.noteLatest)} expectCount=${JSON.stringify(textOf(text, 'newtabNoteCount').replace('{count}', '1'))}`,
     )
 
-    // 停用：小组件应随安装态消失，页面不必刷新
+    // 逐个停用：每停一个就少一枚，其余那枚的位置不受影响（顺序仍按清单，不按安装先后）
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.quick-note', 'disable'))
     await sleep(400)
     newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
 
     record(
-      'newtab 插件小组件：停用后不再渲染，总数回到内置两枚',
+      'newtab 插件小组件：停用一枚只少一枚，剩下的仍是清单里那枚 focus',
+      newtabWidgets.pluginWidgets.length === 1 &&
+        newtabWidgets.pluginWidgets[0]?.pluginId === 'noah.ext.tab-tidy' &&
+        newtabWidgets.pluginWidgets[0]?.kind === 'focus' &&
+        newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS + 1,
+      `widgets=${newtabWidgets.widgets} plugins=${JSON.stringify(newtabWidgets.pluginWidgets.map((item) => item.key))}`,
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'disable'))
+    await sleep(400)
+    newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
+
+    record(
+      'newtab 插件小组件：全部停用后不再渲染，总数回到内置两枚',
       newtabWidgets.pluginWidgets.length === 0 && newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS,
       `widgets=${newtabWidgets.widgets} plugins=${JSON.stringify(newtabWidgets.pluginWidgets)}`,
     )

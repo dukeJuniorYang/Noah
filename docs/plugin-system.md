@@ -222,20 +222,21 @@ M5-13 把「配什么」做成了母版，M5-14 让「配过什么」看得见�
 | --- | --- | --- | --- | --- |
 | `theme` 主题 | `tokens: Record<string,string>`（只允许 `--noah-*` 前缀） | 把 token 覆盖写到 `document.documentElement.style`（`html[data-plugin-theme="<id>"]` 便于撤销），启用时应用、停用或卸载时逐项移除 | popup / options / market / newtab 四页 | ✅ 已执行（M5-4） |
 | `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings`）+ 双语 `title` | 在 `contextMenus` 里注册一项 `noah:plugin:<id>`，点击后执行**预定义动作**（不是插件代码）；background 启动与安装态变化时重建菜单 | 右键菜单 | ✅ 已执行（M5-4） |
-| `widget` 小组件 | `widget`（`clock` / `focus` / `note`）+ 双语 `title` | newtab 用**内置组件**渲染（`MacWidgetPlugin.vue`），不接受插件自带 HTML；插件只选「种类 + 标题」，**内容由宿主按 kind 提供**（`clock` 与本页时钟同源、`focus` 只读镜像本页专注剩余、`note` 读 `local:noahNotes`） | 新标签页右列（叠加在内置时钟/专注之后） | ✅ 已执行（M5-7） |
+| `widget` 小组件 | `widget`（`focus` / `note`）+ 双语 `title` | newtab 用**内置组件**渲染（`MacWidgetPlugin.vue`），不接受插件自带 HTML；插件只选「种类 + 标题」，**内容由宿主按 kind 提供**（`focus` 只读镜像本页专注剩余、`note` 读 `local:noahNotes`） | 新标签页右列（叠加在内置时钟/专注之后） | ✅ 已执行（M5-7，M7-4 收敛为两种） |
 | `inject` 页面注入 | `scripts` / `styles` / `matches` | 启用时 `scripting.registerContentScripts`（脚本必须是包内文件），停用或卸载时 `unregisterContentScripts`；注册前要求 `optional_host_permissions` 已授权，未授权则安装成功但能力挂起并在详情页标「待授权」 | 目标网页 | ✅ 已执行（M5-8，仅 MV3） |
 
 **前两期只做「装得进、看得见、启停得动、卸得干净」**：清单声明四类能力、校验四类能力、详情页展示四类能力与其权限提示；`theme` / `command` 的执行层在 M5-4 落地（`src/core/plugin-abilities.ts` 翻译 + `src/runtime/plugin-theme.ts` 应用 + `src/runtime/context-menu.ts` 注册），`inject` 在 M5-8 落地（`src/core/plugin-inject.ts` 翻译 + `src/runtime/plugin-inject.ts` 注册），`widget` 在 M5-7 落地（`src/core/plugin-widgets.ts` 解析 + `src/components/newtab/MacWidgetPlugin.vue` 渲染）。已执行的 `theme` / `command` **不新增任何运行期权限**；`inject` 是唯一需要新增权限的能力，且新增的 `scripting` 与 `optional_host_permissions` 都在 `check-artifacts` 的断言里按目标分化校验（见 §8.1）。
 
 ### 4.0 小组件的「谁给内容」（M5-7）
 
-清单里的 `widget` 只回答两件事：**哪一枚**（`clock` / `focus` / `note`）和**叫什么**（双语 `title`）。内容一律由宿主提供，插件既不写 HTML 也不执行代码：
+清单里的 `widget` 只回答两件事：**哪一枚**（`focus` / `note`）和**叫什么**（双语 `title`）。内容一律由宿主提供，插件既不写 HTML 也不执行代码：
 
 | kind | 内容从哪来 | 停用/无数据时 |
 | --- | --- | --- |
-| `clock` | 与本页内置时钟共用同一个 `formatClock(now, uiLocale)` | 无 |
 | `focus` | 只读镜像本页专注剩余（`formatRemaining(remaining)`），控制仍在内置那枚小组件 | 无 |
 | `note` | 宿主便签存储 `local:noahNotes`：条数 + 最新一条正文 | 条数 0 → 「还没有便签」 |
+
+> M7-4 收敛：`clock` 曾是第三种 kind（与本页时钟同源的 20px 时间 + 11px 日期），但 14 条内置清单里没有任何条目声明它——属于「宿主能画、清单不用、单测不覆盖」的死分支。内置时钟已占右列第一格，补一条同内容的插件只是重复，故从 `WIDGET_KINDS` 删掉：现在清单里写 `clock` 会在解析期被拒（`widget 需要合法 widget 与双语 title`），单测 `widget 种类只认清单真用得上的两种` 钉住这条边界。
 
 `resolvePluginWidgets(views, locale)` 是唯一的判定入口：只收 `state === 'enabled'`、按**清单顺序**输出（不按安装时间，避免装一次就换位）、`title` 走 `localizedText`、渲染 key 拼成 `<pluginId>:<kind>`。新标签页只做两件事：`plugins/get` 取视图 → 渲染；`storage.onChanged` 命中安装态或便签键时重算（不订阅仓储，避免把随包清单拖进这个 chunk）。
 
@@ -461,7 +462,7 @@ expandApiInput(template, settings): ExpandedApiInput                        // �
 | market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 10 + 主题 4 共 14 张，发现页按清单原序分两组；M5-9 起条数由清单派生，界面与断言都不写死）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」。**M5-8 追加**：能力行的「页面注入」在已启用时按授权状态显示胶囊（`data-inject-state` + `data-inject-flag`，待授权 / 已授权 / 此浏览器不支持）；授权弹窗只在点「安装 / 启用」的那次手势里弹一次，拒绝后按钮不会卡住，插件照常安装、能力以「待授权」挂起 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__detail-capability-state`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind`，注入能力行加 `data-inject-state` / `data-inject-flag` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | **已落地（M5-4）**：右键菜单「打开插件市场」之后多一段分隔符 + 每个已启用命令插件一项，标题取自清单双语 `title`，点击执行预定义动作 | — |
 | options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选）。**M5-14 追加**：同一组内再加一行「插件配置」，hint 形如「可配置的插件 1 个 · 已自定义 2 项」（两个数都从视图派生），按钮打开 `market.html?installed=1&plugin=<id>`——只有一条插件被改过配置时才带 id 直达，否则退回已安装列表。**M6-1 追加（完整插件管理面）**：设置页不再是「只配不管」——左栏列出所有已安装插件（启用在前、停用沉底），右面板给出信息面（简介 / 状态 / 版本 / 能力 / 权限 / 注入四态 / 提供与调用的 API）与动作条（更新 · 启停 · 补授权 · 卸载 · 外跳市场），停用后项留在左栏、面板转只读、配置值保留，卸载才回落 | `#open-market` 不变，新增 `#installed-count` / `#open-plugin-settings`；插件面板新增 `data-plugin-info` / `data-plugin-summary` / `data-plugin-state` / `data-plugin-version` / `data-plugin-update` / `data-plugin-permissions` / `data-inject-state` / `data-plugin-provides` / `data-plugin-consumes` / `data-plugin-actions` / `data-plugin-primary` / `data-plugin-toggle` / `data-plugin-grant` / `data-plugin-uninstall` / `data-plugin-market` |
-| newtab | 一期不动；**M5-7 落地**：右列在内置时钟 + 专注之后，为每个「已启用且声明 `widget`」的插件追加一枚玻璃卡（`MacWidgetPlugin.vue`），标题与出处取清单，内容按 kind 由宿主给（`clock` 同源时间 / `focus` 只读镜像专注剩余 / `note` 读宿主便签）；装/卸/启/停与便签写入由 `storage.onChanged` 就地重算，页面不必刷新 | 新增 `.newtab__widget--plugin` / `-plugin-head` / `-plugin-mark`（五 tone）/ `-plugin-title` / `-plugin-body` / `-plugin-value` / `-plugin-meta`；卡片加 `data-plugin-widget`（`<pluginId>:<kind>`）/ `data-plugin-id` / `data-widget-kind`，note 型另有 `data-widget-note-count` / `data-widget-note-latest` |
+| newtab | 一期不动；**M5-7 落地**：右列在内置时钟 + 专注之后，为每个「已启用且声明 `widget`」的插件追加一枚玻璃卡（`MacWidgetPlugin.vue`），标题与出处取清单，内容按 kind 由宿主给（`focus` 只读镜像专注剩余 / `note` 读宿主便签；`clock` 已随 M7-4 收敛）；装/卸/启/停与便签写入由 `storage.onChanged` 就地重算，页面不必刷新 | 新增 `.newtab__widget--plugin` / `-plugin-head` / `-plugin-mark`（五 tone）/ `-plugin-title` / `-plugin-body` / `-plugin-value` / `-plugin-meta`；卡片加 `data-plugin-widget`（`<pluginId>:<kind>`）/ `data-plugin-id` / `data-widget-kind`，note 型另有 `data-widget-note-count` / `data-widget-note-latest` |
 
 **M5-13 追加（配置母版）**：详情抽屉在「调用的其他插件」之后、动作按钮之前多一段「插件设置」（`PLUGIN SETTINGS`），由 `components/PluginSettings.vue` 统一渲染——四种控件（开关 / 胶囊组 / 文本框 / 滑块+数值）按清单 `kind` 出，行结构复用设置页的 `SettingRow`（同 13px 正文 / 11px 辅助 / 分隔线），所以插件配置与宿主设置是同一套视觉。**不加新页面**：没有独立「插件配置页」，入口就是详情抽屉，用户不必先跳一次再找配置。锁定规则只有一条：`state !== 'enabled'` 时整段只读（值仍显示 + 顶部一行「启用后可修改」），未安装与已停用走同一条路径。稳定选择器：`setting-row[data-setting-key]` / `[data-setting-kind]` / `[data-setting-locked]` / `[data-setting-value]` / `[data-setting-option]` / `[data-setting-input]`。
 

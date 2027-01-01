@@ -37,7 +37,15 @@ export const COMMAND_ACTIONS = [
 ] as const
 export type CommandAction = (typeof COMMAND_ACTIONS)[number]
 
-export const WIDGET_KINDS = ['clock', 'focus', 'note'] as const
+/**
+ * 小组件种类（M7-4 收敛）：只保留清单里**真有插件声明**的两种。
+ *
+ * `clock` 在 M5-7 实现过一版「与内置时钟同源」的渲染，但 14 条清单里没有任何条目声明它——
+ * 它是「代码能画、清单不用、测试不覆盖」的第三种状态。内置时钟已经占着右列第一格，
+ * 再补一条同样内容的插件只会重复；按「声明了却没有消费方就不该存在」的口径把它删掉，
+ * 清单里再写 `clock` 会在解析期被拒（见 `isWidgetKind`）。
+ */
+export const WIDGET_KINDS = ['focus', 'note'] as const
 export type WidgetKind = (typeof WIDGET_KINDS)[number]
 
 export const CAPABILITY_KINDS = ['theme', 'command', 'widget', 'inject'] as const

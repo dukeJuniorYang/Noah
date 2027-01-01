@@ -41,7 +41,7 @@ const BUNDLE_PATH = join(OUTPUT_DIR, 'background.js')
 const WXT_BIN = resolve(ROOT, 'node_modules/wxt/bin/wxt.mjs')
 const VERIFY_SCRIPT = resolve(ROOT, 'scripts/verify-extension.mjs')
 const DEFAULT_PORT = 9333
-/** 真机一轮的上限：78 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
+/** 真机一轮的上限：84 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
 const VERIFY_TIMEOUT_MS = 8 * 60 * 1000
 const BUILD_TIMEOUT_MS = 5 * 60 * 1000
 /** 哨兵号：既一定随清单进产物，又不会被任何断言写死，是最省事的「变异已生效」凭据。 */
@@ -59,7 +59,7 @@ function editPlugin(registry, pluginId, apply) {
 
 /**
  * 变异表：每条只动一处「界面上看得见」的清单事实，覆盖最容易又被写死的几类派生：
- * 条数、主题 token、消费关系集合、命令标题、服务入参、配置默认值、用量文案、插件名。
+ * 条数、主题 token、消费关系集合、命令标题、服务入参、配置默认值、用量文案、插件名、小组件标题与顺序。
  */
 const MUTATIONS = [
   {
@@ -168,6 +168,32 @@ const MUTATIONS = [
       editPlugin(registry, 'noah.ext.digest', (item) => {
         item.name = 'Weekly Recap'
       })
+    },
+  },
+  {
+    id: 'widget-title',
+    title: 'Quick Note 的小组件标题双语改写（新标签页那枚 note 卡的标题，M7-4）',
+    target: 'noah.ext.quick-note',
+    patch(registry) {
+      editPlugin(registry, 'noah.ext.quick-note', (item) => {
+        const widget = item.capabilities.find((capability) => capability.kind === 'widget')
+        if (!widget) throw new Error('quick-note 没有声明 widget 能力')
+        widget.title = { zh: '闪念便签（变异）', en: 'Jot (mutated)' }
+      })
+    },
+  },
+  {
+    id: 'widget-order',
+    title: '清单里把 Tab Tidy 挪到 Quick Note 之后（小组件顺序该跟着清单走，M7-4）',
+    target: 'noah.ext.tab-tidy',
+    patch(registry) {
+      // 两枚都声明了 widget 且都能同时启用：调换它们在清单里的先后，就该看到新标签页里
+      // 两枚插件小组件跟着换位——断言若不派生顺序，这条会红。
+      const from = registry.findIndex((item) => item.id === 'noah.ext.tab-tidy')
+      const to = registry.findIndex((item) => item.id === 'noah.ext.quick-note')
+      if (from < 0 || to < 0) throw new Error('清单里找不到 tab-tidy 或 quick-note')
+      const [moved] = registry.splice(from, 1)
+      registry.splice(to > from ? to - 1 : to, 0, moved)
     },
   },
 ]

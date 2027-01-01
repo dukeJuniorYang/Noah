@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * 桌面小组件 · 插件位（M5-7）：渲染一枚由插件清单声明的小组件。
+ * 桌面小组件 · 插件位（M5-7，M7-4 收敛）：渲染一枚由插件清单声明的小组件。
  *
  * 插件不执行代码，所以「画什么」由清单里的 `widget` 种类决定、内容由宿主提供：
- * - `clock`：与内置时钟同源的时间 + 日期；
  * - `focus`：与本页专注计时同源的剩余时间（只读镜像，控制仍在内置那枚）；
  * - `note`：宿主便签存储里的条数与最新一条（`notes.append` 的落点）。
+ *
+ * M7-4 删掉了第三种 `clock`：清单里 14 条没有任何插件声明它，分支从未被走过、
+ * 单测也没覆盖，属于「代码能画、清单不用」的死路径。内置时钟已经占着右列第一格，
+ * 再补一条同样内容的插件只是重复，故按「没有消费方就不该存在」的口径收敛掉。
  *
  * 卡片外观沿用 `.newtab__widget` 的玻璃语言，额外带 `--plugin` 修饰类，
  * 真机脚本靠 `data-plugin-widget` / `data-widget-kind` 认这一枚是谁的。
@@ -13,12 +16,11 @@
 import { computed } from 'vue'
 
 import type { NoteWidgetFacts, PluginWidgetEntry } from '@/core/plugin-widgets'
-import { formatRemaining, type ClockParts } from '@/core/newtab'
+import { formatRemaining } from '@/core/newtab'
 import { copy } from '@/utils/copy'
 
 const props = defineProps<{
   entry: PluginWidgetEntry
-  clock: ClockParts
   remaining: number
   running: boolean
   note: NoteWidgetFacts
@@ -47,12 +49,7 @@ const toneClass = computed(() => `is-${props.entry.tone.replace(/^is-/, '')}`)
     </header>
 
     <div class="newtab__widget-plugin-body">
-      <template v-if="entry.kind === 'clock'">
-        <span class="newtab__widget-plugin-value">{{ clock.time }}</span>
-        <span class="newtab__widget-plugin-meta">{{ clock.date }}</span>
-      </template>
-
-      <template v-else-if="entry.kind === 'focus'">
+      <template v-if="entry.kind === 'focus'">
         <span class="newtab__widget-plugin-value">{{ focusText }}</span>
         <span class="newtab__widget-plugin-meta">
           {{ running ? copy.newtab.focusPause : copy.newtab.focusStart }}
