@@ -13,7 +13,7 @@
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`store/listing.md`](store/listing.md) | **商店材料（v0.1.1, 2027-01-02）**：zh/en 名称、短描述、详细描述、分类与关键词、四页截图（`screenshots/<locale>/` 与说明文案）、提审表单对照 |
 | [`store/privacy.md`](store/privacy.md) | **隐私说明（v0.1.1, 2027-01-02）**：不收集数据 / 无网络请求 / 权限逐条用途 / 数据留存与撤销 / 第三方与联系 |
-| [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M7）、M0 收尾清单、任务台账（N-01~N-18、M5~M7-7）与暂缓边界 |
+| [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M8）、M0 收尾清单、任务台账（N-01~N-18、M5~M8）与暂缓边界 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |
 | [`decisions/0002-界面层采用-vue.md`](decisions/0002-界面层采用-vue.md) | ADR-0002：界面层采用 Vue 3、框架只入 `entrypoints`、`compile` 换 `vue-tsc`、ESLint 取 `flat/essential` 的理由与体积代价 |
 

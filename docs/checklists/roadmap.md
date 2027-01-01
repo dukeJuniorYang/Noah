@@ -10,11 +10,12 @@
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
 | M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 完成（N-08~N-11 全部合入） |
 | M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）与后续版式切片（N-21 / N-22 / N-23 / N-24）已合入 | 完成（N-12 / N-13 / N-14 / N-15 / N-20~N-24 全部完成） |
-| M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 完成（N-16 / N-17 / N-18 已合入；许可证扫描 N-04 归 M8-3） |
+| M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 完成（N-16 / N-17 / N-18 已合入；许可证扫描 N-04 由 M8-3 交付） |
 | M4 | 业务能力 | 首个业务面 | 由 M5 承接（插件体系即首个业务面）；独立业务切片仍待定 |
 | M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
 | M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
-| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 完成（M7-0 / M7-1 / M7-2 / M7-3 / M7-4 / M7-5 全部交付，`notify` 留给自动版，见 `docs/plan-2027-01.md` §5-1） |
+| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线与提醒 | 完成（M7-0~M7-7 全部交付：M7-5 手动休眠 → M7-6 自动提醒 → **M7-7 用户叫停 `tabs.discard`，改「标签守护」**，清单键 `notify` 也随之改名 `protect`，见 `docs/plan-2027-01.md` §5-1） |
+| M8 | 收口与分发 | 版本与 Release、商店材料、依赖许可证扫描、Projects 看板、Gitee Go 流水线、真机进 CI | 部分完成（M8-3 / M8-4 / M8-5 已交付，版本定版 `0.1.1`；M8-1 / M8-2 缺外部前置，M8-6 为观察项） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
@@ -74,10 +75,14 @@
 | M7-5 | 休眠行为接线（手动版）：`idle-minutes` 真的驱动一次整理 | `docs/plan-2027-01.md` §5-1 | 新增 `core/tab-suspender.ts` + `runtime/tab-suspender.ts`，`tabs/sweep` 协议，manifest 加 `tabs`；菜单动作 `toggle-enabled` → `sweep-idle-tabs`；单测 +11（283）、真机 +2（92）、包体 329.51 / 329.06 kB（上限 330 → 336、增长 96 → 100） | 完成 |
 | M7-6 | 提醒自动版 + 市场卸载撤销：`notify` 真的会发，市场与设置中心共用同一撤销窗口 | `docs/plan-2027-01.md` §5-1 | 新增 `suspensionSettingsOf` / `shouldNotifySweep` / `renderSuspensionNotice` 与 `sweepIdleTabsWithNotice` / `syncSuspensionAlarm`；`alarms.onAlarm` + `onStartup` + `onInstalled` 重注册；manifest 加 `alarms` / `notifications`；市场详情页 `[data-market-undo]`；单测 +8（291）、真机 +5（97）、包体 333.86 / 333.41 kB（上限 336 → 340、增长 100 → 106、切片预算 124） | 完成 |
 | M7-7 | 取消标签休眠，改「标签守护」：普通标签全量 `autoDiscardable=false` + 只读盘点提示 | `docs/plan-2027-01.md` §5-1 / §5-4 | 删 `core/tab-suspender.ts` / `runtime/tab-suspender.ts`（含 `discard` 与闹钟），新增 `core/tab-guard.ts` / `runtime/tab-guard.ts`；协议 `tabs/sweep` → `tabs/guard`（只读）+ `tabs/protect`（守护）；清单 `notify` → `protect`（默认 true）、动作 `sweep-idle-tabs` → `guard-tabs`；设置中心加 `[data-guard-digest]` 摘要行；manifest 摘掉 `alarms` / `notifications`（回到四格 + `scripting`）；单测 291 → 295、真机仍 97（五条守护断言替换三条闹钟/提醒断言）、词条 150 → 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124、切片预算 124 → 127 | 完成 |
+| M8-4 | 版本与 Release：归档 `[Unreleased]`、打 tag、挂 zip 与 sources | `docs/plan-2027-01.md` §4.2 | `## [0.1.0] - 2027-01-02` 归档；`v0.1.0` 双端 tag（`v0.1.0^{commit}` = `a43ff08`）；Release 三资产 + `--latest`（PR #72） | 完成 |
+| M8-5 | 商店材料：隐私说明 / 商店文案 / zh+en 四页截图 | `docs/store/` | `privacy.md` + `listing.md` + 8 张截图全目视通过；`scripts/capture-store-shots.mjs` 可复现；`extDescription` 换真话（PR #73） | 完成 |
+| M8-3 | 依赖许可证扫描（N-04）：`check-licenses.mjs` + `NOTICE` + gate 第十步 | `package.json` scripts | 270 包无强 copyleft；`NOTICE` 入库且随依赖漂移即红；负路（塞 GPL 假包）退出 1 并点名（PR #74） | 完成 |
+| M8-5 补丁 | 商店提审批次：`bookmarks` 隐私误述改「纯只读」+ 版本定版 `0.1.1` | `docs/store/privacy.md` | 隐私说明与实现一致（全仓无 `bookmarks.create/remove/update`）；`package.json` / `package-lock.json` / `CHANGELOG` 三处 `0.1.1` 对齐；`npm run gate` 十步全绿（PR #75） | 完成 |
 
 ## 4. 暂缓边界
 
-- 商店签名、自动发布与审核材料：M3 之后（`wxt submit` 需开发者账号与密钥），且需商业版节奏对齐。
+- 商店签名、自动发布与账号：**审核材料已备齐**（`docs/store/privacy.md` + `listing.md` + `screenshots/{zh-CN,en-US}/01..04`，M8-5 交付），剩余只有开发者账号、商店签名与 `wxt submit` 真提交这一步（需账号与密钥，属「明确不做」）；自动发布仍按商业版节奏对齐。
 - 暗色主题适配：已在 N-20 完成（macOS 语义色令牌 + 明暗两套 + `auto` 跟随系统）。
 - content script / sidepanel：无匹配业务需求前不引入，避免增加权限面与审核成本；`newtab` 覆盖（N-24）与 options / 右键菜单（N-20）已引入，不再属于暂缓项；插件注入走 `scripting` + 可选 host 授权（M5-8）。
 - 跨设备 / 云同步：涉及服务端，单独里程碑，不混入扩展切片验收。
@@ -104,6 +109,10 @@
 | 2027-01-01 | 便签管理面与卸载撤销（M7-2 / M7-3） | 设置中心新增「便签」分区（逐条删 / 清空 / 5 秒撤销），协议补 `notes/list|remove|clear|restore`；卸载落 `local:noahPluginsTrash` 并给 5 秒撤销；单测 272、真机 90（zh/en）、词条 147、包体 327.86 / 327.41 kB、`TOTAL_GROWTH_LIMIT_KB` 86 → 96 |
 | 2027-01-01 | 休眠行为接线（M7-5，手动版） | manifest 加 `tabs`（只为 `lastAccessed` 与 `discard`）；新增 `core/tab-suspender.ts` / `runtime/tab-suspender.ts` / `tabs/sweep` 协议；菜单动作改 `sweep-idle-tabs`；单测 283、真机 92（zh/en）、包体 329.51 / 329.06 kB、增长 95.91 / 95.46 kB（上限 336 / 100）；`notify` 仍留自动版 |
 | 2027-01-01 | 提醒自动版与市场撤销对齐（M7-6） | manifest 再加 `alarms` / `notifications`（后者开关默认关）；`alarms` 5 分钟周期扫描 + 真的睡下才提醒，停用/卸载即清闹钟；市场详情页卸载接进与设置中心同一个 5 秒撤销窗口（`local:noahPluginsTrash` 单格）；单测 283 → 291、真机 92 → 97、词条 147 → 150、包体 329.51 → 333.86 / 333.41 kB（上限 336 → 340，增长 100 → 106，切片预算 119 → 124）；`M7 七片全部完成` |
+| 2027-01-02 | 版本与 Release（M8-4） | `CHANGELOG.md` 的 `[Unreleased]` 归档为 `## [0.1.0] - 2027-01-02`；`v0.1.0` 注记 tag 双端推送；`gh release create v0.1.0` 挂三资产（chrome / firefox / sources zip），title「Noah v0.1.0 — 首发版」，`--latest` |
+| 2027-01-02 | 商店材料（M8-5） | `docs/store/privacy.md`（不收集数据 / 无网络请求 / 权限逐条用途 / 留存与撤销）+ `listing.md`（zh/en 名称、短描述 ≤132、详细描述、分类、关键词、四页截图文案、提审表单对照）；新增 `scripts/capture-store-shots.mjs` 产出 8 张截图（popup 320×268、其余 1280×800 @2x）；`extDescription` 从占位话术换成产品一句话（`copy.ts` 回落表与 `_locales` 同源）；词条仍 151、包体 335.55 / 335.09 kB |
+| 2027-01-02 | 依赖许可证扫描（M8-3） | `scripts/check-licenses.mjs` 直读 `node_modules` 的 `license`（SPDX 归一 + 白名单 + 拒强 copyleft），`--write` 生成并校验 `NOTICE`；`gate` 九步 → 十步，CI 自动覆盖；实测 270 包无强 copyleft；踩坑：`NOTICE` 若列平台专用二进制或用「另有 N 个」跨平台必漂，改为排除且不写数量 |
+| 2027-01-02 | 版本定版 `0.1.1` + 隐私说明纠偏（PR #75） | `v0.1.0` 已发布，商店不接受重复版本号 → `package.json` / `package-lock.json` 抬到 `0.1.1`，`[Unreleased]` 归档为 `## [0.1.1] - 2027-01-02`；同时修掉隐私说明里 `bookmarks` 权限的误述（原称「按住 ⌘/Ctrl 点 Dock 会新建书签」，实际全仓无 `bookmarks.create/remove/update`，改为「纯只读」）；`docs/README.md` 索引与 `docs/ui-spec.md` 适用版本同步 |
 | 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
