@@ -1,5 +1,10 @@
 import { isRecord } from './guards'
 import {
+  PLUGIN_SETTING_KEY_PATTERN,
+  PLUGIN_SETTING_TEXT_LIMIT,
+  type PluginSettingValue,
+} from './plugin-settings'
+import {
   PLUGIN_ACTIONS,
   PLUGIN_API_NAME_PATTERN,
   PLUGIN_ID_PATTERN,
@@ -24,6 +29,12 @@ export type RequestMessage =
   | { readonly type: 'settings/patch'; readonly patch: Record<string, unknown> }
   | { readonly type: 'plugins/get' }
   | { readonly type: 'plugins/action'; readonly id: string; readonly action: PluginAction }
+  | {
+      readonly type: 'plugins/settings/set'
+      readonly id: string
+      readonly key: string
+      readonly value: PluginSettingValue
+    }
   | { readonly type: 'plugins/commands' }
   | { readonly type: 'plugins/api'; readonly consumerId: string; readonly api: string }
 
@@ -88,6 +99,36 @@ export function parseRequest(raw: unknown): RequestMessage | null {
       }
 
       return { type: 'plugins/action', id, action }
+    }
+    // 配置写入：键与值的形状在这里先收敛一次（正则、长度、类型），
+    // 「键是否被该插件声明」「值是否符合该项的类型与范围」留给仓储层，
+    // 因为那需要清单——协议层不该知道任何一份清单的内容。
+    case 'plugins/settings/set': {
+      const id = raw.id
+      const key = raw.key
+      const value = raw.value
+
+      if (typeof id !== 'string' || id.length === 0) {
+        return null
+      }
+
+      if (typeof key !== 'string' || !PLUGIN_SETTING_KEY_PATTERN.test(key)) {
+        return null
+      }
+
+      if (typeof value === 'string') {
+        if (value.length > PLUGIN_SETTING_TEXT_LIMIT) {
+          return null
+        }
+      } else if (typeof value === 'number') {
+        if (!Number.isInteger(value)) {
+          return null
+        }
+      } else if (typeof value !== 'boolean') {
+        return null
+      }
+
+      return { type: 'plugins/settings/set', id, key, value }
     }
     default:
       return null

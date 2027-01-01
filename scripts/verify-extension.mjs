@@ -333,6 +333,7 @@ const RESTORE = (payload) => `(async () => {
   await chrome.storage.local.remove(${JSON.stringify(STORAGE_KEY_CANDIDATES)})
   await chrome.storage.local.remove(${JSON.stringify(LEGACY_KEY)})
   await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)})
+  await chrome.storage.local.remove(${JSON.stringify(PLUGIN_SETTINGS_STORAGE_CANDIDATES)})
   if (payload) await chrome.storage.local.set(payload)
   return payload ? 'restored' : 'cleared'
 })()`
@@ -510,6 +511,112 @@ const READ_DETAIL_APIS = `(() => {
   }))
   return { rows }
 })()`
+
+/**
+ * 插件配置母版（M5-13）：行的 key / kind / 当前值 / 是否禁用全部读 DOM 属性，不读文案。
+ *
+ * 属性才是契约：母版的四类控件由清单 `kind` 决定，改文案不该让断言变红，
+ * 而「行数、行顺序、控件类型、锁定态、值」都必须与清单逐项对得上。
+ */
+const READ_SETTING_ROWS = `(() => {
+  const rows = [...document.querySelectorAll('.setting-row[data-setting-key]')]
+  return {
+    locked: Boolean(document.querySelector('[data-setting-locked]')),
+    rows: rows.map((el) => {
+      const kind = el.getAttribute('data-setting-kind')
+      const checkbox = el.querySelector('input[type="checkbox"]')
+      const segment = el.querySelector('.plugin-settings__segment--active')
+      const text = el.querySelector('input[type="text"]')
+      const slider = el.querySelector('input[type="range"]')
+      const badge = el.querySelector('[data-setting-value]')
+      let value = null
+      let disabled = false
+      if (kind === 'switch') {
+        value = checkbox ? checkbox.checked : null
+        disabled = Boolean(checkbox && checkbox.disabled)
+      } else if (kind === 'select') {
+        value = segment ? segment.getAttribute('data-setting-option') : null
+        disabled = Boolean(segment && segment.disabled)
+      } else if (kind === 'text') {
+        value = text ? text.value : null
+        disabled = Boolean(text && text.disabled)
+      } else if (kind === 'range') {
+        value = badge ? badge.getAttribute('data-setting-value') : null
+        disabled = Boolean(slider && slider.disabled)
+      }
+      return { key: el.getAttribute('data-setting-key'), kind, value, disabled }
+    }),
+  }
+})()`
+
+/** 按 key 改一行配置：四种控件的提交方式与母版一致（开关/胶囊点击，文本/滑块走 change）。 */
+const SET_SETTING = (key, value) => `(() => {
+  const row = document.querySelector('.setting-row[data-setting-key="${key}"]')
+  if (!row) throw new Error('未找到配置行：${key}')
+  const kind = row.getAttribute('data-setting-kind')
+  if (kind === 'switch') {
+    const el = row.querySelector('input[type="checkbox"]')
+    if (el.checked !== ${value === true ? 'true' : 'false'}) el.click()
+  } else if (kind === 'select') {
+    const el = row.querySelector('[data-setting-option="${value}"]')
+    if (!el) throw new Error('未找到候选值：${value}')
+    el.click()
+  } else if (kind === 'text') {
+    const el = row.querySelector('input[type="text"]')
+    el.value = ${JSON.stringify(value)}
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  } else {
+    const el = row.querySelector('input[type="range"]')
+    el.value = String(${JSON.stringify(value)})
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  return kind
+})()`
+
+/** 配置值的存储键（WXT 落盘会掉 `local:` 前缀，两种都探测）。 */
+const PLUGIN_SETTINGS_STORAGE_CANDIDATES = ['noahPluginSettings', 'local:noahPluginSettings']
+
+const READ_PLUGIN_SETTINGS = `(async () => {
+  const keys = ${JSON.stringify(PLUGIN_SETTINGS_STORAGE_CANDIDATES)}
+  const raw = await chrome.storage.local.get(keys)
+  for (const key of keys) {
+    if (raw[key] !== undefined) return raw[key]
+  }
+  return null
+})()`
+
+/**
+ * 一个配置项的「与该默认值不同的合法探针值」：四种 kind 各一支，全部从清单算出来，
+ * 断言里不出现任何具体插件的键名或数值。
+ */
+function probeValueOf(spec) {
+  if (spec.kind === 'switch') {
+    return !(spec.default === true)
+  }
+
+  if (spec.kind === 'select') {
+    return (
+      (spec.options ?? []).find((option) => option.value !== spec.default)?.value ?? spec.default
+    )
+  }
+
+  if (spec.kind === 'text') {
+    const limit = spec.maxLength ?? 60
+    const suffix =
+      spec.default.length + 1 <= limit
+        ? `${spec.default}!`
+        : `${spec.default.slice(0, Math.max(0, limit - 1))}!`
+    return suffix
+  }
+
+  const min = spec.min ?? 0
+  const max = spec.max ?? 0
+  const step = spec.step ?? 1
+  for (let candidate = min; candidate <= max; candidate += step) {
+    if (candidate !== spec.default) return candidate
+  }
+  return spec.default
+}
 
 async function evaluate(client, sessionId, expression) {
   const result = await client.send(
@@ -1472,11 +1579,134 @@ async function main() {
       `row=${JSON.stringify(paletteInjectRow)}`,
     )
 
+    // 插件配置母版（M5-13）：四类控件由清单 kind 决定，写值走同一条 plugins/settings/set。
+    // 期望全部派生：行的 key/kind、探针值、锁定态都与清单对齐，加一个配置项不该改断言。
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    // 每种 kind 各取第一个声明它的配置项，这样四种控件都有真机证据，
+    // 又不把断言绑死在某一个插件上。
+    const probeCases = []
+    for (const plugin of PLUGIN_REGISTRY) {
+      for (const spec of plugin.settings ?? []) {
+        if (!probeCases.some((item) => item.spec.kind === spec.kind)) {
+          probeCases.push({ plugin, spec })
+        }
+      }
+    }
+
+    const firstProbe = probeCases[0]
+    const lockedPlugin = firstProbe?.plugin
+    const lockedSpecs = lockedPlugin?.settings ?? []
+
+    // ① 未安装：配置行照常显示（值 = 默认值），但整段锁定。
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(lockedPlugin?.id ?? ''))
+    await sleep(300)
+    const lockedRows = await run(marketPage.sessionId, READ_SETTING_ROWS)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    record(
+      '配置母版：未安装时行数与清单一致、值取默认、整段只读',
+      lockedRows.rows.length === lockedSpecs.length &&
+        lockedRows.rows.every(
+          (row, index) =>
+            row.key === lockedSpecs[index].key &&
+            row.kind === lockedSpecs[index].kind &&
+            String(row.value) === String(lockedSpecs[index].default) &&
+            row.disabled === true,
+        ) &&
+        lockedRows.locked === true,
+      `rows=${JSON.stringify(lockedRows.rows)} locked=${lockedRows.locked}`,
+    )
+
+    // ② 无配置项的插件：详情里不该出现配置段（母版不是每张详情都套一层空壳）。
+    const plainPlugin = PLUGIN_REGISTRY.find(
+      (plugin) => (plugin.settings ?? []).length === 0 && (plugin.capabilities?.length ?? 0) > 0,
+    )
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(plainPlugin?.id ?? ''))
+    await sleep(300)
+    const plainRows = await run(marketPage.sessionId, READ_SETTING_ROWS)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    record(
+      '配置母版：没有声明 settings 的插件不出现配置段',
+      plainPlugin !== undefined && plainRows.rows.length === 0 && plainRows.locked === false,
+      `plugin=${plainPlugin?.id} rows=${plainRows.rows.length} locked=${plainRows.locked}`,
+    )
+
+    // ③ 逐个 kind 写值：启用后解锁 → 改值 → 存储与视图同时变。
+    for (const { plugin } of probeCases) {
+      await run(marketPage.sessionId, SEND_PLUGIN_ACTION(plugin.id, 'install'))
+    }
+    await sleep(400)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+
+    const settingWrites = []
+
+    for (const { plugin, spec } of probeCases) {
+      const probe = probeValueOf(spec)
+
+      await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(plugin.id))
+      await sleep(250)
+      const before = await run(marketPage.sessionId, READ_SETTING_ROWS)
+      await run(marketPage.sessionId, SET_SETTING(spec.key, probe))
+      await sleep(350)
+      const after = await run(marketPage.sessionId, READ_SETTING_ROWS)
+      const stored = await run(marketPage.sessionId, READ_PLUGIN_SETTINGS)
+      await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+      const beforeRow = before.rows.find((row) => row.key === spec.key)
+      const afterRow = after.rows.find((row) => row.key === spec.key)
+
+      settingWrites.push({
+        plugin: plugin.id,
+        kind: spec.kind,
+        key: spec.key,
+        probe,
+        unlocked: after.locked === false && afterRow?.disabled === false,
+        viewChanged:
+          String(afterRow?.value) === String(probe) && String(beforeRow?.value) !== String(probe),
+        storedValue: stored?.values?.[plugin.id]?.[spec.key] ?? null,
+      })
+    }
+
+    record(
+      '配置母版：启用后四类控件都能写，值与存储同步',
+      settingWrites.length === probeCases.length &&
+        probeCases.length > 0 &&
+        settingWrites.every(
+          (item) =>
+            item.unlocked && item.viewChanged && String(item.storedValue) === String(item.probe),
+        ),
+      JSON.stringify(settingWrites),
+    )
+
+    // ④ 停用不清配置：值留着，但整段回到只读——「配置跟着插件状态走，不跟着值走」。
+    const retained = settingWrites[0]
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(retained?.plugin ?? '', 'disable'))
+    await sleep(400)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(retained?.plugin ?? ''))
+    await sleep(300)
+    const disabledRows = await run(marketPage.sessionId, READ_SETTING_ROWS)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    const retainedRow = disabledRows.rows.find((row) => row.key === retained?.key)
+
+    record(
+      '配置母版：停用后值保留、整段回到只读',
+      disabledRows.locked === true &&
+        retainedRow?.disabled === true &&
+        String(retainedRow?.value) === String(retained?.probe),
+      `locked=${disabledRows.locked} row=${JSON.stringify(retainedRow)} probe=${JSON.stringify(retained?.probe)}`,
+    )
+
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 
     await run(
       marketPage.sessionId,
-      `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_STORAGE_CANDIDATES)}); return true })()`,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify([...PLUGIN_STORAGE_CANDIDATES, ...PLUGIN_SETTINGS_STORAGE_CANDIDATES])}); return true })()`,
     )
 
     // 新标签页（chrome_url_overrides.newtab → newtab.html）：菜单栏 + 小组件 + 程序坞 + 聚焦 / 启动台

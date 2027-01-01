@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import type { PluginCapability, PluginView } from '@/core/plugins'
 import { isUpdateAvailable } from '@/core/plugins'
+import type { PluginSettingValue } from '@/core/plugin-settings'
+import PluginSettings from '@/components/PluginSettings.vue'
 import { usePlugins } from '@/composables/usePlugins'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
@@ -27,6 +29,7 @@ const {
   open,
   close,
   apply,
+  setSetting,
   primaryActionOf,
   canUninstall,
   canUpdate,
@@ -189,6 +192,21 @@ function permissionLabel(permission: string): string {
 
 function versionOf(view: PluginView): string {
   return `v${view.version}`
+}
+
+/** 配置段只有在插件启用时才可写：未安装与已停用一律只读（值仍可见）。 */
+function settingsEditable(view: PluginView): boolean {
+  return view.state === 'enabled'
+}
+
+function changeSetting(key: string, value: PluginSettingValue): void {
+  const view = selected.value
+
+  if (!view || !settingsEditable(view) || busyId.value !== null) {
+    return
+  }
+
+  void setSetting(view, key, value)
 }
 </script>
 
@@ -504,6 +522,15 @@ function versionOf(view: PluginView): string {
               <span class="market__detail-api-meta">{{ copy.market.badgeDisabled }}</span>
             </li>
           </ul>
+        </section>
+
+        <section v-if="selected.settings.length > 0" class="market__detail-block">
+          <h3 class="market__detail-block-title">{{ copy.market.detail.settings }}</h3>
+          <PluginSettings
+            :settings="selected.settings"
+            :locked="!settingsEditable(selected)"
+            @change="changeSetting"
+          />
         </section>
 
         <footer class="market__detail-actions">
