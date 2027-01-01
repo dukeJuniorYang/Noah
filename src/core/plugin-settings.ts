@@ -61,6 +61,48 @@ export interface PluginSettingView extends PluginSettingSpec {
   readonly value: PluginSettingValue
 }
 
+/**
+ * 入参模板占位：`{<配置键>}`。
+ *
+ * 这是「配置真的有用」的唯一通道（M5-15）：消费方可以在自己 `consumes[].input` 里写占位，
+ * 宿主执行服务前用**该消费方自己的**配置值替换，于是改配置就等于改行为，而不是只改一个
+ * 存起来没人读的数字。
+ *
+ * 键的字符集与 `PLUGIN_SETTING_KEY_PATTERN` 完全一致——占位里的东西必须能是一个配置键，
+ * 否则它只是文案里的花括号，不该被当成配置引用（见 `settingKeysInTemplate`）。
+ */
+export const PLUGIN_SETTING_PLACEHOLDER_PATTERN = /\{([a-z0-9]+(?:-[a-z0-9]+)*)\}/g
+
+/** 模板里出现的配置键，按首次出现顺序去重（同一项写两次不该展开成两个键）。 */
+export function settingKeysInTemplate(template: string): string[] {
+  const keys: string[] = []
+
+  for (const match of template.matchAll(PLUGIN_SETTING_PLACEHOLDER_PATTERN)) {
+    const key = match[1] ?? ''
+
+    if (key.length > 0 && !keys.includes(key)) {
+      keys.push(key)
+    }
+  }
+
+  return keys
+}
+
+/**
+ * 模板里引用了却没声明的配置键。
+ *
+ * 清单级校验用它（构建期炸），运行期展开也用它（防御「清单换了、存储还是旧的」），
+ * 两处同一判据，不各写一份正则。
+ */
+export function missingTemplateKeys(
+  template: string,
+  specs: readonly PluginSettingSpec[],
+): string[] {
+  const declared = new Set(specs.map((spec) => spec.key))
+
+  return settingKeysInTemplate(template).filter((key) => !declared.has(key))
+}
+
 /** 存储键版本；首版无升级路径，日后加字段时递增并补迁移。 */
 export const PLUGIN_SETTINGS_STORE_VERSION = 1
 

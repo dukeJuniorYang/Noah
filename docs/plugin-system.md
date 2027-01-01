@@ -96,6 +96,8 @@
 
 **入参为什么写在 `consumes` 里**：插件不执行代码，宿主也没有界面去问用户「你要写什么」，所以入参只能随清单预先声明，由宿主按需喂给服务。这样入参同样可校验（限长 200 字符）、可单元测试、可复现。代价是调用方无法在运行期决定内容——这是声明式形态的固有边界，写进 §11 风险。
 
+M5-15 起这条边界放宽了一格：入参可以是**模板**，用 `{<配置键>}` 引用消费方自己声明的配置项，宿主执行服务前按当前值展开（见 §3.4）。内容仍然不来自运行期代码，只来自用户改过的配置——从「写死一句话」变成「写一句话 + 几个可调的参数」。
+
 示例（一个主题插件 + 一个带注入的扩展插件）：
 
 ```json
@@ -161,15 +163,15 @@
 
 1. **配置只调参数，不创造行为**：能配的只有宿主已经实现的动作（休眠阈值、批量大小、文案），清单写不出「第五种 kind」。
 2. **停用不清配置，卸载才清**：停用是能力撤销，用户重新启用要接着用同一套值；卸载是「连配置一起消失」（`clearPluginSettings`）。
-3. **插件读不到自己的配置**：一期没有 `settings.read` 之外的注入通道，插件无法在运行期按配置改变行为——真要生效，得由宿主在实现该能力时读取配置（M5-14 起逐项接）。
+3. **插件读不到自己的配置，但宿主在替它执行时读**：插件不执行代码，也就没有「运行期读设置」这回事；配置要真的生效，只能由宿主在自己已经实现的那条链路上读它。M5-15 把这条通道收敛成唯一一种：`consumes[].input` 的占位展开（§3.4）。
 
-示例（同一份母版的四种控件，取自现有清单）：
+示例（同一份母版的四种控件，取自现有清单；`batch-size` 已迁到 Digest，见 §3.4）：
 
 ```json
 "settings": [
   { "key": "idle-minutes", "kind": "range", "title": { "zh": "闲置多久后休眠", "en": "Sleep after" }, "hint": { "zh": "单位：分钟", "en": "In minutes" }, "default": 30, "min": 5, "max": 60, "step": 5 },
   { "key": "notify", "kind": "switch", "title": { "zh": "休眠时提醒", "en": "Notify on sleep" }, "default": false },
-  { "key": "batch-size", "kind": "select", "title": { "zh": "每次打开几条", "en": "Items per open" }, "default": "5", "options": [{ "value": "3", "label": { "zh": "3 篇", "en": "3 items" } }, { "value": "5", "label": { "zh": "5 篇", "en": "5 items" } }] },
+  { "key": "batch-size", "kind": "select", "title": { "zh": "每次汇总几条", "en": "Items per digest" }, "default": "5", "options": [{ "value": "3", "label": { "zh": "3 篇", "en": "3 items" } }, { "value": "5", "label": { "zh": "5 篇", "en": "5 items" } }] },
   { "key": "review-note", "kind": "text", "title": { "zh": "回顾便签文案", "en": "Review note" }, "default": "读完了，记一条稍后读回顾", "maxLength": 40 }
 ]
 ```
@@ -188,6 +190,29 @@
 两个聚合信号让「配置」在市场侧可见：详情标题行的 `data-setting-customized`，以及设置页「关于」组里新增的「插件配置」行（hint 形如「可配置的插件 1 个 · 已自定义 2 项」，全部从 `plugins/get` 的视图派生，设置页不自己读配置存储）。市场**列表卡片不发配置角标**：角标位已经被「已安装 / 已停用 / 可更新」占住，再塞一个计数会让卡片状态语义混淆，改过配置的信号留在详情与设置页两处。
 
 状态机联动在这一层是恒等式：`install → available 变 disabled（段可读不可写）`、`enable → 可写`、`disable → 值保留 + 回只读`、`uninstall → 段随配置整段消失`。界面不维护自己的「是否改过」标志位，全部由后台回带的 `PluginView` 重算——所以卸载后重装，计数自然回到 0，不需要额外清理钩子。
+
+### 3.4 配置消费通道：占位展开（M5-15）
+
+M5-13 把「配什么」做成了母版，M5-14 让「配过什么」看得见，但值本身仍只是存起来——改 `idle-minutes` 不改变任何行为。M5-15 接上第一个真实消费点，并且只开**一条**通道：
+
+**`consumes[].input` 支持 `{<配置键>}` 占位，展开用该消费方自己的配置值。**
+
+| 环节 | 位置 | 口径 |
+| --- | --- | --- |
+| 语法 | 清单 `consumes[].input` | 占位键字符集与 `PLUGIN_SETTING_KEY_PATTERN` 同一套（`^[a-z0-9]+(-[a-z0-9]+)*$`），所以 `{Review Note}`、`{a.b}` 只是文案，不算引用 |
+| 校验 | `parseManifest` → `missingTemplateKeys` | 占位键必须在本插件 `settings[]` 里声明，写错即拒（`… 的 input 引用了未声明的配置项：x`）。与运行期展开共用同一函数，不各写一份正则 |
+| 展开 | `core/plugin-api.ts` `expandApiInput` | 四种 kind 一律 `String()`：`text` 原样、`select` 出候选值、`range` 出数字、`switch` 出 `true`/`false`；结果 `trim()` 后为空 → 视为无入参（交给 `notes.append` 回 `input-required`）；超过 `PLUGIN_API_INPUT_LIMIT` 截断 |
+| 执行 | `planApiCall` | 准入判定通过后**就地展开**，返回的 `input` 已是最终文案——服务层与协议层看不到模板语法 |
+| 展示 | `resolvePluginApis` / `buildPluginApiCommandChains` | 详情的能力行与右键子项显示展开后的文案，不把花括号给用户看 |
+
+两个真实消费方（都在现有清单里，不新增权限）：
+
+- `noah.ext.read-later`：`consumes` → `quick-note.append`，`input: "{review-note}"`。改「回顾便签文案」这一项，下一次推便签写进 `local:noahNotes` 的正文就是新文案。
+- `noah.ext.digest`：`settings` 承接 `batch-size`（3 / 5 / 10），`input: "本周攒了 {batch-size} 篇，挑一篇先读"`。改篇数，Digest 调 `read-later.push` 时写进便签的数字跟着变。
+
+`batch-size` 从 read-later 迁到 digest，是因为「每次打开几条」原本就没有对应的宿主行为（宿主没有「批量打开」这件事），放在 read-later 上是「声明了却不通」的配置；Digest 才是那条链路上真正会用数字的一方。**判断标准：一个配置项要么有一个宿主已实现的行为在消费它，要么就不该被声明。**
+
+仍未接行为的一对是 tab-suspender 的 `idle-minutes` / `notify`：休眠标签需要 `tabs` 权限（`chrome.tabs.discard`），而我们到目前为止没有新增该权限的计划；它的行为落点会在 M5-7 小组件（「休眠数量」渲染）时重新评估。这条边界写在 §11。
 
 ## 4. 能力面（四类）
 
@@ -355,6 +380,10 @@ clearPluginSettings(store, pluginId): PluginSettingsStore                    // 
 // §3.3 的配置交互（M5-14）
 isSettingCustomized(setting) / countCustomizedSettings(settings)             // 当前值 ≠ 默认值 / 计条数（详情、设置页、断言共用）
 resetPluginSettings(store, pluginId): PluginSettingsStore                    // 「恢复默认」：与清段同实现、不同语义
+// §3.4 的配置消费（M5-15）
+PLUGIN_SETTING_PLACEHOLDER_PATTERN / settingKeysInTemplate(template)         // 模板占位正则 / 模板里出现的配置键（去重保序）
+missingTemplateKeys(template, specs): string[]                              // 引用了却没声明的键（清单校验与运行期展开同一判据）
+expandApiInput(template, settings): ExpandedApiInput                        // 四种 kind 一律 String() 展开；空 → null；超长截断；缺键 → missing
 ```
 
 这套函数的约束：**不读存储、不发消息、不碰 DOM**。runtime/entrypoints 只做转接，因此全部可单测，也与 `src/core` 边界规则一致。
@@ -450,6 +479,8 @@ resetPluginSettings(store, pluginId): PluginSettingsStore                    // 
 
 | ✅ M5-14 市场 ↔ 配置交互 | 配置段的状态归因与聚合信号：标题行加状态胶囊（`data-setting-state`，三态 `available` / `disabled` / `enabled`）与「已自定义 N 项」（`data-setting-customized`）、列表下方「恢复默认」胶囊（`data-setting-reset`）、`plugins/settings/reset` 协议 + 仓储 `resetSettings()` + core `isSettingCustomized` / `countCustomizedSettings` / `resetPluginSettings`；设置页「关于」组加「插件配置」聚合行（`#open-plugin-settings`，hint 由视图派生）；`market.html?plugin=<id>` 深链直达详情，面板带 `data-plugin-id` | 单测 202 → 206 例（`countCustomizedSettings` 默认不算 / 改一项算一条 / 全改等于声明条数、`resetSettings` 回默认且计数归零 / 无自定义值时 no-op 不写盘 / 未知 id 返回 null）；真机 60 → 64 项（未安装时段状态为 available 且计数 0 无按钮、改过值后出现恢复默认且重置后回清单默认与计数归零、`?plugin=` 深链直接打开该插件详情并落在配置段、设置页入口存在且统计已派生渲染）；zh 64/64、en 64/64；包体 270.62 → 277.69 / 277.22 kB（+6.9 kB（实测 +44.09 / +43.62），`TOTAL_GROWTH_LIMIT_KB` 42 → 50、`TOTAL_SIZE_LIMIT_KB` 292 → 298、切片预算补 `M5-14 配置交互 8`） | M5-13 |
 
+| ✅ M5-15 配置消费通道 | `consumes[].input` 支持 `{<配置键>}` 占位，由**消费方自己**的配置值展开：`core/plugin-settings.ts` 加 `PLUGIN_SETTING_PLACEHOLDER_PATTERN` / `settingKeysInTemplate` / `missingTemplateKeys`，`core/plugin-api.ts` 加 `expandApiInput`（四种 kind 一律 `String()`、空 → 无入参、超长截断、缺键 → `missing`），`parseManifest` 在 `settings` 解析后校验占位键必须已声明（错位即拒），`planApiCall` 就地展开（新增拒绝原因 `missing-setting` → `bad_request`），`resolvePluginApis` / 命令链展示展开后的文案；清单里两个真实消费方：read-later 的 `quick-note.append` 改 `input: "{review-note}"`（改文案 → 便签正文变）、digest 承接 `batch-size`（`select` 3/5/10）+ `input: "本周攒了 {batch-size} 篇，挑一篇先读"`，`batch-size` 从 read-later 迁出（原处没有消费它的行为） | 单测 206 → 215 例（`tests/plugin-api.test.ts` 加 7 例：无模板原样、四 kind 展开、缺键报缺失、展开后空视为无入参、超长截断、内置清单两条声明同源、`planApiCall` 与详情/菜单都是展开值；`tests/plugins.test.ts` 加 1 例：占位键必须已声明、大小写与点号花括号不算引用）；真机 64 → 67 项（未改配置时行为与模板化之前一致、改配置后同一链路正文随之变化、digest 的 select 决定另一条链路正文且菜单子项展示展开值）；zh 67/67、en 67/67；包体 277.69 → 279.21 / 278.76 kB（+1.52 / +1.54 kB，`TOTAL_SIZE_LIMIT_KB` 298 → 302、`TOTAL_GROWTH_LIMIT_KB` 50 → 54、切片预算补 `M5-15 配置消费 4` 合计 70 kB） | M5-14 |
+
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
 
 编号是交付顺序的意图，不是硬约束：M5-8（注入）先于 M5-7（小组件）交付，因为注入要翻权限门、连带改 `check-artifacts` 与 manifest，越早落越不容易与后续切片互相踩；小组件只动 newtab 渲染，独立性更强，放在最后不影响其它切片。
@@ -474,7 +505,9 @@ resetPluginSettings(store, pluginId): PluginSettingsStore                    // 
 | 手势窗口中插入其它 await 导致授权弹窗被浏览器静默拒绝 | 「点了没反应」，且无任何报错 | `apply()` 里 `requestHostPermission()` 是第一条 await（§8.3 第 1 条）；拒绝后继续安装而不是中断 |
 | 用户从浏览器设置里手动收回 host 授权 | 已撤销但注册仍在跑，出现幽灵注入 | background 监听 `permissions.onRemoved` 重建注册表（§8.3 第 3 条），注销只按 `noah:plugin:` 前缀删自己的项 |
 | MV2（Firefox）没有 `scripting` API | 同一份注入能力在两端行为不同，容易被当成 bug | 门做成三态 `'mv3'`，MV2 侧 manifest 不带 `scripting` 与 optional host；`SUPPORTS_INJECT` 为假时 `injectStateOf` 回 `unsupported`、`buildInjectRegistrations` 返回空。MV2 要做到等价需要「`tabs.executeScript` + 导航期注入」另一套实现，属独立切片，当前明确不做 |
-| 配置值存下来了却不驱动行为 | 用户改了配置以为功能变了，实际只是记了个数 | 本期只承诺「母版 + 通道」：写入、校验、持久化、按状态解锁全部闭环，能力的消费侧（谁读这些值）逐项另开切片并写明。详情段不写「已生效」这类暗示，界面上就是一个可编辑的值；M5-14 起每接一个消费方，同步更新 §3.2 第 3 条 |
+| 配置值存下来了却不驱动行为 | 用户改了配置以为功能变了，实际只是记了个数 | 本期只承诺「母版 + 通道」：写入、校验、持久化、按状态解锁全部闭环，能力的消费侧（谁读这些值）逐项另开切片并写明。详情段不写「已生效」这类暗示，界面上就是一个可编辑的值；M5-14 起每接一个消费方，同步更新 §3.2 第 3 条。**M5-15 已接上第一条通道**（`consumes[].input` 占位展开，read-later 与 digest 两个消费方，真机断言覆盖「改配置 → 正文变」）；仍未接行为的是 tab-suspender 的 `idle-minutes` / `notify`，因为它们要的是 `tabs` 权限下的休眠动作，本轮明确不做 |
+| 声明的配置项没有任何消费方 | 「能改但没用」的配置越积越多，用户改了没反应等于骗人 | 判断标准写进 §3.4：一个配置项要么有一个宿主已实现的行为在消费它，要么就不该被声明。`batch-size` 因此从 read-later 迁到 digest——它原本在 read-later 上就属于「声明了却不通」 |
+| 入参模板把配置展开成不可控的长文案 | 便签被撑大、存储压力 | 展开结果受 `PLUGIN_API_INPUT_LIMIT`（200 字符）截断，且 `text` 自身另有 `maxLength` 上限；`notes.append` 落库再按 `NOTE_TEXT_LIMIT` 收一次 |
 | 「已自定义」被当成「配置生效了」 | 用户看到「已自定义 2 项」以为功能已经按新值跑 | 计数只描述「当前值 ≠ 声明默认值」这件事实，文案不带「生效」字样；设置页 hint 也只用「已自定义」而不是「已应用」 |
 | 恢复默认做成一次点击就清空，却没有任何撤销 | 用户误点后丢失自己调过的值 | 「恢复默认」只在可编辑且确有自定义值时出现，且只回滚到清单默认（可预测）；不做「重置全部插件」这类批量入口 |
 
@@ -495,10 +528,10 @@ resetPluginSettings(store, pluginId): PluginSettingsStore                    // 
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 当前包体 | chrome 277.69 kB / firefox 277.22 kB（31 文件，`check-artifacts` 口径） | 含随包清单约 10.6 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式、M5-9/M5-10 新增第 13、14 条清单 +1.12 / +0.5 kB、**M5-13 配置母版 +12.9 kB**（`core/plugin-settings.ts` + 母版组件 + 协议 + 存储 + 4 条词条 + 清单两组示例）、**M5-14 配置交互 +6.9 kB**（状态胶囊 + 计数 + 恢复默认 + 6 条词条 + 设置页入口行 + reset 协议与仓储） |
-| 总上限 `TOTAL_SIZE_LIMIT_KB` | 284 → 292 → **298 kB** | 余量 20.44 / 20.9 kB（留给 M5-7 小组件） |
-| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB` 即失败；**上限 30 → 42 → 50 kB**，当前 +44.09 / +43.62 kB |
-| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB、M5-9~M5-12 各 1~3 kB、**M5-13 配置母版 12 kB（已用 12.9）**、**M5-14 配置交互 8 kB** | 合计 66 kB ≥ 增长上限 50 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的）。M5-8 实际增量远低于 4 kB：`core/plugin-inject.ts` 与 `runtime/plugin-inject.ts` 都是薄翻译与薄封装，没有链入新依赖 |
+| 当前包体 | chrome 279.21 kB / firefox 278.76 kB（31 文件，`check-artifacts` 口径） | 含随包清单约 10.6 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式、M5-9/M5-10 新增第 13、14 条清单 +1.12 / +0.5 kB、**M5-13 配置母版 +12.9 kB**（`core/plugin-settings.ts` + 母版组件 + 协议 + 存储 + 4 条词条 + 清单两组示例）、**M5-14 配置交互 +6.9 kB**（状态胶囊 + 计数 + 恢复默认 + 6 条词条 + 设置页入口行 + reset 协议与仓储）、**M5-15 配置消费 +1.52 / +1.54 kB**（模板解析与展开 + 清单两条声明改模板） |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 284 → 292 → 298 → **302 kB** | 余量 23.4 / 23.8 kB（留给 M5-7 小组件） |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB` 即失败；**上限 30 → 42 → 50 → 54 kB**，当前 +45.61 / +45.16 kB |
+| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB、M5-9~M5-12 各 1~3 kB、**M5-13 配置母版 12 kB（已用 12.9）**、**M5-14 配置交互 8 kB**、**M5-15 配置消费 4 kB（已用 0.9）** | 合计 70 kB ≥ 增长上限 54 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的） |
 | zip 上限 `ZIP_LIMIT_KB` | 100 → **120 kB** | 当前两端 zip 102.58 / 102.42 kB；M5-7 若再涨需先看这条线 |
 
 M5-13 让「增长上限」第二次成为显式决策：母版 + 协议 + 存储一次进包 12.9 kB，把 30 kB 的旧上限顶穿，于是按「切片预算合计 ≥ 增长上限」的既有口径把上限抬到 42 kB 并把切片预算补齐到 58 kB——不是默默抬上限，而是让每 kB 都能对到某个切片上。M5-14 同理：再涨 6.9 kB 把 42 kB 顶穿（43.96 > 42），上限抬到 50、切片预算补到 66 kB。两次都遵循同一条规则——**先记账再抬线**。

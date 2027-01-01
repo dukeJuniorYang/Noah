@@ -144,6 +144,12 @@ export default defineBackground(() => {
               return errorResponse('forbidden', `${message.consumerId} 未声明调用 ${message.api}`)
             case 'not-service':
               return errorResponse('forbidden', `${message.api} 不是服务端点，请走 plugins/action`)
+            case 'missing-setting':
+              // 清单校验已经拦过一次；能走到这里说明运行时清单与存储不同源，必须报错而不是发半截文案。
+              return errorResponse(
+                'bad_request',
+                `${message.consumerId} 对 ${message.api} 的入参模板引用了未声明的配置项`,
+              )
             case 'provider-disabled':
               return errorResponse('provider_disabled', `${message.api} 的提供方当前停用`)
             default:
