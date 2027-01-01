@@ -128,5 +128,21 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
 | Privacy practices → 权限用途 | `privacy.md` 第三节的表 |
 | Privacy policy URL | 本仓库 `docs/store/privacy.md` 的公开地址 |
+| Firefox → Sources（必要时） | 第五节：`noah-0.1.1-sources.zip` |
 
 > 提交动作（`wxt submit`）仍是「明确不做」：材料齐备只到「可提审」，真正上传由人工在控制台完成。
+
+## 五、上传物与 Firefox sources 口径
+
+`npm run zip` / `npm run zip:firefox` 产出三个 zip（版本号随 `package.json` 走）：
+
+| 文件 | 用途 | 体积（0.1.1） |
+| --- | --- | --- |
+| `noah-0.1.1-chrome.zip` | Chrome Web Store / Edge Add-ons（MV3） | 120.04 kB |
+| `noah-0.1.1-firefox.zip` | Firefox AMO（MV2） | 119.89 kB |
+| `noah-0.1.1-sources.zip` | 仅 AMO 审核按需上传 | 约 524 kB |
+
+两点必须写清楚，避免审核或复核时误判：
+
+- **sources.zip 不含商店截图**：`wxt.config.ts` 用 `zip.excludeSources: ['docs/store/screenshots']` 排掉了第三节那 8 张 PNG——它们是**提审材料**、不参与构建，留在里面会让 sources 从 0.5 MB 涨到 6.1 MB。审核若问「截图从哪来」，答：由 `scripts/capture-store-shots.mjs`（`--demo`）在本仓库真实界面上拍得，参数与画面见第三节，可原样复现。
+- **sources.zip 仍含全部可重建源码**：`src/` 源码树、`package.json` / `package-lock.json`、`tsconfig` / `vitest` / `wxt.config.ts`、`scripts/`、`public/`、`docs/`（除截图）；不含 `.env`、`node_modules`、`.git`、`.output`、`.wxt`（由 `check:artifacts` 逐条断言）。
