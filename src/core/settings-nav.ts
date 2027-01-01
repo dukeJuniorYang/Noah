@@ -1,17 +1,30 @@
+import { injectStateOf } from './plugin-inject'
 import { countCustomizedSettings } from './plugin-settings'
-import { PLUGIN_ID_PATTERN, type LocalizedText, type PluginTone, type PluginView } from './plugins'
+import {
+  isUpdateAvailable,
+  PLUGIN_ID_PATTERN,
+  type LocalizedText,
+  type PluginAction,
+  type PluginState,
+  type PluginTone,
+  type PluginView,
+} from './plugins'
 
 /**
- * 设置中心的导航模型（M6-0）。
+ * 设置中心的模型（M6-0 导航 → M6-1 插件管理面）。
  *
  * 设置页从「单列四张卡」改成「左导航 + 右面板」之后，谁该出现在左栏、点哪一项显示什么、
- * 刷新后停在哪一项，都必须是可测的纯函数而不是散在组件里的 `if`——所以这一层只做三件事：
+ * 刷新后停在哪一项、以及**这一项能对它做什么**，都必须是可测的纯函数而不是散在组件里的 `if`：
  *
- * 1. **建导航**：项目自身的固定分区 + 每个**已启用**的插件（停用与未安装不进左栏）。
+ * 1. **建导航**：项目自身的固定分区 + 每个**已安装**的插件（已启用在前、已停用沉底）。
+ *    未安装的插件不进左栏——它还没有配置与生命周期，装它仍然是市场的事。
  * 2. **过滤**：搜索词按当前语言匹配分区名与插件名（插件 id 也参与匹配，方便按 id 找）。
  * 3. **定位**：`#section=<id>` / `#plugin=<pluginId>` 与目标互转，以及键盘上下移动的次序。
+ * 4. **动作面**：`pluginManagementOf()` 给出这个插件此刻的主按钮、次要开关、能否卸载、
+ *    能否发起 host 授权；`settingsNavBadgeOf()` 给出左栏那一枚小字（可更新 / 待授权 /
+ *    已停用 / 已自定义 N）。
  *
- * 它不碰 i18n（分区标题由调用方传双语进来，按 `locale` 选一侧）、不碰存储、不碰 DOM。
+ * 它不碰 i18n（文字由调用方按 `locale` 选一侧、组件按 `copy` 取词）、不碰存储、不碰 DOM。
  */
 
 /** 项目自身的固定分区；顺序即左栏顺序，新增分区要同时补文案与面板。 */
@@ -26,6 +39,18 @@ export interface SettingsSectionSource {
   readonly title: LocalizedText
 }
 
+/**
+ * 注入能力的判定输入：授权集合来自 `permissions.getAll()`，`supportsInject` 是目标能力探测。
+ *
+ * 之所以由调用方传进来而不是 core 自己读，是因为「已授哪些 origin」只在页面侧拿得到，
+ * core 必须保持零 I/O；这一份传进来的快照同时喂给左栏徽章与右面板的授权按钮，
+ * 两处因此不可能各判一套。
+ */
+export interface SettingsInjectContext {
+  readonly grantedOrigins: readonly string[]
+  readonly supportsInject: boolean
+}
+
 interface SettingsNavEntryBase {
   /** 左栏项的唯一 id：分区用分区名，插件用插件 id，两者不会撞（插件 id 必带点）。 */
   readonly id: string
@@ -37,14 +62,25 @@ export interface SettingsSectionEntry extends SettingsNavEntryBase {
   readonly section: SettingsSectionId
 }
 
+/**
+ * 插件项：只收已安装（`enabled` / `disabled`），所以 `state` 不可能是 `available`。
+ *
+ * `update` 与 `pendingAuth` 是**派生事实**而非界面状态：前者来自清单版本与记录版本比较，
+ * 后者来自 inject 能力 + 授权集合。组件不自己算，徽章、面板胶囊与真机断言都读同一份。
+ */
 export interface SettingsPluginEntry extends SettingsNavEntryBase {
   readonly kind: 'plugin'
   readonly tone: PluginTone
   readonly mark: string
-  /** 已自定义条数（`value !== default`），左栏据此显示「已自定义 N 项」小字。 */
+  readonly state: Exclude<PluginState, 'available'>
+  /** 已自定义条数（`value !== default`）。 */
   readonly customized: number
   /** 声明了几条配置；为 0 时右面板显示「没有可配置项」。 */
   readonly settingCount: number
+  /** 装着的版本低于清单版本。 */
+  readonly update: boolean
+  /** 已启用、声明了 inject、但 host 授权没授全——能力挂起，等用户点授权。 */
+  readonly pendingAuth: boolean
 }
 
 export type SettingsNavEntry = SettingsSectionEntry | SettingsPluginEntry
@@ -130,18 +166,88 @@ export function settingsSectionTone(id: SettingsSectionId): PluginTone {
   }
 }
 
+/** 左栏那一枚小字：只有四种，优先级见 `settingsNavBadgeOf`。 */
+export type SettingsNavBadgeKind = 'update' | 'pending' | 'disabled' | 'customized'
+
+export interface SettingsNavBadge {
+  readonly kind: SettingsNavBadgeKind
+  /** 仅 `customized` 有值（改过的配置条数）。 */
+  readonly count: number
+}
+
+/**
+ * 插件项徽章：**一个位置只放最高优先的一条信息**。
+ *
+ * 优先级 `可更新 > 待授权 > 已停用 > 已自定义 N`，理由是「现在该做事」压过「已经做了什么」：
+ * 有新版就该更新，授权没到位能力就没生效，停用是当前状态，自定义数才是补充说明。
+ * 停用项的「已自定义」不再显示（值保留是既定行为，写进面板而不占左栏）。
+ */
+export function settingsNavBadgeOf(entry: SettingsNavEntry): SettingsNavBadge | null {
+  if (entry.kind !== 'plugin') {
+    return null
+  }
+
+  if (entry.update) {
+    return { kind: 'update', count: 0 }
+  }
+
+  if (entry.pendingAuth) {
+    return { kind: 'pending', count: 0 }
+  }
+
+  if (entry.state === 'disabled') {
+    return { kind: 'disabled', count: 0 }
+  }
+
+  return entry.customized > 0 ? { kind: 'customized', count: entry.customized } : null
+}
+
+/**
+ * 右面板的动作面：**同一时刻只有一个主按钮**。
+ *
+ * 规则与市场详情同源（`isUpdateAvailable` 优先于启停）：能更新就先更新，否则启用的给「停用」、
+ * 停用的给「启用」。被更新占走时启停退成次要按钮，`toggle` 才非空——界面不需要自己判
+ * 「现在是不是显示两个按钮」。
+ */
+export interface PluginManagementPlan {
+  readonly primary: PluginAction
+  readonly toggle: PluginAction | null
+  readonly canUninstall: boolean
+  readonly canAuthorize: boolean
+}
+
+export function pluginManagementOf(
+  view: PluginView,
+  inject?: SettingsInjectContext,
+): PluginManagementPlan {
+  const toggle: PluginAction = view.state === 'enabled' ? 'disable' : 'enable'
+  const primary: PluginAction = isUpdateAvailable(view) ? 'update' : toggle
+
+  return {
+    primary,
+    toggle: primary === 'update' ? toggle : null,
+    canUninstall: view.state !== 'available',
+    // 授权只在「已启用 + 声明 inject + 还没授全」时有意义；未授权时能力挂起（见 plugin-system §4.1）
+    canAuthorize:
+      view.state === 'enabled' &&
+      inject !== undefined &&
+      injectStateOf(view, inject.grantedOrigins, inject.supportsInject) === 'pending',
+  }
+}
+
 /**
  * 建导航。
  *
- * 插件只取 `state === 'enabled'`：设置中心管的是「正在生效的东西怎么配」，
- * 装好没启用、已停用的插件仍然在市场里管（那份入口不动）。顺序沿用清单顺序，
- * 不按自定义数或字母重排——左栏顺序要稳定，否则每次改配置条目就跳位。
+ * 插件收 `state !== 'available'`：设置中心管的是「装进来的插件怎么配、怎么启停、怎么卸」，
+ * 没装的仍然只在市场里（那份入口不动）。排序**先启用、后停用**，组内保持清单顺序：
+ * 正在生效的排在前面，停用的沉底但仍在同一组里，不另开一组（否则每次停用一个就跳一次位）。
  */
 export function buildSettingsNav(input: {
   readonly sections: readonly SettingsSectionSource[]
   readonly plugins: readonly PluginView[]
   readonly locale: SettingsNavLocale
   readonly query?: string
+  readonly inject?: SettingsInjectContext
 }): SettingsNavGroup[] {
   const query = (input.query ?? '').trim().toLowerCase()
   const matches = (text: string): boolean =>
@@ -156,14 +262,29 @@ export function buildSettingsNav(input: {
     }))
     .filter((entry) => matches(entry.title))
 
-  const pluginEntries: SettingsNavEntry[] = input.plugins
-    .filter((plugin) => plugin.state === 'enabled')
+  const installed = input.plugins.filter(
+    (plugin): plugin is PluginView & { state: Exclude<PluginState, 'available'> } =>
+      plugin.state !== 'available',
+  )
+  const ordered = [
+    ...installed.filter((plugin) => plugin.state === 'enabled'),
+    ...installed.filter((plugin) => plugin.state === 'disabled'),
+  ]
+
+  const pluginEntries: SettingsNavEntry[] = ordered
     .map((plugin) => ({
       kind: 'plugin' as const,
       id: plugin.id,
       title: plugin.name,
       tone: plugin.tone,
       mark: plugin.mark,
+      state: plugin.state,
+      update: isUpdateAvailable(plugin),
+      pendingAuth:
+        plugin.state === 'enabled' &&
+        input.inject !== undefined &&
+        injectStateOf(plugin, input.inject.grantedOrigins, input.inject.supportsInject) ===
+          'pending',
       customized: countCustomizedSettings(plugin.settings),
       settingCount: plugin.settings.length,
     }))
@@ -200,8 +321,8 @@ export function isSameTarget(left: SettingsNavTarget, right: SettingsNavTarget):
 /**
  * 当前目标在可用项里还成立吗。
  *
- * 停用或卸载插件后它的导航项会消失，此时必须回落——否则右面板会挂着一个
- * 已经不存在的插件，用户看到的配置也不知道是谁的。
+ * 卸载后它的导航项会消失（`available` 不进左栏），此时必须回落——否则右面板会挂着
+ * 一个已经不存在的插件。停用则仍然成立：项留在左栏并标「已停用」，面板转只读。
  */
 export function resolveVisibleTarget(
   entries: readonly SettingsNavEntry[],

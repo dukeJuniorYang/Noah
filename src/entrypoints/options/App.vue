@@ -11,17 +11,20 @@ import UndoBar from '@/components/UndoBar.vue'
 import { usePlugins } from '@/composables/usePlugins'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
+import { hasInjectCapability } from '@/core/plugin-inject'
 import type { PluginSettingValue } from '@/core/plugin-settings'
-import type { PluginView } from '@/core/plugins'
+import { isUpdateAvailable, type PluginAction, type PluginView } from '@/core/plugins'
 import {
   buildSettingsNav,
   firstTargetOf,
   flattenSettingsNav,
+  pluginManagementOf,
   resolveSettingsHash,
   resolveVisibleTarget,
   sectionTitleOf,
   settingsHashOf,
   settingsSectionTone,
+  type SettingsInjectContext,
   type SettingsNavTarget,
   type SettingsSectionId,
   type SettingsSectionSource,
@@ -32,18 +35,21 @@ import {
   type ThemeMode,
   type UndoSeconds,
 } from '@/core/settings'
+import { SUPPORTS_INJECT } from '@/runtime/plugin-inject'
 import { copy } from '@/utils/copy'
 import { prefersChinese } from '@/utils/locale'
 
 /**
- * 设置中心（M6-0）：左导航 + 右面板，替掉原来「单列四张卡」的布局。
+ * 设置中心（M6-0 导航 → M6-1 完整插件管理面）：左导航 + 右面板。
  *
- * 三条口径写死在这里，别处不再重复判断：
- * 1. **左栏 = 项目分区 + 已启用插件**。停用与未安装的插件不进左栏，它们归市场管；
- *    插件从「启用」变「停用」时它的导航项会消失，所以选中项必须每次都对可见项复核。
+ * 四条口径写死在这里，别处不再重复判断：
+ * 1. **左栏 = 项目分区 + 已安装插件**（已启用在前、已停用沉底）。停用不退出左栏——
+ *    它的配置还在，用户要能就地重新启用；未安装的插件仍归市场（这里没有可管的东西）。
  * 2. **选中即 hash**。`#section=<id>` / `#plugin=<id>` 是唯一的持久化状态，
  *    刷新、分享、从别处深链进来都靠它；界面不另存一份「当前页」。
- * 3. **配置仍走母版**。插件面板只是把 `PluginSettings.vue` 放进卡片里，
+ * 3. **动作面由 core 给**。主按钮（更新 / 停用 / 启用）、次要开关、能否卸载、能否授权
+ *    全部来自 `pluginManagementOf()`；界面只把 `PluginAction` 交给 `apply()`，不自己拼状态。
+ * 4. **配置仍走母版**。插件面板只是把 `PluginSettings.vue` 放进卡片里，
  *    改值、锁定、计数、恢复默认全部沿用 M5-13/14 的同一份实现，这里不重写控件。
  */
 
@@ -53,14 +59,31 @@ useThemeMode(settings)
 
 const {
   views,
+  busyId,
   apply,
   load: loadPlugins,
   setSetting,
   resetSettings,
   customizedCountOf,
+  grantedOrigins,
+  injectState,
+  grantHostPermission,
+  apiBindingOf,
+  summaryOf,
+  localizedText,
 } = usePlugins()
 
 const locale = prefersChinese() ? 'zh' : 'en'
+
+/**
+ * 注入能力的判定输入：授权快照与目标能力探测合成一份，左栏徽章与右面板胶囊同源。
+ * `SUPPORTS_INJECT` 为假（MV2 / Firefox）时永远不会有「待授权」——那里根本没有 scripting，
+ * 四态判定会回落 `unsupported`，不是「等用户点一下」。
+ */
+const injectContext = computed<SettingsInjectContext>(() => ({
+  grantedOrigins: grantedOrigins.value,
+  supportsInject: SUPPORTS_INJECT,
+}))
 
 /**
  * 分区标题来自 `copy`（当前语言），两种语言字段填同一份文本：
@@ -86,6 +109,7 @@ const nav = computed(() =>
     plugins: views.value,
     locale,
     query: navQuery.value,
+    inject: injectContext.value,
   }),
 )
 
@@ -127,7 +151,7 @@ function panelHintOf(section: SettingsSectionId | null): string {
   }
 }
 
-/** 停用后的去向说明：插件从「已启用」掉下来，左栏项消失，必须告诉用户它去哪了。 */
+/** 动作结果说明（停用 / 卸载）：两种都会改变左栏构成，必须告诉用户它去哪了。 */
 const disabledNotice = ref('')
 
 const version = ref('')
@@ -183,6 +207,117 @@ const customizedOfCurrent = computed(() =>
 const customizedLabel = computed(() =>
   copy.options.navCustomized.replace('{count}', String(customizedOfCurrent.value)),
 )
+
+/**
+ * 当前插件的动作面：主按钮（更新 / 停用 / 启用）、次要开关、能否卸载、能否授权。
+ * 判定全在 `pluginManagementOf()`，本页不出现第二个「什么状态下该显示哪个按钮」的 `if`。
+ */
+const management = computed(() =>
+  currentPlugin.value ? pluginManagementOf(currentPlugin.value, injectContext.value) : null,
+)
+
+const primaryLabel = computed(() =>
+  management.value ? copy.market.actions[management.value.primary] : '',
+)
+
+const toggleLabel = computed(() =>
+  management.value?.toggle ? copy.market.actions[management.value.toggle] : '',
+)
+
+/** 状态胶囊：与左栏徽章读同一份 `state`，两处不会说两种话。 */
+const stateLabel = computed(() => {
+  const view = currentPlugin.value
+
+  if (!view) {
+    return ''
+  }
+
+  return view.state === 'enabled' ? copy.options.pluginEnabled : copy.market.badgeDisabled
+})
+
+/** 配置段的状态归因：启用可改，停用保留值——两句都沿用市场详情那一份词条。 */
+const settingsEditable = computed(() => currentPlugin.value?.state === 'enabled')
+
+const settingsStateLabel = computed(() =>
+  settingsEditable.value
+    ? copy.market.detail.settingsStateEnabled
+    : copy.market.detail.settingsStateDisabled,
+)
+
+/** 「恢复默认」只在可编辑且确有自定义值时可用（与市场详情同一条件）。 */
+const resetAvailable = computed(() => settingsEditable.value && customizedOfCurrent.value > 0)
+
+const updateAvailable = computed(() =>
+  currentPlugin.value ? isUpdateAvailable(currentPlugin.value) : false,
+)
+
+const installedVersion = computed(
+  () => currentPlugin.value?.installedVersion ?? currentPlugin.value?.version ?? '',
+)
+
+/** 「已装 vX」只在这条版本线确实落后于清单时展示，否则版本行就是一句干净的数字。 */
+const updateHint = computed(() =>
+  updateAvailable.value
+    ? copy.market.detail.installedVersion.replace('{version}', installedVersion.value)
+    : '',
+)
+
+const summaryText = computed(() => (currentPlugin.value ? summaryOf(currentPlugin.value) : ''))
+
+const usersText = computed(() =>
+  currentPlugin.value
+    ? copy.market.users.replace('{count}', currentPlugin.value.users.toLocaleString())
+    : '',
+)
+
+/** 声明式权限：没有 host 声明就是「不碰网页」，比「权限：无」更明确。 */
+function permissionLabel(permission: string): string {
+  return permission.startsWith('host:') ? copy.market.permissionHostAll : permission
+}
+
+const permissionText = computed(() => {
+  const view = currentPlugin.value
+
+  if (!view) {
+    return ''
+  }
+
+  return view.permissions.length > 0
+    ? view.permissions.map(permissionLabel).join(' · ')
+    : copy.options.pluginNoPermissions
+})
+
+/** 只有声明了 inject 的插件才出「页面注入」行，非注入型插件不显示一个永远不变的状态。 */
+const injectDeclared = computed(() =>
+  currentPlugin.value ? hasInjectCapability(currentPlugin.value) : false,
+)
+
+/** 注入四态（`none` / `pending` / `ready` / `unsupported`）：与左栏「待授权」徽章同一份判定。 */
+const currentInjectState = computed(() =>
+  currentPlugin.value ? injectState(currentPlugin.value) : 'none',
+)
+
+const injectLabel = computed(() => {
+  const state = currentInjectState.value
+
+  if (state === 'ready') {
+    return copy.market.detail.injectReady
+  }
+
+  if (state === 'pending') {
+    return copy.market.detail.injectPending
+  }
+
+  if (state === 'unsupported') {
+    return copy.market.detail.injectUnsupported
+  }
+
+  // `none`：停用或未声明。行只在声明了 inject 时出现，所以这里就是「停用中不注入」
+  return copy.market.badgeDisabled
+})
+
+/** 当前插件的 API 绑定（我提供什么 / 我调用谁，含断链原因）。 */
+const binding = computed(() => (currentPlugin.value ? apiBindingOf(currentPlugin.value) : null))
 
 function commitName(): void {
   void patch({ greetingName: nameDraft.value })
@@ -261,7 +396,7 @@ function openPluginSettings(): void {
   void browser.tabs.create({ url: browser.runtime.getURL(`/market.html${search}`) })
 }
 
-/** 在市场中打开当前插件的详情：设置中心只负责「配」，装/删仍在市场。 */
+/** 在市场里看这个插件：完整能力面与装删之外的信息仍以市场详情为准。 */
 function openCurrentInMarket(): void {
   if (current.value.kind !== 'plugin') {
     return
@@ -274,27 +409,57 @@ function openCurrentInMarket(): void {
   })
 }
 
-async function toggleCurrentPlugin(): Promise<void> {
+/**
+ * 执行一个插件动作（`install` 之外的五种都在这里）：装/删/启停/更新走同一条 `plugins/action`。
+ *
+ * 停用**不再**把选中项挪走——项留在左栏标「已停用」，配置转只读；
+ * 卸载会让它从「已安装」掉成「available」，左栏项消失，由 entries watcher 回落并保留这条说明。
+ */
+async function runPluginAction(action: PluginAction): Promise<void> {
+  const view = currentPlugin.value
+
+  if (!view || busyId.value !== null) {
+    return
+  }
+
+  const name = view.name
+
+  await apply(view, action)
+
+  if (action === 'disable') {
+    disabledNotice.value = copy.options.pluginDisabledNotice.replace('{name}', name)
+
+    return
+  }
+
+  if (action === 'uninstall') {
+    disabledNotice.value = copy.options.pluginUninstalled.replace('{name}', name)
+
+    return
+  }
+
+  disabledNotice.value = ''
+}
+
+/**
+ * 单独补一次 host 授权：`grantHostPermission()` 的第一条 `await` 就是 `permissions.request()`，
+ * 所以这里不再前置任何异步动作，否则会丢用户手势、弹窗被静默拒绝。
+ */
+async function grantCurrentPermission(): Promise<void> {
   const view = currentPlugin.value
 
   if (!view) {
     return
   }
 
-  const action = view.state === 'enabled' ? 'disable' : 'enable'
-  await apply(view, action)
-
-  if (action === 'disable') {
-    // 停用后该项已不在左栏，主动回落到首个分区并说明去向（watch 也会兜一次）
-    disabledNotice.value = copy.options.pluginDisabledNotice.replace('{name}', view.name)
-    select({ kind: 'section', section: 'general' }, 'sync')
-  }
+  disabledNotice.value = ''
+  await grantHostPermission(view)
 }
 
 async function onSettingChange(key: string, value: PluginSettingValue): Promise<void> {
   const view = currentPlugin.value
 
-  if (view) {
+  if (view && view.state === 'enabled') {
     await setSetting(view, key, value)
   }
 }
@@ -302,7 +467,7 @@ async function onSettingChange(key: string, value: PluginSettingValue): Promise<
 async function onResetSettings(): Promise<void> {
   const view = currentPlugin.value
 
-  if (view) {
+  if (view && resetAvailable.value) {
     await resetSettings(view)
   }
 }
@@ -633,7 +798,12 @@ onUnmounted(() => {
           :data-plugin-id="currentPlugin.id"
         >
           <p class="hub__group-label">{{ copy.options.pluginInfo }}</p>
-          <div class="hub__card">
+          <div class="hub__card" data-plugin-info="1">
+            <p class="hub__summary" data-plugin-summary="1">
+              {{ summaryText }}
+              <span class="hub__summary-meta">{{ usersText }}</span>
+            </p>
+
             <SettingRow :title="copy.options.pluginState" :hint="currentPlugin.author">
               <template #icon>
                 <SettingsIconChip
@@ -642,20 +812,16 @@ onUnmounted(() => {
                   size="sm"
                 />
               </template>
-              <span class="hub__pill hub__pill--on" data-plugin-state="enabled">
-                {{ copy.options.pluginEnabled }}
-              </span>
-              <button
-                class="options__button"
-                type="button"
-                data-plugin-toggle="1"
-                @click="toggleCurrentPlugin"
+              <span
+                class="hub__pill"
+                :class="settingsEditable ? 'hub__pill--on' : 'hub__pill--off'"
+                :data-plugin-state="currentPlugin.state"
               >
-                {{ copy.market.actions.disable }}
-              </button>
+                {{ stateLabel }}
+              </span>
             </SettingRow>
 
-            <SettingRow :title="copy.market.detail.version">
+            <SettingRow :title="copy.market.detail.version" :hint="updateHint">
               <template #icon>
                 <SettingsIconChip :tone="currentPlugin.tone" size="sm">
                   <svg viewBox="0 0 18 18" aria-hidden="true">
@@ -664,9 +830,10 @@ onUnmounted(() => {
                   </svg>
                 </SettingsIconChip>
               </template>
-              <code class="options__code" data-plugin-version="1">
-                {{ currentPlugin.installedVersion ?? currentPlugin.version }}
-              </code>
+              <code class="options__code" data-plugin-version="1">{{ installedVersion }}</code>
+              <span v-if="updateAvailable" class="hub__pill hub__pill--warn" data-plugin-update="1">
+                {{ copy.market.badgeUpdate }}
+              </span>
             </SettingRow>
 
             <SettingRow :title="copy.market.detail.capabilities">
@@ -686,32 +853,114 @@ onUnmounted(() => {
               </span>
             </SettingRow>
 
-            <SettingRow :title="copy.options.pluginMarket">
+            <SettingRow :title="copy.options.permissions">
               <template #icon>
                 <SettingsIconChip :tone="currentPlugin.tone" size="sm">
                   <svg viewBox="0 0 18 18" aria-hidden="true">
-                    <path d="M3 7.2h12v7H3Z" />
-                    <path d="M3 7.2 4.7 3.8h8.6L15 7.2" />
-                    <path d="M7.2 14.2v-3.4h3.6v3.4" />
+                    <rect x="3.8" y="8" width="10.4" height="6.6" rx="1.6" />
+                    <path d="M6.4 8V6.5a2.6 2.6 0 0 1 5.2 0V8" />
                   </svg>
                 </SettingsIconChip>
               </template>
-              <button
-                class="options__button"
-                type="button"
-                data-plugin-market="1"
-                @click="openCurrentInMarket"
-              >
-                {{ copy.options.pluginSettingsOpen }}
-              </button>
+              <span class="hub__capabilities" data-plugin-permissions="1">{{
+                permissionText
+              }}</span>
             </SettingRow>
+
+            <SettingRow v-if="injectDeclared" :title="copy.market.capabilities.inject">
+              <template #icon>
+                <SettingsIconChip :tone="currentPlugin.tone" size="sm">
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M9 2.8v4.4M9 10.8v4.4M2.8 9h4.4M10.8 9h4.4" />
+                    <circle cx="9" cy="9" r="2.2" />
+                  </svg>
+                </SettingsIconChip>
+              </template>
+              <span
+                class="hub__pill"
+                :class="{
+                  'hub__pill--on': currentInjectState === 'ready',
+                  'hub__pill--warn': currentInjectState === 'pending',
+                  'hub__pill--off':
+                    currentInjectState !== 'ready' && currentInjectState !== 'pending',
+                }"
+                :data-inject-state="currentInjectState"
+                :data-inject-flag="currentInjectState"
+              >
+                {{ injectLabel }}
+              </span>
+            </SettingRow>
+          </div>
+
+          <!-- API 面：我提供什么 / 我调谁，断链项按原因标注（与市场详情同一套判据） -->
+          <div
+            v-if="currentPlugin.provides.length > 0"
+            class="hub__api-block"
+            data-plugin-provides="1"
+          >
+            <p class="hub__group-label">{{ copy.market.detail.provides }}</p>
+            <div class="hub__card">
+              <ul class="hub__api">
+                <li
+                  v-for="endpoint in currentPlugin.provides"
+                  :key="endpoint.api"
+                  class="hub__api-row"
+                  data-api-role="provide"
+                  :data-api-kind="endpoint.kind"
+                >
+                  <span class="hub__api-name">
+                    {{ endpoint.api }}
+                    <em v-if="endpoint.kind === 'service'" class="hub__api-tag">
+                      {{ copy.market.detail.serviceTag }}
+                    </em>
+                  </span>
+                  <span class="hub__api-meta">{{ localizedText(endpoint.title) }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div
+            v-if="currentPlugin.consumes.length > 0"
+            class="hub__api-block"
+            data-plugin-consumes="1"
+          >
+            <p class="hub__group-label">{{ copy.market.detail.consumes }}</p>
+            <div class="hub__card">
+              <ul class="hub__api">
+                <li
+                  v-for="item in binding?.resolved ?? []"
+                  :key="item.api"
+                  class="hub__api-row"
+                  data-api-role="consume"
+                  :data-api-kind="item.kind"
+                >
+                  <span class="hub__api-name">{{ item.api }}</span>
+                  <span class="hub__api-meta">{{ item.title }}</span>
+                </li>
+                <li
+                  v-for="item in binding?.unresolved ?? []"
+                  :key="`${item.api}-${item.reason}`"
+                  class="hub__api-row hub__api-row--pending"
+                  data-api-role="consume"
+                  :data-api-reason="item.reason"
+                >
+                  <span class="hub__api-name">{{ item.api }}</span>
+                  <span class="hub__api-meta">{{ copy.market.badgeDisabled }}</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
           <p class="hub__group-label">{{ copy.market.detail.settings }}</p>
           <div class="hub__card" data-plugin-settings="1">
             <div class="hub__setting-head">
-              <span class="hub__pill hub__pill--on" data-setting-state="enabled">
-                {{ copy.market.detail.settingsStateEnabled }}
+              <span
+                class="hub__pill"
+                :class="settingsEditable ? 'hub__pill--on' : 'hub__pill--off'"
+                :data-setting-state="settingsEditable ? 'enabled' : 'disabled'"
+              >
+                {{ settingsStateLabel }}
               </span>
               <span
                 class="hub__pill"
@@ -724,7 +973,7 @@ onUnmounted(() => {
                 class="hub__pill hub__pill--action"
                 type="button"
                 data-setting-reset="1"
-                :disabled="customizedOfCurrent === 0"
+                :disabled="!resetAvailable"
                 @click="onResetSettings"
               >
                 {{ copy.market.detail.settingsReset }}
@@ -734,11 +983,66 @@ onUnmounted(() => {
             <PluginSettings
               v-if="currentPlugin.settings.length > 0"
               :settings="currentPlugin.settings"
+              :locked="!settingsEditable"
               @change="onSettingChange"
             />
             <p v-else class="hub__empty" data-setting-empty="1">
               {{ copy.options.pluginNoSettings }}
             </p>
+          </div>
+
+          <!-- 动作条：装/删/启停/更新/授权都收在这一行，顺序按「先做事、后破坏、最后外跳」 -->
+          <div class="hub__actions" data-plugin-actions="1">
+            <button
+              class="options__button options__button--primary"
+              type="button"
+              :disabled="busyId !== null"
+              :data-action="management?.primary"
+              data-plugin-primary="1"
+              :data-plugin-toggle="management?.primary !== 'update' ? '1' : undefined"
+              @click="management && runPluginAction(management.primary)"
+            >
+              {{ primaryLabel }}
+            </button>
+            <button
+              v-if="management?.toggle"
+              class="options__button"
+              type="button"
+              :disabled="busyId !== null"
+              :data-action="management.toggle"
+              data-plugin-toggle="1"
+              @click="runPluginAction(management.toggle)"
+            >
+              {{ toggleLabel }}
+            </button>
+            <button
+              v-if="management?.canAuthorize"
+              class="options__button options__button--warn"
+              type="button"
+              data-plugin-grant="1"
+              @click="grantCurrentPermission"
+            >
+              {{ copy.options.pluginGrant }}
+            </button>
+            <button
+              v-if="management?.canUninstall"
+              class="options__button options__button--danger"
+              type="button"
+              :disabled="busyId !== null"
+              data-plugin-uninstall="1"
+              data-action="uninstall"
+              @click="runPluginAction('uninstall')"
+            >
+              {{ copy.market.actions.uninstall }}
+            </button>
+            <button
+              class="options__button options__button--ghost"
+              type="button"
+              data-plugin-market="1"
+              @click="openCurrentInMarket"
+            >
+              {{ copy.options.pluginMarket }}
+            </button>
           </div>
         </div>
       </div>

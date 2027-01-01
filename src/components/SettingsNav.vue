@@ -6,8 +6,10 @@ import {
   flattenSettingsNav,
   isSameTarget,
   nextTargetOf,
+  settingsNavBadgeOf,
   settingsSectionTone,
   targetOfEntry,
+  type SettingsNavBadge,
   type SettingsNavEntry,
   type SettingsNavGroup,
   type SettingsNavTarget,
@@ -38,6 +40,35 @@ const list = ref<HTMLElement | null>(null)
 const entries = computed<SettingsNavEntry[]>(() => flattenSettingsNav(props.groups))
 
 const EMPTY_TITLE = computed(() => (props.query.trim().length > 0 ? copy.options.navEmpty : ''))
+
+/**
+ * 插件项右侧那枚小字（M6-1）：优先级由 `settingsNavBadgeOf` 定，组件只负责选词。
+ *
+ * 「可更新 / 待授权 / 已停用 / 已自定义 N」四种共用同一个位置——左栏是导航而不是状态面板，
+ * 一个插件一行只回答一个「现在最该知道的事」。
+ */
+function badgeOf(entry: SettingsNavEntry): SettingsNavBadge | null {
+  return settingsNavBadgeOf(entry)
+}
+
+function badgeTextOf(entry: SettingsNavEntry): string {
+  const badge = badgeOf(entry)
+
+  if (!badge) {
+    return ''
+  }
+
+  switch (badge.kind) {
+    case 'update':
+      return copy.market.badgeUpdate
+    case 'pending':
+      return copy.market.detail.injectPending
+    case 'disabled':
+      return copy.market.badgeDisabled
+    default:
+      return copy.options.navCustomized.replace('{count}', String(badge.count))
+  }
+}
 
 function isCurrent(entry: SettingsNavEntry): boolean {
   return props.current !== null && isSameTarget(targetOfEntry(entry), props.current)
@@ -166,11 +197,15 @@ function onSearchKeydown(event: KeyboardEvent): void {
           <span class="settings-nav__label">{{ entry.title }}</span>
 
           <span
-            v-if="entry.kind === 'plugin' && entry.customized > 0"
+            v-if="badgeOf(entry)"
             class="settings-nav__badge"
-            :data-nav-customized="entry.customized"
+            :class="`settings-nav__badge--${badgeOf(entry)?.kind}`"
+            :data-nav-badge="badgeOf(entry)?.kind"
+            :data-nav-customized="
+              badgeOf(entry)?.kind === 'customized' ? badgeOf(entry)?.count : undefined
+            "
           >
-            {{ copy.options.navCustomized.replace('{count}', String(entry.customized)) }}
+            {{ badgeTextOf(entry) }}
           </span>
         </button>
       </div>
@@ -309,7 +344,8 @@ function onSearchKeydown(event: KeyboardEvent): void {
   white-space: nowrap;
 }
 
-/* 「已自定义 N 项」：11px 次级色，只在插件项出现，长度不够时整体省略而不是折断。 */
+/* 状态小字：11px 次级色，只在插件项出现，长度不够时整体省略而不是折断。
+   M6-1 起同一个位置轮流显示「可更新 / 待授权 / 已停用 / 已自定义 N」，靠修饰类区分语义色。 */
 .settings-nav__badge {
   flex: 0 0 auto;
   color: var(--md-ink-muted);
@@ -318,8 +354,40 @@ function onSearchKeydown(event: KeyboardEvent): void {
   white-space: nowrap;
 }
 
+.settings-nav__badge--update {
+  color: var(--noah-accent);
+}
+
+/* 待授权沿用市场详情同一个琥珀色（深底亮橙 / 浅底深琥珀），不引入第四种视觉。 */
+.settings-nav__badge--pending {
+  color: #ffc178;
+}
+
+:root[data-theme='light'] .settings-nav__badge--pending {
+  color: #a35b06;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .settings-nav__badge--pending {
+    color: #a35b06;
+  }
+}
+
+.settings-nav__badge--disabled {
+  color: var(--md-ink-muted);
+  opacity: 0.8;
+}
+
 .settings-nav__item--active .settings-nav__badge {
   color: var(--md-ink-dim);
+}
+
+.settings-nav__item--active .settings-nav__badge--update {
+  color: var(--noah-accent);
+}
+
+.settings-nav__item--active .settings-nav__badge--pending {
+  color: #ffc178;
 }
 
 .settings-nav__empty {
