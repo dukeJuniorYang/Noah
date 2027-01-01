@@ -289,7 +289,6 @@ onUnmounted(() => {
         v-for="entry in pluginWidgets"
         :key="entry.key"
         :entry="entry"
-        :clock="clock"
         :remaining="remaining"
         :running="running"
         :note="noteFacts"

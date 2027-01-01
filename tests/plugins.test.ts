@@ -18,6 +18,7 @@ import {
   pluginStateOf,
   toPluginView,
   toPluginViews,
+  WIDGET_KINDS,
   type PluginManifest,
   type PluginStore,
 } from '../src/core/plugins'
@@ -184,11 +185,25 @@ describe('parseRegistry', () => {
     }
   })
 
+  it('widget 种类只认清单真用得上的两种（clock 已随 M7-4 收敛）', () => {
+    const parsed = parseManifest({
+      ...demoManifest(),
+      capabilities: [{ kind: 'widget', widget: 'clock', title: { zh: '时钟', en: 'Clock' } }],
+    })
+
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.error).toContain('合法 widget')
+    }
+    // 收敛后合法集合必须与「清单里真有插件声明」一致：内置 14 条只声明 focus 与 note。
+    expect([...WIDGET_KINDS]).toEqual(['focus', 'note'])
+  })
+
   it('同一能力重复声明', () => {
     const parsed = parseManifest({
       ...demoManifest(),
       capabilities: [
-        { kind: 'widget', widget: 'clock', title: { zh: '时钟', en: 'Clock' } },
+        { kind: 'widget', widget: 'note', title: { zh: '便签', en: 'Note' } },
         { kind: 'widget', widget: 'focus', title: { zh: '专注', en: 'Focus' } },
       ],
     })

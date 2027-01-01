@@ -14,7 +14,7 @@
 | M4 | 业务能力 | 首个业务面 | 由 M5 承接（插件体系即首个业务面）；独立业务切片仍待定 |
 | M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
 | M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
-| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 进行中（M7-0 / M7-1 完成，编排见 `docs/plan-2027-01.md`） |
+| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 进行中（M7-0 / M7-1 / M7-4 完成，M7-2 / M7-3 / M7-5 待办，编排见 `docs/plan-2027-01.md`） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
@@ -68,6 +68,7 @@
 | M6-1 | 设置中心补成完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留） | M6-0 | 单测 231、真机 78、包体 311.45 / 310.99 kB | 完成 |
 | M7-0 | 文档纠偏（架构状态行 / 方案边界与包体数字 / 真机口径 / 里程碑台账 / 脚本头注释 / 索引版本号） | `docs/plan-2027-01.md` §3.4 | 六处过期陈述消失，`npm run gate` 不受影响 | 完成 |
 | M7-1 | 观测补强：右键菜单结构单测 + 真机「扩展被阻止」错误码 | `docs/plan-2027-01.md` §4.2 | 新增 `tests/context-menu.test.ts`；`verify-extension.mjs` 在首条断言前探 `chrome.i18n`，缺失即报 `EXTENSION_BLOCKED`；包体不变 | 完成 |
+| M7-4 | 小组件守卫 + `widget: clock` 定案（选方案 A：删死分支） | `docs/plan-2027-01.md` §3.2 G2 / C3 / C4 | `WIDGET_KINDS` 收敛为 `focus` / `note`（清单写 `clock` 解析期即拒）；真机插件小组件段 4 → 6 项、总数 82 → 84；变异 8 → 10 条（`widget-title` / `widget-order`）；单测 253、包体 316.07 / 315.62 kB（−0.23 / −0.22） | 完成 |
 
 ## 4. 暂缓边界
 
@@ -94,7 +95,7 @@
 | 2026-12-31 | 新标签页按 MacDock 重做（N-24） | `chrome_url_overrides.newtab: newtab.html`；整页 = 纯 CSS 山湖壁纸（夜空 / 两层雪山 / 湖面倒影 + 颗粒）+ 28px 玻璃菜单栏 + 聚焦（⌘/Ctrl+K、`/`）+ 启动台（1080×684、7 列）+ 两组桌面小组件（时钟表盘、25 分钟专注）+ 玻璃程序坞（图标 48、间距 8、悬停鱼眼 1.65、书签上限 12、`bookmarks` 增量刷新）；新增 `MacMenuBar` / `MacSpotlight` / `MacLaunchpad` / `MacDock` / `MacWidgetClock` / `MacWidgetFocus`；词条 83 条；gate 绿、65 单测、真机 zh-CN 31/31 与 en-US 31/31、产物 197 kB；`docs/ui-spec.md` v1.7 |
 | 2027-01-01 | 插件体系收口（M5-0~M5-15） | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API 与宿主服务端点、配置母版与消费通道；`docs/plugin-system.md` 同步；gate 九步、单测 241、真机 82、包体 316.30 / 315.84 kB |
 | 2027-01-01 | 设置中心与插件管理面（M6-0 / M6-1） | 两栏设置中心（hash 深链 / 键盘循环）+ 完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留）；`docs/ui-spec.md` v2.8 |
-| 2027-01-01 | 方案 v2 与观测补强（M7-0 / M7-1） | 新增 `docs/plan-2027-01.md`（剩余功能清单 + M7/M8 编排）；修六处文档债；新增右键菜单结构单测与 `EXTENSION_BLOCKED` 错误码；包体与 zip 数值不变 |
+| 2027-01-01 | 方案 v2、观测补强与小组件收敛（M7-0 / M7-1 / M7-4） | 新增 `docs/plan-2027-01.md`（剩余功能清单 + M7/M8 编排）；修六处文档债；新增右键菜单结构单测与 `EXTENSION_BLOCKED` 错误码；包体与 zip 数值不变 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
