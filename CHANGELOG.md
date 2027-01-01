@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 断言派生守卫（M5-12）：把 M5-11 手做两次的「变异验证」固化成可重复执行的脚本 `scripts/mutation-check.mjs`（`npm run mutation:check`）。① **做法**：每条变异只改一处「界面上看得见」的清单事实，重新构建后跑整轮真机断言，期望**一行断言都不用改**仍然全绿；绿不了说明那处期望又被写死了。内置五条变异覆盖最容易回退的几类派生——`add-plugin`（条数与分组计数）、`theme-tokens`（Aqua 主题三个 token 色值）、`extra-consume`（Digest 多声明一条 `consumes`）、`command-title`（Tab Tidy 命令标题双语改写）、`service-input`（Read Later 的 `quick-note.append` 入参文案）。② **两个维度分开判**，避免把「变异没生效」误读成「断言写死了」：变异时同步把目标插件版本改成哨兵号 `9.9.<n>`，重建后必须在 `.output/chrome-mv3/background.js` 里找得到，否则记 `stale`（结论不可信）；哨兵在、真机红了才记 `brittle`（真·硬编码），并直接列出失败项名字。③ **为什么必须改源清单再重建、而不是直接改产物里内联的那份清单**：真机期望值有一半来自 `src/data/plugins.json`（`manifestOf` 那一族助手），运行时数据来自扩展自己读到的清单，只改产物会让两边不同源，红的是「期望与运行时不一致」而不是「断言写死」——这一条是实测踩出来的（先写的产物级版本五条变异全部假红，已废弃）。④ **踩坑**：Windows 上经 `npm run build` 起构建（`npm.cmd` 只能走 shell）时出现「构建报成功、产物没变」，哨兵进不了包；改为 `spawnSync(process.execPath, ['node_modules/wxt/bin/wxt.mjs', 'build'])` 直调 wxt 入口后正常。⑤ 收尾一律还原清单并重建一次，`SIGINT` / `SIGTERM` 也会还原，避免变异被打进包。验收：五条变异在 en（9335）上全部 `ok`、各轮真机 56/56；脚本不进包，包体与 zip 数值不变；脚本本身过 `format:check` 与 `lint`。
+
 ### Changed
 
 - 断言派生收尾（M5-11）：真机脚本里剩下的「数量 / 条目 / 文案」硬编码也改成从清单派生，断言从此只认 `src/data/plugins.json` 与运行期视图。① 新增读取助手 `manifestOf` / `capabilitiesOf` / `consumesOf` / `providesOf` / `consumedApisOf` / `inputOf` / `permissionsOf` / `menuIdOf` / `apiMenuIdOf` / `themeTokensOf`，以及按「提供方此刻启用」过滤的 `resolvedConsumesOf()` 快照函数。② 被替换掉的写死项：详情能力种类（原 `'command,widget,inject'`）与权限条数（原 `1`）、命令菜单 id（原字面量）、消费方子项数与 API 名（原 `1` + `'tab-tidy.sweep'`、`'quick-note.append,quick-note.capture'`、`'read-later.push'`）、详情 provide/consume 行数（原 `1` / `2`）、主题 token 色值（原 `#2aa8a0` 等三个字面量）、服务端点落库正文（原两段中文文案）。③ 两处与便签 20 条上限相关的断言从「长度 +1」改成「按服务返回的 `id` 认领这一条」——满上限后存储会裁剪最旧一条，长度不再增长，但本次写入的那条仍可按 id 唯一确认，这条在连续多轮真机跑满 20 条时救回了一次假失败。④ 做了两次**变异验证**证明断言真跟随清单：临时把 `aqua` 的三个 token 换成别的色值、临时给 `digest` 多加一条 `consumes`，两次都无需改脚本即全绿；第一次变异还暴露了一处漏派生（「停用提供方后子项数写死 0」），已改成按剩余可解析集合比对。基线 zh 56/56、en 56/56 不变。
