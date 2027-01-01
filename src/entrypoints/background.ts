@@ -14,14 +14,8 @@ import { runHostService } from '@/runtime/plugin-host-services'
 import { syncPluginInjections } from '@/runtime/plugin-inject'
 import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
-import {
-  clampIdleMinutes,
-  SUSPENSION_IDLE_SETTING_KEY,
-  SUSPENSION_PLUGIN_ID,
-  SUSPENSION_SWEEP_ALARM,
-  suspensionSettingsOf,
-} from '@/core/tab-suspender'
-import { sweepIdleTabsWithNotice, syncSuspensionAlarm } from '@/runtime/tab-suspender'
+import { clampIdleMinutes, GUARD_PLUGIN_ID, guardSettingsOf } from '@/core/tab-guard'
+import { digestTabs, guardTabById, runTabGuard } from '@/runtime/tab-guard'
 
 /**
  * 构建目标指纹（N-15）：WXT 在构建期注入 `import.meta.env.BROWSER` / `MANIFEST_VERSION`，
@@ -52,49 +46,52 @@ export default defineBackground(() => {
 
     await installContextMenus(settings, plugins)
     await syncPluginInjections(await plugins.list())
-    await syncSuspensionSweep()
+    await syncTabGuard()
   })()
 
   /**
-   * 周期扫描的开关（M7-6）：闹钟只在 tab-suspender 启用时存在。
+   * 标签守护的接线（M7-7）：插件启用且「阻止自动丢弃」开着时，给存量标签补上守护。
    *
-   * 注册点有三处（启动、插件装启停卸、浏览器启动），因为 MV3 的 service worker 会被回收、
-   * 浏览器重启还会清掉闹钟——只注册一次等于下次重启后自动版悄悄失效。
+   * 与上一代最大的不同是**没有任何周期任务**：不注册闹钟、不需要 `alarms` 权限，
+   * 唤醒只由真实事件触发（启动、插件状态变化、新标签出现）。这也是这一版把
+   * `alarms` / `notifications` 两格权限整格摘掉的原因——没有消费方就不该声明。
    */
-  async function syncSuspensionSweep(): Promise<void> {
+  async function syncTabGuard(): Promise<void> {
     const views = await plugins.list()
-    const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
+    const guard = views.find((item) => item.id === GUARD_PLUGIN_ID)
 
-    await syncSuspensionAlarm(suspender?.state === 'enabled')
-  }
-
-  /**
-   * 闹钟到点后的自动整理：插件此刻仍是启用态才动手（闹钟可能比停用晚一步）。
-   * 阈值与「要不要提醒」都从配置读，与手动触发走同一条 `sweepIdleTabsWithNotice`。
-   */
-  async function runSuspensionSweep(): Promise<void> {
-    const views = await plugins.list()
-    const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
-
-    if (suspender?.state !== 'enabled') {
+    if (guard?.state !== 'enabled') {
       return
     }
 
-    await sweepIdleTabsWithNotice(suspensionSettingsOf(suspender.settings))
+    const guardView = guardSettingsOf(guard.settings)
+
+    if (guardView.protect) {
+      await runTabGuard(guardView)
+    }
   }
 
-  browser.alarms?.onAlarm.addListener((alarm) => {
-    if (alarm.name === SUSPENSION_SWEEP_ALARM) {
-      void runSuspensionSweep()
+  /**
+   * 新标签的守护：`onCreated` 拿到 id 就补一次，`onUpdated` 只在 `url` 变化时补——
+   * 后者覆盖「新开页面先 about:blank 再导航」与「同标签换站点」两种情况，
+   * 其余 `onUpdated`（标题、favicon、状态）没必要重复设。
+   */
+  browser.tabs.onCreated.addListener((tab) => {
+    void guardTabById(tab.id)
+  })
+
+  browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (typeof changeInfo.url === 'string') {
+      void guardTabById(tabId)
     }
   })
 
-  // 浏览器启动与扩展装/更时重注册：把「闹钟被重启清掉」这件事兜住。
+  // 浏览器启动与扩展装/更时重算一次：插件的启用态可能在别的 profile 里已经变了。
   browser.runtime.onStartup?.addListener(() => {
-    void syncSuspensionSweep()
+    void syncTabGuard()
   })
   browser.runtime.onInstalled?.addListener(() => {
-    void syncSuspensionSweep()
+    void syncTabGuard()
   })
 
   registerContextMenuHandlers(settings, plugins)
@@ -109,8 +106,8 @@ export default defineBackground(() => {
   pluginItem.watch(() => {
     void installContextMenus(settings, plugins)
     void plugins.list().then((views) => syncPluginInjections(views))
-    // 启用 / 停用 / 卸载同步决定闹钟在不在——自动休眠不该在插件停用后继续跑。
-    void syncSuspensionSweep()
+    // 启用 / 停用 / 卸载同步决定守护在不在——停用后不该再往标签上写 autoDiscardable。
+    void syncTabGuard()
   })
 
   // 授权 / 撤销发生在市场页的手势里，但注册表在 background：监听权限变化后重建，
@@ -212,22 +209,24 @@ export default defineBackground(() => {
       case 'notes/restore':
         return okResponse(await notes.restore(normalizeNotes(message.records)))
 
-      // 整理闲置标签（M7-5 / M7-6）：阈值缺省时读 tab-suspender 自己的 `idle-minutes`，
-      // 有值时只用这一次（真机 / 单测钉时间用，不写回配置）；「要不要提醒」始终按配置走，
-      // 回带 `notified` 让调用方知道这一轮是否发了通知。
-      case 'tabs/sweep': {
+      // 标签守护（M7-7）：`tabs/guard` 只回盘点数（打开设置页看一眼，不动浏览器状态），
+      // `tabs/protect` 才真的把所有普通标签设成「不被自动丢弃」。阈值缺省时读 tab-suspender
+      // 自己的 `idle-minutes`，有值时只用于这一次（真机钉时间，不写回配置）。
+      case 'tabs/guard':
+      case 'tabs/protect': {
         const views = await plugins.list()
-        const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
-        const configured = suspender?.settings.find(
-          (setting) => setting.key === SUSPENSION_IDLE_SETTING_KEY,
-        )?.value
-        const settings = suspensionSettingsOf(suspender?.settings)
-        const result = await sweepIdleTabsWithNotice({
-          ...settings,
-          idleMinutes: message.idleMinutes ?? clampIdleMinutes(configured),
-        })
+        const guardView = views.find((item) => item.id === GUARD_PLUGIN_ID)
+        const settings = guardSettingsOf(guardView?.settings)
+        const idleMinutes = message.idleMinutes ?? clampIdleMinutes(settings.idleMinutes)
+        const merged = { ...settings, idleMinutes }
 
-        return okResponse(result)
+        if (message.type === 'tabs/guard') {
+          const digest = await digestTabs(merged)
+
+          return okResponse({ ...digest, idleMinutes })
+        }
+
+        return okResponse(await runTabGuard(merged))
       }
 
       // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的

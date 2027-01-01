@@ -120,7 +120,7 @@
     "message": "Permissions"
   },
   "optionsPermissionsValue": {
-    "message": "storage: store settings locally; contextMenus: right-click menu; bookmarks: read bookmarks for the new tab page (read-only); tabs: detect how long a tab has been idle and discard it; alarms: periodic idle-tab sweep; notifications: notice after tabs sleep (off by default)"
+    "message": "storage: store settings locally; contextMenus: right-click menu; bookmarks: read bookmarks for the new tab page (read-only); tabs: detect how long a tab has been idle and keep the browser from discarding tabs"
   },
   "menuToggle": {
     "message": "Enable Noah"
@@ -432,11 +432,14 @@
   "optionsUndoExpired": {
     "message": "Undo window closed"
   },
-  "suspenderNoticeTitle": {
-    "message": "Idle tabs are asleep"
+  "optionsGuardTitle": {
+    "message": "Tab guard"
   },
-  "suspenderNoticeBody": {
-    "message": "Put {count} tab(s) to sleep"
+  "optionsGuardHint": {
+    "message": "Last scan — read-only, closes nothing"
+  },
+  "optionsGuardValue": {
+    "message": "{total} tabs open, {idle} idle for over {minutes} min"
   },
   "marketUninstallUndo": {
     "message": "Uninstalled {name} — undo within 5 seconds"

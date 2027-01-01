@@ -37,7 +37,7 @@ function gateOpen(gate, target) {
   return value === true || (value === 'mv3' && target.manifestVersion === 3)
 }
 /** 基础权限：与 `wxt.config.ts` 一致，与插件能力无关，加减都要单独说明。 */
-const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks', 'tabs', 'alarms', 'notifications']
+const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks', 'tabs']
 
 /**
  * 随包插件清单：直接读源数据，断言全部从它派生。
@@ -117,6 +117,10 @@ const TOTAL_SIZE_LIMIT_KB = 340
  * M7-6（提醒自动版 + 市场卸载撤销）再涨 4.35 kB 到 100.3 / 99.8——增长上限当场被顶穿 0.26 kB，
  * 抬到 106；总包体上限同步 336 → 340。这一刀涨得比预估多，主因是三张新词条 +
  * 加长后的权限说明文案（两套 locale 各一份）比代码本身占得更多。
+ * M7-7（取消休眠，改标签守护）再涨 2.32 kB 到 102.6 / 102.1：删掉 alarms/notifications 两格权限、
+ * 两条系统通知词条与整套闹钟接线省下约 1.5 kB，但新增了守护执行层、只读盘点协议与设置中心那一行
+ * 摘要（+3 张词条），净额仍是正增长。包体与增长都在原上限内，故 340 / 106 不动；**zip 顶到 119.84**
+ * （余量 0.16 kB），ZIP_LIMIT_KB 因此 120 → 124，详见下方 zip 注释。
  */
 const TOTAL_BASELINE_KB = 233.6
 const TOTAL_GROWTH_LIMIT_KB = 106
@@ -140,12 +144,17 @@ const TOTAL_SLICE_BUDGET_KB = {
   'M7-3 卸载撤销': 3,
   'M7-5 休眠接线': 2,
   'M7-6 提醒与市场撤销': 5,
+  'M7-7 标签守护': 3,
 }
 /**
  * zip 体积上限：M5-6 落地后两端 zip 约 96.3 kB（含双语文案表与随包清单）。
  * 上一版定 100 kB 已只剩 3.7 kB，注入切片必然越线，故按「下一刀预留」抬到 120。
+ *
+ * M7-7 之后 zip 实测 119.84 / 119.70，只剩 0.16 kB——而 zip 的增长大头是双语文案表
+ * （150 条 ≈ 5.2 kB 压缩后）与 Vue 运行时并成的共享 chunk（31.1 kB），两者都压不动。
+ * 下一刀只要再加两张词条就会变红，故 120 → 124（与总包体 / 增长同一批口径一起抬）。
  */
-const ZIP_LIMIT_KB = 120
+const ZIP_LIMIT_KB = 124
 
 const TARGETS = {
   chrome: { dir: 'chrome-mv3', manifestVersion: 3, zipSuffix: 'chrome' },

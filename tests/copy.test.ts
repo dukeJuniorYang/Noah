@@ -86,6 +86,10 @@ describe('i18n 词条表', () => {
           'settings',
           'customized',
           'limit',
+          // 标签守护的盘点句（M7-7）：三个数字分别来自 tabs/guard 的结果，宿主侧展开。
+          'total',
+          'idle',
+          'minutes',
         ]).toContain(placeholder)
       }
     }

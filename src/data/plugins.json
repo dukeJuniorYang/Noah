@@ -220,11 +220,11 @@
     "id": "noah.ext.tab-suspender",
     "name": "Tab Suspender",
     "author": "Noah Labs",
-    "version": "0.6.2",
+    "version": "0.7.0",
     "category": "extension",
     "summary": {
-      "zh": "闲置标签自动休眠，内存立刻回来。",
-      "en": "Puts idle tabs to sleep and reclaims memory."
+      "zh": "守住所有标签不被系统回收，顺手告诉你哪几个闲置最久。",
+      "en": "Keeps every tab from being reclaimed, and points out the idlest ones."
     },
     "users": 9800,
     "tone": "is-blue",
@@ -233,7 +233,7 @@
       {
         "key": "idle-minutes",
         "kind": "range",
-        "title": { "zh": "闲置多久后休眠", "en": "Sleep after" },
+        "title": { "zh": "闲置多久算闲置", "en": "Idle after" },
         "hint": { "zh": "单位：分钟", "en": "In minutes" },
         "default": 30,
         "min": 5,
@@ -241,18 +241,18 @@
         "step": 5
       },
       {
-        "key": "notify",
+        "key": "protect",
         "kind": "switch",
-        "title": { "zh": "休眠时提醒", "en": "Notify on sleep" },
-        "default": false
+        "title": { "zh": "阻止浏览器自动丢弃标签", "en": "Block browser discarding" },
+        "default": true
       }
     ],
     "capabilities": [
-      { "kind": "widget", "widget": "focus", "title": { "zh": "休眠数量", "en": "Sleeping tabs" } },
+      { "kind": "widget", "widget": "focus", "title": { "zh": "专注剩余", "en": "Focus left" } },
       {
         "kind": "command",
-        "action": "sweep-idle-tabs",
-        "title": { "zh": "立即休眠闲置标签", "en": "Sleep idle tabs now" }
+        "action": "guard-tabs",
+        "title": { "zh": "立即守护所有标签", "en": "Protect all tabs now" }
       }
     ]
   },

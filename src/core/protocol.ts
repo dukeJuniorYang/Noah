@@ -43,7 +43,8 @@ export type RequestMessage =
   | { readonly type: 'notes/remove'; readonly id: string }
   | { readonly type: 'notes/clear' }
   | { readonly type: 'notes/restore'; readonly records: readonly unknown[] }
-  | { readonly type: 'tabs/sweep'; readonly idleMinutes?: number }
+  | { readonly type: 'tabs/guard'; readonly idleMinutes?: number }
+  | { readonly type: 'tabs/protect'; readonly idleMinutes?: number }
 
 export type ResponseMessage<T = unknown> =
   | { readonly ok: true; readonly data: T }
@@ -165,18 +166,24 @@ export function parseRequest(raw: unknown): RequestMessage | null {
 
       return Array.isArray(records) ? { type: 'notes/restore', records } : null
     }
-    // 整理闲置标签（M7-5）：阈值可选——不带时后台按插件配置的 `idle-minutes` 走，
-    // 带上时只用于「真机 / 单测把时间钉住」，宿主不把它写回配置。
-    case 'tabs/sweep': {
+    // 标签守护（M7-7）：`tabs/guard` 只盘点（打开设置页看一眼，不改浏览器状态），
+    // `tabs/protect` 才真的把所有普通标签设成「不被自动丢弃」。阈值都可选——不带时按插件配置，
+    // 带上时只用于「真机 / 单测把时间钉住」，宿主不写回配置。
+    case 'tabs/guard':
+    case 'tabs/protect': {
       const idleMinutes = raw.idleMinutes
 
       if (idleMinutes === undefined) {
-        return { type: 'tabs/sweep' }
+        return { type: raw.type === 'tabs/protect' ? 'tabs/protect' : 'tabs/guard' }
       }
 
-      return typeof idleMinutes === 'number' && Number.isFinite(idleMinutes)
-        ? { type: 'tabs/sweep', idleMinutes }
-        : null
+      if (typeof idleMinutes !== 'number' || !Number.isFinite(idleMinutes)) {
+        return null
+      }
+
+      return raw.type === 'tabs/protect'
+        ? { type: 'tabs/protect', idleMinutes }
+        : { type: 'tabs/guard', idleMinutes }
     }
     default:
       return null

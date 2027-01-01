@@ -15,6 +15,7 @@ import { useThemeMode } from '@/composables/useThemeMode'
 import { hasInjectCapability } from '@/core/plugin-inject'
 import type { PluginSettingValue } from '@/core/plugin-settings'
 import { isUpdateAvailable, type PluginAction, type PluginView } from '@/core/plugins'
+import { GUARD_PLUGIN_ID, type GuardDigest } from '@/core/tab-guard'
 import {
   buildSettingsNav,
   firstTargetOf,
@@ -524,6 +525,8 @@ async function onSettingChange(key: string, value: PluginSettingValue): Promise<
 
   if (view && view.state === 'enabled') {
     await setSetting(view, key, value)
+    // 改了「闲置阈值」或「阻止自动丢弃」之后，面板上的两个数字与守护状态都要跟着刷新。
+    await loadGuardDigest()
   }
 }
 
@@ -539,6 +542,43 @@ async function onResetSettings(): Promise<void> {
 function countInstalledPlugins(): number {
   return views.value.filter((view) => view.state !== 'available').length
 }
+
+/**
+ * 标签守护的盘点数字（M7-7）：只在选中 tab-suspender 且它启用时读一次。
+ *
+ * `tabs/guard` 是**只读**协议——打开设置页看一眼不该顺手改动浏览器状态，真正的守护发生在
+ * 后台（插件启用、新标签出现）与右键菜单那条命令里。
+ */
+const guardDigest = ref<(GuardDigest & { readonly idleMinutes: number }) | null>(null)
+
+async function loadGuardDigest(): Promise<void> {
+  const view = currentPlugin.value
+
+  if (!view || view.id !== GUARD_PLUGIN_ID || view.state !== 'enabled') {
+    guardDigest.value = null
+
+    return
+  }
+
+  const response = await request<GuardDigest & { readonly idleMinutes: number }>({
+    type: 'tabs/guard',
+  })
+
+  guardDigest.value = response.ok ? response.data : null
+}
+
+const guardDigestText = computed(() => {
+  const digest = guardDigest.value
+
+  if (!digest) {
+    return ''
+  }
+
+  return copy.options.guardValue
+    .replace('{total}', String(digest.total))
+    .replace('{idle}', String(digest.idle))
+    .replace('{minutes}', String(digest.idleMinutes))
+})
 
 function refreshPluginSettingsStats(): void {
   const configurable = views.value.filter(
@@ -582,8 +622,14 @@ watch(
   () => {
     installedPlugins.value = countInstalledPlugins()
     refreshPluginSettingsStats()
+    void loadGuardDigest()
   },
 )
+
+// 换页（左栏点到别的插件、或从插件切回分区）时重算守护盘点：只有 tab-suspender 那一页需要它。
+watch(currentPlugin, () => {
+  void loadGuardDigest()
+})
 
 function onHashChange(): void {
   readHash()
@@ -598,6 +644,7 @@ onMounted(async () => {
   await loadPlugins()
   installedPlugins.value = countInstalledPlugins()
   refreshPluginSettingsStats()
+  await loadGuardDigest()
 
   readHash()
   writeHash()
@@ -946,6 +993,32 @@ onUnmounted(() => {
               <span class="hub__capabilities" data-plugin-permissions="1">{{
                 permissionText
               }}</span>
+            </SettingRow>
+
+            <!-- 标签守护的盘点数字（M7-7）：只读，不关闭任何标签；数字由 tabs/guard 现场算 -->
+            <SettingRow
+              v-if="guardDigest"
+              :title="copy.options.guardTitle"
+              :hint="copy.options.guardHint"
+            >
+              <template #icon>
+                <SettingsIconChip :tone="currentPlugin.tone" size="sm">
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M9 2.8 4.4 4.6v4.2c0 3 1.9 5.4 4.6 6.4 2.7-1 4.6-3.4 4.6-6.4V4.6Z" />
+                    <path d="m7 9 1.6 1.6L11.4 7.4" />
+                  </svg>
+                </SettingsIconChip>
+              </template>
+              <span
+                class="hub__capabilities"
+                data-guard-digest="1"
+                :data-guard-total="guardDigest.total"
+                :data-guard-idle="guardDigest.idle"
+                :data-guard-guarded="guardDigest.guarded"
+                :data-guard-minutes="guardDigest.idleMinutes"
+              >
+                {{ guardDigestText }}
+              </span>
             </SettingRow>
 
             <SettingRow v-if="injectDeclared" :title="copy.market.capabilities.inject">

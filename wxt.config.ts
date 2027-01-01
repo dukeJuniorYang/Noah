@@ -20,21 +20,18 @@ export default defineConfig({
     // bookmarks: 新标签页 Dock 读取书签树（src/runtime/bookmarks.ts）必需，只读不写；
     // scripting: 插件注入能力（src/runtime/plugin-inject.ts）必需，**只在 MV3 目标声明**——
     //   Firefox 目标是 MV2，没有 scripting API，注入能力在那边保持挂起（见 docs §8.2）。
-    // tabs: 插件休眠行为（src/runtime/tab-suspender.ts）需要 lastAccessed 才能判断闲置时长——
-    //   Chromium 只在授了 tabs 权限时才填这个字段，否则 idle-minutes 只是装饰（M7-5）。
-    //   用途仅限「读 lastAccessed 与 url 以挡特权页 + discard 后台标签」，不读历史、不读域名清单。
-    // alarms: 自动休眠的周期扫描（M7-6）——只有 tab-suspender 启用时注册一个 5 分钟的闹钟，
-    //   停用即 clear；没有它，休眠只能靠用户点「立即休眠」。
-    // notifications: 清单里的「休眠时提醒」开关（M7-6）——真的睡下标签之后发一条通知；
-    //   开关默认关闭，关着时一次都不会发。
+    // tabs: 标签守护（src/runtime/tab-guard.ts）要三样都靠它——lastAccessed 判断闲置时长、
+    //   url 挡特权页、autoDiscardable 读写「允许不允许浏览器自动丢弃这一格」。
+    //   Chromium 只在授了 tabs 权限时才填这些字段，否则既判不了闲置、也守不住标签（M7-7）。
+    //   用途仅限这三项，不读历史、不做域名清单、不注入页面。
+    // alarms / notifications: M7-6 曾经为「周期休眠 + 休眠提醒」声明过，M7-7 取消休眠后
+    //   已无任何消费方，两格一并摘掉——没有消费方的权限不该留在 manifest 里。
     // 新增权限须在 PR 说明用途。
     permissions: [
       'storage',
       'contextMenus',
       'bookmarks',
       'tabs',
-      'alarms',
-      'notifications',
       ...(browser === 'firefox' ? [] : ['scripting']),
     ],
     // 注入的 host 授权一律走 optional：启用注入型插件时由用户手势授权，

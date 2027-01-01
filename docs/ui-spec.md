@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v3.2，2027-01-01 提醒自动版 + 市场撤销对齐（M7-6，见 §23）：`tab-suspender` 的 `notify` 不再是记录——`alarms` 5 分钟周期扫描 + `notifications` 提醒（开关默认关，真的睡下才发），停用或卸载即清闹钟；市场详情页的卸载接进与设置中心同一个 5 秒撤销窗口。权限面六格（`storage` / `contextMenus` / `bookmarks` / `tabs` / `alarms` / `notifications` + inject 门的 `scripting`）；包体 333.86 / 333.41 kB（上限 340），zip 119.47 / 119.32（上限 120），真机 97 / 单测 291。
+> 状态：v3.3，2027-01-02 取消标签休眠、改标签守护（M7-7，见 §24）：`tabs.discard` 全部删除，普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），设置中心新增「专注剩余」只读摘要（标签总数 + 闲置候选数，**不显示每标签内存、不提供关闭按钮**）；`alarms` / `notifications` 两格权限随之摘除，权限面回到四格（`storage` / `contextMenus` / `bookmarks` / `tabs` + inject 门的 `scripting`）；包体 335.29 / 334.84 kB（上限 340），zip 119.83 / 119.68（上限 124），真机 97 / 单测 295。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -752,6 +752,8 @@ M6-0 把设置页改成了两栏，但左栏只收「已启用」插件，右面
 
 ## 23. 提醒自动版与市场撤销对齐（v3.2，M7-6）
 
+> **§23.1 的休眠与闹钟部分已被 §24 取代（2027-01-02）**：`alarms` / `notifications` / `discard` 全部删除，`notify` 改名 `protect`。§23 现在只剩「市场卸载撤销对齐」仍然有效，其余作为历史记录保留。下文「23.3 断言的读法」里的三条闹钟/提醒断言也已换成 §24.3 的守护断言。
+
 M7-5 把 `idle-minutes` 接成了「点一下才发生」的手动行为，`notify` 仍是记录。这一版补上自动侧，并把市场详情页的卸down也接进与设置中心同一个 5 秒撤销窗口——M7-5 留下的两处「文档说没做」至此清零。
 
 ### 23.1 改法
@@ -789,3 +791,44 @@ M7-5 把 `idle-minutes` 接成了「点一下才发生」的手动行为，`noti
 - **`discard` 之后别拿 `url` 或 tab id 认人**：睡下的那枚标签 `url` 可能变成空串，实测同一轮的 tab id 也会换新（1588785704 → 1588785705）。最终断言改成「候选恰 1、睡下恰 1、活动标签与所有非普通页一格没动」。
 - **开关没关回默认会污染后面的断言**：先跑提醒那条时把 `notify` 设成 `true`，忘了关回去，市场撤销两条读到的 `customized` 是 `2` 而不是 `1`，白红一轮。任何改配置的断言末尾都要显式复位。
 - **同页两个撤销条会撞 id**：`UndoBar` 的 `#status` 是固定 id，市场详情页因此自写一行 `[data-market-undo]` 而不是复用组件——这条在 M7-2 的便签面已经踩过一次。
+
+## 24. 取消休眠，改标签守护（v3.3，M7-7）
+
+用户 2027-01-02 的指令是「取消标签休眠，但增加一套完整逻辑，保护所有功能长时间可用，又减少内存占用」。三个口径先问后做：闲置标签**只提示不动作**（永不自动关闭）、普通标签**全量 `autoDiscardable=false`**（阻止浏览器在内存压力下自动丢弃）、内存只显示**标签数 + 闲置候选数**（不显示每标签内存，因此不加 `processes` 权限）。
+
+### 24.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/tab-guard.ts`（新，取代 `tab-suspender.ts`） | `guardSettingsOf`（缺视图回落「30 分钟 + 守护开」，**只有显式 `false` 才关**）/ `clampIdleMinutes` / `idleCutoffOf` / `isGuardableTab`（活动、钉住、出声照样守护）/ `isIdleTab`（五条排除 + 特权页 + 缺 `lastAccessed`）/ `selectGuardTargets` / `digestOf{total,idle,guarded}` / `renderIdleHint` |
+| `src/runtime/tab-guard.ts`（新） | `guardTabs` 逐个 `tabs.update(id,{autoDiscardable:false})`、失败按标签计数；`guardTabById` 给新开/改址的单格补设；`digestTabs` 只读；`runTabGuard` = 先守护再盘点，回 `{guard,digest}`。**没有任何 `discard` 调用** |
+| `src/core/protocol.ts` | `tabs/sweep` 删除，改 `tabs/guard{idleMinutes?}`（只读盘点，回 `{total,idle,guarded,idleMinutes}`）与 `tabs/protect{idleMinutes?}`（动手，回 `{guard,digest}`） |
+| `src/entrypoints/background.ts` | 闹钟全段删除；`syncTabGuard()` 在启动 / 插件装启停卸 / `onStartup` / `onInstalled` 处调用；新增 `tabs.onCreated` 与 `tabs.onUpdated`（仅 `changeInfo.url` 为字符串时）补设 |
+| `src/runtime/context-menu.ts` + `src/core/plugins.ts` + `src/data/plugins.json` | 命令动作 `sweep-idle-tabs` → `guard-tabs`（「立即守护所有标签」）；`notify` → `protect`（「阻止浏览器自动丢弃标签」，**默认 true**）；`idle-minutes` 标题改「闲置多久算闲置」；小组件标题「休眠数量」→「专注剩余」；版本 0.6.2 → 0.7.0 |
+| `src/entrypoints/options/App.vue` | 插件面板在「权限」之后插一行 `[data-guard-digest]`：「专注剩余」+「共 {total} 个标签，{idle} 个闲置超过 {minutes} 分钟」，数字挂 `data-guard-total/-idle/-guarded/-minutes`，只读、无按钮 |
+| `wxt.config.ts` + `scripts/check-artifacts.mjs` | 权限收回到 `['storage','contextMenus','bookmarks','tabs']`（+ MV3 的 `scripting`）；`ZIP_LIMIT_KB` 120 → 124、切片预算 +3 |
+| `public/_locales/{zh_CN,en}` + `src/utils/copy.ts` | 删 `suspenderNoticeTitle/Body` 两条与整段 `copy.notifications`，加 `optionsGuardTitle/Hint/Value` 三条；`optionsPermissionsValue` 从六格改回四格（「…tabs：判断标签闲置时长，并阻止浏览器自动丢弃标签」） |
+
+### 24.2 三条口径
+
+- **保护优先，内存只提示**：`autoDiscardable=false` 是主动放弃浏览器的回收权，代价是极端情况下内存更紧。用户拍板接受；降内存的入口只有「知道哪几个标签闲置最久」，关不关由用户决定——不做一键关闭、不做自动 discard。
+- **默认开，且配置丢了也不失效**：`guardSettingsOf` 与 M7-6 的 `notify` 相反，**只有显式 `false` 才关**。守护是「保护」类行为，配置段缺失时应该继续守着，而不是默默退化成不保护。
+- **守护不可回滚**：关掉 `protect` 后 `tabs/protect` 回 `targets: 0`（一格都不碰），但已经设上的标签不会自动恢复成可回收——回滚要逐标签 update 一遍，这一版不做。
+
+### 24.3 断言的读法
+
+真机仍 **97 项**（五条替换旧的三条闹钟/提醒断言），都在脚本最末：
+
+1. 启用 `tab-suspender` 后，所有普通网页标签（含脚本专开的 `data:` 探针）`autoDiscardable === false`；
+2. `tabs/guard{60}` 只读盘点：`idle === 0`、`guarded` 等于普通页数、`total` 不小于当前标签数，且盘点之后**没有任何标签 `discarded === true`**；
+3. `tabs/guard{0}`：`idle` 升到 1（探针进候选），但标签数不变、仍无 `discarded` —— 这是与 M7-5 的分界；
+4. `protect=false` 后 `tabs/protect` 回 `guard.targets === 0 && guard.guarded === 0 && guard.failed === 0`；
+5. 设置中心 `[data-guard-digest]` 的 `data-guard-total` / `-idle` / `-minutes` 与同阈值 `tabs/guard` 完全一致，文案等于模板展开值（zh：「共 6 个标签，0 个闲置超过 15 分钟」）。
+
+单测 291 → 295（删 `tests/tab-suspender.test.ts` 19 例，加 `tests/tab-guard.test.ts` 23 例）。
+
+### 24.4 三条踩坑
+
+- **`about:blank` 不等于普通页**：断言里「普通页」按 `/^(https?|data):/` 判，`about:blank` 与 `chrome-extension://` 都排除。脚本自带的 `about:blank` 至今 `autoDiscardable === true`，把它算进「普通页」会立刻红。
+- **盘点别顺手把探针当副作用**：`tabs/guard` 是只读的，断言必须在 `tabs/guard{0}` 之后重新读一遍标签，证明「候选 1 个、真睡 0 个」；只读协议如果写错了，这一步能抓到。
+- **`tabs/guard` 的 `idle` 与 `guarded` 是两个口径**：`idle` 只数「闲置够久且可守护」的候选，`guarded` 数「当前 `autoDiscardable === false`」的格子（扩展自己的页面天然是 `false`，但不算 guardable）。混用会让断言在扩展页数量变化时假红。
