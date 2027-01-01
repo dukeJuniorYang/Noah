@@ -21,6 +21,7 @@ import { request } from '@/runtime/messaging'
 import { readGrantedOrigins, requestHostPermission, SUPPORTS_INJECT } from '@/runtime/plugin-inject'
 import { copy } from '@/utils/copy'
 import { prefersChinese } from '@/utils/locale'
+import { PLUGIN_TRASH_UNDO_MS } from '@/core/plugin-trash'
 
 /**
  * 插件市场状态：清单视图 + 导航/搜索/已安装过滤 + 装删动作。
@@ -73,6 +74,12 @@ export interface UsePlugins {
   needsHostPermission(view: PluginView): boolean
   /** 单独补授权：给「已启用但能力挂起」的插件一个不用先停再启的入口。 */
   grantHostPermission(view: PluginView): Promise<void>
+  /** 刚卸载的那一个（只留最后一次）：5 秒内可点撤销，过期后入口自己消失。 */
+  readonly undoPlugin: Ref<{ id: string; name: string } | null>
+  /** 撤销卸载：后台把「记录 + 配置」一起还回去，成功即刷新视图并重新选中那一条。 */
+  undoUninstall(): Promise<void>
+  /** 关掉撤销入口与它的计时器（离开页面、或又发生了别的动作时调用）。 */
+  closeUndo(): void
 }
 
 const CAPABILITY_LABELS: Record<CapabilityKind, keyof typeof copy.market.capabilities> = {
@@ -96,6 +103,54 @@ export function usePlugins(): UsePlugins {
   const notice = ref('')
   /** 已授 origin：注入能力的「待授权 / 就绪」判据，全部来自 `permissions.getAll()`。 */
   const grantedOrigins = ref<string[]>([])
+  /**
+   * 卸载撤销（M7-3 / M7-6）：市场详情页与设置中心共用同一个后台时间窗（`plugin-trash`），
+   * 界面这边只持有「刚卸的是谁」与一个本地计时器——能不能还真由后台判，界面不负责安全。
+   */
+  const undoPlugin = ref<{ id: string; name: string } | null>(null)
+  let undoTimer: ReturnType<typeof setTimeout> | null = null
+
+  function closeUndo(): void {
+    if (undoTimer !== null) {
+      clearTimeout(undoTimer)
+      undoTimer = null
+    }
+
+    undoPlugin.value = null
+  }
+
+  function armUndo(id: string, name: string): void {
+    closeUndo()
+    undoPlugin.value = { id, name }
+    undoTimer = setTimeout(() => {
+      undoTimer = null
+      undoPlugin.value = null
+    }, PLUGIN_TRASH_UNDO_MS)
+  }
+
+  async function undoUninstall(): Promise<void> {
+    const pending = undoPlugin.value
+
+    if (!pending) {
+      return
+    }
+
+    closeUndo()
+
+    const response = await request<{ plugin: PluginView }>({ type: 'plugins/undo', id: pending.id })
+
+    if (!response.ok) {
+      // 时间窗已过 / 不是刚卸的那一个：把原因说清楚，并刷新视图（存储可能已经变了）
+      failed.value = true
+      notice.value = copy.options.undoExpired
+      await load()
+
+      return
+    }
+
+    await load()
+    selected.value = response.data.plugin
+  }
 
   async function refreshGrantedOrigins(): Promise<void> {
     try {
@@ -230,6 +285,14 @@ export function usePlugins(): UsePlugins {
 
     failed.value = false
     syncView(response.data.plugin)
+
+    // 卸载是唯一不可逆的动作：成功即挂上撤销入口，5 秒后自己消失。
+    // 其余动作（装 / 启 / 停 / 更新）都能再来一次，顺手把上一枚撤销入口收掉。
+    if (action === 'uninstall') {
+      armUndo(view.id, view.name)
+    } else {
+      closeUndo()
+    }
   }
 
   /**
@@ -363,5 +426,8 @@ export function usePlugins(): UsePlugins {
     injectState,
     needsHostPermission,
     grantHostPermission,
+    undoPlugin,
+    undoUninstall,
+    closeUndo,
   }
 }

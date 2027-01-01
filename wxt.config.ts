@@ -23,12 +23,18 @@ export default defineConfig({
     // tabs: 插件休眠行为（src/runtime/tab-suspender.ts）需要 lastAccessed 才能判断闲置时长——
     //   Chromium 只在授了 tabs 权限时才填这个字段，否则 idle-minutes 只是装饰（M7-5）。
     //   用途仅限「读 lastAccessed 与 url 以挡特权页 + discard 后台标签」，不读历史、不读域名清单。
+    // alarms: 自动休眠的周期扫描（M7-6）——只有 tab-suspender 启用时注册一个 5 分钟的闹钟，
+    //   停用即 clear；没有它，休眠只能靠用户点「立即休眠」。
+    // notifications: 清单里的「休眠时提醒」开关（M7-6）——真的睡下标签之后发一条通知；
+    //   开关默认关闭，关着时一次都不会发。
     // 新增权限须在 PR 说明用途。
     permissions: [
       'storage',
       'contextMenus',
       'bookmarks',
       'tabs',
+      'alarms',
+      'notifications',
       ...(browser === 'firefox' ? [] : ['scripting']),
     ],
     // 注入的 host 授权一律走 optional：启用注入型插件时由用户手势授权，

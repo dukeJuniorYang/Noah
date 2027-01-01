@@ -12,8 +12,8 @@ import { copy } from '@/utils/copy'
 import type { PluginRepository } from './plugin-storage'
 import { createNoteRepository } from './note-storage'
 import { runHostService } from './plugin-host-services'
-import { sweepIdleTabs } from './tab-suspender'
-import { clampIdleMinutes, SUSPENSION_IDLE_SETTING_KEY } from '@/core/tab-suspender'
+import { sweepIdleTabsWithNotice } from './tab-suspender'
+import { suspensionSettingsOf } from '@/core/tab-suspender'
 import type { SettingsRepository } from './storage'
 
 /**
@@ -296,15 +296,15 @@ async function executeCommandAction(
       break
     }
 
-    // 整理闲置标签（M7-5）：唯一一个「真的动了浏览器状态」的预定义动作。
-    // 阈值取发起这条命令的插件自己的 idle-minutes，缺省由 clampIdleMinutes 收敛。
+    // 整理闲置标签（M7-5 / M7-6）：唯一一个「真的动了浏览器状态」的预定义动作。
+    // 阈值取发起这条命令的插件自己的 idle-minutes；「要不要提醒」也读同一份配置，
+    // 与闹钟自动整理走同一个入口。
     case 'sweep-idle-tabs': {
       const views = await plugins.list()
-      const configured = views
-        .find((view) => view.id === pluginId)
-        ?.settings.find((setting) => setting.key === SUSPENSION_IDLE_SETTING_KEY)?.value
+      const view = views.find((item) => item.id === pluginId)
+      const settings = suspensionSettingsOf(view?.settings)
 
-      await sweepIdleTabs(clampIdleMinutes(configured))
+      await sweepIdleTabsWithNotice(settings)
 
       break
     }

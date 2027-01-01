@@ -8,7 +8,7 @@
 | --- | --- |
 | [`project-plan.md`](project-plan.md) | **主方案（v2.3, 2027-01-01）**：按 WXT 官方文档重制的 Noah 专属方案——现状基线、官方口径 14 条、差距清单、需求台账、目标架构、M1~M6 任务台账、门禁与验收、执行顺序、风险、待拍板 |
 | [`local-dev-general-plan.md`](local-dev-general-plan.md) | 通用开发方案（跨项目方法论基线）：托管选型、仓库结构与元文件、许可路线、门禁分层、台账与 Issue 拆分、AI Agent / 虚拟桌面项目流程、工程化收口、交付清单、模板索引 |
-| [`ui-spec.md`](ui-spec.md) | **界面与交互规格（v3.1, 2027-01-01）**：四入口信息架构、macOS 系统设计令牌（语义色 / 22px 控件规范 / 尺寸与间距）、Apple 图标网格、popup/options/market/newtab 交互细则、撤销状态机、数据模型、稳定 id 契约、落点清单与验收 |
+| [`ui-spec.md`](ui-spec.md) | **界面与交互规格（v3.2, 2027-01-01）**：四入口信息架构、macOS 系统设计令牌（语义色 / 22px 控件规范 / 尺寸与间距）、Apple 图标网格、popup/options/market/newtab 交互细则、撤销状态机、数据模型、稳定 id 契约、落点清单与验收 |
 | [`plan-2027-01.md`](plan-2027-01.md) | **方案 v2（2027-01-01，基于 `cd0e34a`）**：现状基线、未实现功能清单（真缺口 / 覆盖缺口 / 工程尾巴 / 文档债）、M7 与 M8 切片编排、预算余量与待拍板 |
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M7）、M0 收尾清单、任务台账（N-01~N-18、M5~M7）与暂缓边界 |

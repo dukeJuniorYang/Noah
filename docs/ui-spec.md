@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v3.1，2027-01-01 休眠行为接线（M7-5，手动版，见 §4.3 与 §22）：`tab-suspender` 的 `idle-minutes` 不再是装饰——右键菜单里它的命令项从「暂停休眠」改成「立即休眠闲置标签」，点了就按阈值把闲置够久的后台标签 `discard`；判定在 `core/tab-suspender.ts`（正在看的 / 钉住 / 有声音 / 已休眠 / 特权页一律不动），执行在 `runtime/tab-suspender.ts`。代价是 manifest 新增 `tabs` 一格（Chromium 只在授了它时才填 `lastAccessed`），用途仅限「判闲置 + 挡特权页 + discard」，不读历史。`notify` 仍无消费方（要 `notifications` + 周期扫描，属自动版）。真机 90 → 92 项（60 分钟零误伤 / 阈值 0 只睡普通网页标签）、zh/en 各 92/92；单测 272 → 283；包体 chrome 329.51 / firefox 329.06 kB、增长 95.91 / 95.46 kB（总上限 330 → 336、增长上限 96 → 100，切片预算新增 M7-5 2）；zip 118.12 / 117.98 kB。v3.0 为 2027-01-01 便签管理面与卸载撤销（M7-2 / M7-3，见 §4.2 与 §21）：设置中心项目组新增「便签」分区——逐条「正文 + 来源插件名 + 时间 + 删除」、底部「清空全部」，两个动作各带 5 秒本地撤销（不复用 `UndoBar`，它带固定 `#status` id，同页两处会撞）；条数与 20 条上限文案由 `notes/list` 派生，与 note 小组件同一 `normalizeNotes` 判据。卸载改为「先落 trash 再删」，设置中心卸载后给出 5 秒撤销入口，撤销把记录与配置一起还回来；窗口过后入口自行消失（过期在读取侧判，不靠后台定时器）。真机 84 → 90 项（便签 +4、卸载撤销净 +2：原「卸载后项消失」一条换成三条），zh/en 各 90/90 全绿；单测 253 → 272；词条 136 → 147；包体 chrome 327.86 / firefox 327.41 kB、增长 94.26 / 93.81 kB（`TOTAL_GROWTH_LIMIT_KB` 86 → 96，切片预算新增 M7-2 8 / M7-3 3），zip 117.56 / 117.42 kB，三条上限均未动。v2.9 为 2027-01-01 小组件 kind 收敛（M7-4，见 §4.5）：`WIDGET_KINDS` 从 `clock` / `focus` / `note` 收到 `focus` / `note`——14 条内置清单里没有任何插件声明 `clock`，那条渲染分支从未被走过、单测也没覆盖，内置时钟已占右列第一格，补一条同内容的插件只是重复。现在清单里写 `clock` 在解析期即被拒（`widget 需要合法 widget 与双语 title`）。真机把「插件小组件」一节从 4 项拆成 6 项（两枚同时启用按清单顺序排列 + focus 卡只读镜像内置专注剩余 + 逐个停用只少一枚），总数 82 → 84；变异新增 `widget-title` / `widget-order` 两条，各 84/84 全绿（顺序与标题确实从清单派生，不是写死）。包体 chrome 316.07 / firefox 315.62 kB（−0.23 / −0.22 kB，删掉一格模板）、增长 82.47 / 82.02 kB，zip 114.40 / 114.23 kB，三条上限均未动。v2.8 为 2027-01-01 新标签页的**声明式插件小组件**（M5-7，见 §4.5）：清单里早已声明 `widget` 能力却从未渲染，这一版把它接到新标签页右列——插件只选「种类 + 标题」，内容由宿主按 kind 给（`focus` 只读镜像本页专注剩余 / `note` 读宿主便签 `local:noahNotes`），顺序沿用清单顺序而非安装时间；装/卸/启/停与便签写入都由 `storage.onChanged` 就地重算，页面不刷新。为压住 chunk，另把键名命中拆成 `core/plugin-keys.ts`、便签纯判定拆成 `core/notes.ts`（newtab chunk 33.7 → 22.5 kB）。真机 78 → 82 项（zh/en 各一轮全绿）；单测 231 → 241 例；词条 134 → 136；包体 chrome 316.30 / firefox 315.84 kB（+4.77 / +4.31，330 / 86 两条上限未动）。v2.7 为 2027-01-01 设置中心补成**完整插件管理面**（M6-1，见 §4.2 与 §20）：左栏由「只列已启用插件」改成「列所有已安装插件」（已启用在前、已停用沉底，未安装仍归市场），右面板从「信息卡 + 配置卡」扩成「简介 + 状态/版本/权限/注入/API + 配置 + 动作条」：更新、启停、**单独补授权**、卸载、外跳市场都在设置页完成，停用后项留在左栏、面板转只读、配置值保留。左栏一枚小字按 `可更新 > 待授权 > 已停用 > 已自定义 N` 只显示最高优先的一条；动作面由 `pluginManagementOf()` 派生（主按钮先更新后启停），与市场详情同源。单测 227 → 231 例，真机 72 → 78 项（zh/en 各一轮全绿）；包体 chrome 311.45 / firefox 310.99 kB。v2.6 为 2027-01-01 市场 ↔ 配置的四个交互点（M5-14，见 §19.5）：状态归因 / 改过什么 / 退回默认 / 直达，四件事都做成可断言的属性而不是文案。v2.5 为 2027-01-01 设置中心（M6-0，见 §4.2）：options 从「单列 640 + 四张卡」改造成两栏设置中心——跨栏 hero + 左栏（搜索 + 「项目四分区 / 已启用插件」竖向导航，22px 彩色方块图标，「已自定义 N」小字）+ 右面板（居中标题 + 关闭 × + 分组小标签 + 白底圆角卡片）；插件项复用 M5-13 的配置母版，带「插件信息」与「插件设置」两张卡。导航模型下沉到 `src/core/settings-nav.ts` 纯函数（建导航 / 按当前语言搜索 / `#section=` 与 `#plugin=` 互转 / 键盘次序），单测 215 → 227 例（新增 12）。旧断言零改动（分区面板 `v-show` 保 DOM，行图标仍 10 枚）。真机 67 → 72 项，zh/en 各一轮全绿；包体 chrome 301.25 / firefox 300.79 kB。v2.4 为 2027-01-01 页面注入的授权与状态（M5-8，见 §18）：第四类能力「页面注入」落执行层，权限门由布尔改三态 `'mv3'`（MV3 目标才有 `scripting` 与 `optional_host_permissions`，MV2 一直门关——Firefox 目标没有 `scripting` API）。授权只在用户点「安装 / 启用」的手势里申请一次，拒绝不阻断安装；未授权时能力挂起，详情「页面注入」行显示橙「待授权」胶囊（`data-inject-state="pending"`），且注册表里没有任何 `noah:plugin:` 项。真机 47 → 50 项，zh/en 各两轮全绿；单测 163 → 180 例；包体 chrome 255.97 / firefox 255.52 kB。v2.3 为 2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v3.2，2027-01-01 提醒自动版 + 市场撤销对齐（M7-6，见 §23）：`tab-suspender` 的 `notify` 不再是记录——`alarms` 5 分钟周期扫描 + `notifications` 提醒（开关默认关，真的睡下才发），停用或卸载即清闹钟；市场详情页的卸载接进与设置中心同一个 5 秒撤销窗口。权限面六格（`storage` / `contextMenus` / `bookmarks` / `tabs` / `alarms` / `notifications` + inject 门的 `scripting`）；包体 333.86 / 333.41 kB（上限 340），zip 119.47 / 119.32（上限 120），真机 97 / 单测 291。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -351,10 +351,10 @@
 | 层 | 命令 | 结果（2026-12-31） |
 | --- | --- | --- |
 | 静态 | `npm run gate` | 通过（format / lint / vue-tsc / vitest / build / zip / check:artifacts） |
-| 产物断言 | `npm run check:artifacts` | 通过：chrome-mv3 与 firefox-mv2 双目标结构、权限 `storage` + `contextMenus` + `bookmarks`、五尺寸图标、双语键集 83 条一致、`chrome_url_overrides.newtab: newtab.html` |
+| 产物断言 | `npm run check:artifacts` | 通过：chrome-mv3 与 firefox-mv2 双目标结构、权限六格（`storage` / `contextMenus` / `bookmarks` / `tabs` / `alarms` / `notifications`，inject 门开时再加 `scripting`）、五尺寸图标、双语键集一致、`chrome_url_overrides.newtab: newtab.html` |
 | 单测 | `npm test` | 65 例（newtab 22、settings 17、storage 7、copy 6、greeting 6、protocol 5、env 2） |
 | 真机 | `npm run verify:extension`（9333，zh-CN） / `node scripts/verify-extension.mjs --port 9335`（en-US） | 31/31、31/31（Edge 159 / 4402.78） |
-| 产物 | `.output/chrome-mv3` | 329.51 kB / zip 118.12 kB，`permissions: ['storage','contextMenus','bookmarks','tabs','scripting']`，`chrome_url_overrides.newtab: newtab.html`，含 `options_ui.open_in_tab: true` 与 `market.html` |
+| 产物 | `.output/chrome-mv3` | 333.86 kB / zip 119.47 kB，`permissions: ['storage','contextMenus','bookmarks','tabs','alarms','notifications','scripting']`，词条 150 条 × 2 |
 
 真机 31 项覆盖：双语文案表 key/占位符/译文一致（静态）、新界面结构、popup 文案取自当前 locale、popup 有插件市场入口、初始值与存储一致、ping 通、改主题即存、不清空其他字段、撤销入口出现、撤销回滚、撤销状态文案、改开关即存、开关界面一致、重开回读、无读取失败、options 渲染完整、options 标题取自当前 locale、options 头部 hero 与行图标齐备、popup/options 同源、options 改时长即存、旧键清理、market 页渲染完整、market 文案取自当前 locale、market 导航切换分组生效、market 搜索过滤与空态、newtab 页渲染完整（菜单栏 4 项 + 时钟 + 4 格固定项 + 2 枚小组件）、newtab 空态只跟书签数量走、newtab 聚焦面板可打开、newtab 搜索无匹配提示、newtab 启动台可打开、存储复原。
 
@@ -749,3 +749,43 @@ M6-0 把设置页改成了两栏，但左栏只收「已启用」插件，右面
 
 - **真机上全是扩展页，测不到副作用**：脚本自带的标签都是 `about:blank` 与 `chrome-extension://`，两类都被判定层挡掉，于是 `discarded` 永远是 0——不额外开一枚普通网页探针标签，这条断言等于没测。
 - **`Target.createTarget` 返回的是 CDP targetId，不是 tab id**：第一版拿它去比对 `tab.id` 恒不相等；改成「只看睡下的那一枚的 `url` 前缀」才稳定。
+
+## 23. 提醒自动版与市场撤销对齐（v3.2，M7-6）
+
+M7-5 把 `idle-minutes` 接成了「点一下才发生」的手动行为，`notify` 仍是记录。这一版补上自动侧，并把市场详情页的卸down也接进与设置中心同一个 5 秒撤销窗口——M7-5 留下的两处「文档说没做」至此清零。
+
+### 23.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/tab-suspender.ts` | 加 `SUSPENSION_NOTIFY_SETTING_KEY` / `SUSPENSION_SWEEP_ALARM` / `SUSPENSION_SWEEP_PERIOD_MIN=5`；加 `suspensionSettingsOf`（缺视图回落「5 分钟 + 不提醒」）/ `shouldNotifySweep`（只认严格 `true` 且 `discarded > 0`）/ `renderSuspensionNotice`（只展开 `{count}`） |
+| `src/runtime/tab-suspender.ts` | `sweepIdleTabsWithNotice(settings, now?)` 成为手动与自动共用入口，回带 `notified`；`notifySuspended(count)` 走 `browser.notifications.create`，失败只让 `notified=false`；`syncSuspensionAlarm(enabled)` 启用即 `alarms.create` 带 `periodInMinutes`、停用即 `alarms.clear` |
+| `src/entrypoints/background.ts` | `alarms.onAlarm`（只认 `noah.tab-suspender.sweep`）+ 启动时 + `runtime.onStartup` + `runtime.onInstalled` 四处重注册；`pluginItem.watch` 里插件装/启/停/卸也重算一次 |
+| `src/runtime/context-menu.ts` | `sweep-idle-tabs` 改走 `sweepIdleTabsWithNotice`，与自动侧同一份实现 |
+| `src/composables/usePlugins.ts` + `market/App.vue` + `market/style.css` | 市场侧 `undoPlugin` / `armUndo` / `undoUninstall` / `closeUndo`；详情页底部 `[data-market-undo]` 一行（文案 + 撤销按钮），关详情或离开页面即收回 |
+| `wxt.config.ts` + `check-artifacts.mjs` | 权限加 `alarms` / `notifications`（`BASE_PERMISSIONS` 六格） |
+| `public/_locales/{zh_CN,en}` + `src/utils/copy.ts` | 词条 +3：`suspenderNoticeTitle` / `suspenderNoticeBody` / `marketUninstallUndo`；`optionsPermissionsValue` 扩成六格完整说明 |
+
+### 23.2 三条口径
+
+- **周期 5 分钟而不是 1 分钟**：阈值下限本身就是 5 分钟，扫得再密也不会更早睡；1 分钟意味着每小时 60 次 service worker 冷启动，MV3 下这笔代价明显不划算。最坏情况是「阈值到点后晚 5 分钟才睡」，这一点在文档里写明，不假装实时。
+- **提醒宁可不发**：`shouldNotifySweep` 要求开关严格为 `true` 且真的睡下至少一个标签。候选为零、全部失败、开关关着，一律不弹——休眠是后台动作，打扰用户的成本比少发一条高。
+- **撤销窗口只有一格**：市场与设置中心共用 `local:noahPluginsTrash`（M7-3 的「只留最后一格」设计），所以「在市场卸 A、又在设置中心卸 B」时，撤销还回的是 B。这是已知边界，不在这一版改成多格队列。
+
+### 23.3 断言的读法
+
+真机 92 → 97 项，五条都在脚本最末（自动扫描会动后台标签，必须排在其它断言之后）：
+
+1. 装并启用 `tab-suspender` 后 `chrome.alarms.getAll()` 恰为 `[{name:'noah.tab-suspender.sweep', period:5}]`；
+2. 阈值 15 + `notify=true`，开一枚 `data:` 探针标签 → `tabs/sweep{0}` 回 `discarded:1 / notified:true`，`chrome.notifications.getAll()` 有 1 条；
+3. `notify` 关回默认、停用插件 → 闹钟被清空（`alarms.length === 0`）；
+4. 市场详情页卸载 → 出现 `[data-market-undo]`，文案等于模板展开值、按钮文案是「撤销」，主按钮转「安装」，且卸载前设的 `customized` / `idle` 值仍在；
+5. 点撤销 → 撤销条消失、主按钮回「停用」、插件状态回 `enabled`，`customized='1'` 与 `idle='15'` 一起回来（证明配置跟着记录一起还原）。
+
+单测 283 → 291（`tests/tab-suspender.test.ts` 11 → 19 例：闹钟名与周期常量、`suspensionSettingsOf` 三态、`shouldNotifySweep` 五态、`renderSuspensionNotice` 两种模板）。
+
+### 23.4 三条踩坑
+
+- **`discard` 之后别拿 `url` 或 tab id 认人**：睡下的那枚标签 `url` 可能变成空串，实测同一轮的 tab id 也会换新（1588785704 → 1588785705）。最终断言改成「候选恰 1、睡下恰 1、活动标签与所有非普通页一格没动」。
+- **开关没关回默认会污染后面的断言**：先跑提醒那条时把 `notify` 设成 `true`，忘了关回去，市场撤销两条读到的 `customized` 是 `2` 而不是 `1`，白红一轮。任何改配置的断言末尾都要显式复位。
+- **同页两个撤销条会撞 id**：`UndoBar` 的 `#status` 是固定 id，市场详情页因此自写一行 `[data-market-undo]` 而不是复用组件——这条在 M7-2 的便签面已经踩过一次。

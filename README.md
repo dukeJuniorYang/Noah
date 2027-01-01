@@ -79,7 +79,7 @@ npm run check:artifacts
 
 门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言。CI 复跑同一入口，不另写判断。
 
-`check:artifacts` 查的是产物本身而不是源码：manifest 结构（MV3/MV2 差异、gecko id）、权限集合恰为 `storage` + `contextMenus`、五尺寸图标、双语词条键集、包体与 zip 阈值（单文件 < 100 kB、包体 < 200 kB、zip < 100 kB），以及两条回归守卫——产物里不得再出现 `bookmarks` 权限或 `chrome_url_overrides`（N-24 新标签页已回退）。
+`check:artifacts` 查的是产物本身而不是源码：manifest 结构（MV3/MV2 差异、gecko id）、权限集合（`storage` / `contextMenus` / `bookmarks` / `tabs` / `alarms` / `notifications`，inject 门开时再加 `scripting`）、五尺寸图标、双语词条键集、包体与 zip 阈值（总包体 < 340 kB、增长 < 106 kB、zip < 120 kB），以及按目标的双端一致性守卫：MV2 不得出现 `scripting` 与 `optional_host_permissions`，MV3 必须两者齐全。
 
 `lint` 依赖 `wxt prepare` 生成的 `.wxt/eslint-auto-imports.mjs`（WXT 自动导入的全局声明：`browser`、`defineBackground`、Vue 的 `ref` / `computed` 等）。首次拉仓库先 `npm install`（会触发 `prepare`），否则 lint 会因缺这个文件直接失败——这也是 CI 在 `npm ci` 之后显式再跑一次 `npm run prepare` 的原因。
 
@@ -101,7 +101,7 @@ npm run verify:extension
 
 - 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
 - **每次跑换一个全新的 profile 目录**（上面用时间戳后缀）：Edge 159 上同一个 profile 二次启动会把这个侧载扩展判成「已阻止」（页面变 `chrome-error://chromewebdata/` + `ERR_BLOCKED_BY_CLIENT`，`chrome.i18n` 为 `undefined`，脚本第一条就崩在 `getUILanguage`）。旧文档写的「必须带 `--enable-unsafe-extension-debugging`」不再成立——带不带都拦不住这种二次启动，换干净 profile 才是解法。
-- 断言链（82 项）：双语文案表 key/占位符/译文一致（静态）→ popup 结构、文案与市场入口 → 初始值与存储一致 → background 有响应 → 主题段落库与撤销 → 开关落库与重开回读 → options 渲染、hero 与行图标 → 撤销时长落库与旧键清理 → 市场页渲染、文案、导航、搜索与空态 → 市场详情能力与权限 → 安装/停用/卸载与「只看已安装」→ 主题启用生效与撤销 → 命令项随启停出现消失 → 插件 API 子项与 `provider_disabled`/`forbidden` → 服务端点写便签 → 新增插件端到端与提供方被消费 → 注入授权四态 → 可更新与更新只抬版本 → 配置母版四种控件 → 配置状态/计数/恢复默认/深链 → 设置中心左栏构成、深链、搜索、四态徽章、信息面与动作面、停用保留、卸载回落 → 新标签页渲染、空态、**插件小组件（出现/空态/便签就地更新/停用消失）** → 聚焦面板与启动台。
+- 断言链（97 项）：双语文案表 key/占位符/译文一致（静态）→ popup 结构、文案与市场入口 → 初始值与存储一致 → background 有响应 → 主题段落库与撤销 → 开关落库与重开回读 → options 渲染、hero 与行图标 → 撤销时长落库与旧键清理 → 市场页渲染、文案、导航、搜索与空态 → 市场详情能力与权限 → 安装/停用/卸载与「只看已安装」→ 主题启用生效与撤销 → 命令项随启停出现消失 → 插件 API 子项与 `provider_disabled`/`forbidden` → 服务端点写便签 → 新增插件端到端与提供方被消费 → 注入授权四态 → 可更新与更新只抬版本 → 配置母版四种控件 → 配置状态/计数/恢复默认/深链 → 设置中心左栏构成、深链、搜索、四态徽章、信息面与动作面、停用保留、卸载回落 → 新标签页渲染、空态、**插件小组件（出现/空态/便签就地更新/停用消失）** → 聚焦面板与启动台。
 - 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：82/82 项通过`、退出码 0。
 - 文案不硬编码：脚本按 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json` 断言，因此英文界面可直接复验 —— 另起一个带 `--lang=en-US` 的全新 profile 实例（端口 9335）后跑 `node scripts/verify-extension.mjs --port 9335`。
 - 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量；界面 id 契约见 `docs/ui-spec.md` §7。
