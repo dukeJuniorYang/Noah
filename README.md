@@ -75,9 +75,12 @@ npm run build:firefox
 npm run zip
 npm run zip:firefox
 npm run check:artifacts
+npm run check:licenses
 ```
 
-门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言。CI 复跑同一入口，不另写判断。
+门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言 → 依赖许可证。CI 复跑同一入口，不另写判断。
+
+`check:licenses` 扫的是**装到磁盘上的依赖**：遍历 `node_modules`（含嵌套）读每个包的 `license`，按 SPDX 归一后比对白名单（MIT / ISC / BSD 族 / Apache-2.0 / MPL-2.0 / CC0 / 0BSD / Unlicense / BlueOak，`(MIT OR CC0-1.0)` 这类 OR 表达式只要有一支宽松即通过）；GPL / AGPL / LGPL / SSPL / BUSL / CC-BY-NC 与「未声明」「`SEE LICENSE IN …`」一律红。它同时守 `NOTICE`：依赖有增减而没重跑 `node scripts/check-licenses.mjs --write`，文件与依赖树不一致就判过期。
 
 `check:artifacts` 查的是产物本身而不是源码：manifest 结构（MV3/MV2 差异、gecko id）、权限集合（`storage` / `contextMenus` / `bookmarks` / `tabs`，inject 门开时再加 `scripting`；`alarms` / `notifications` 已随 M7-7 摘除）、五尺寸图标、双语词条键集、包体与 zip 阈值（总包体 < 340 kB、增长 < 106 kB、zip < 124 kB），以及按目标的双端一致性守卫：MV2 不得出现 `scripting` 与 `optional_host_permissions`，MV3 必须两者齐全。
 

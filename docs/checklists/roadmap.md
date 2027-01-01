@@ -62,7 +62,7 @@
 | N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | `noah-0.1.0-firefox.zip` 与 `noah-0.1.0-sources.zip` 均生成；sources 不含 `.env` / `node_modules` | 完成 |
 | N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | `static gate` 只跑 `npm run gate` 并上传 `chrome-mv3` / `firefox-mv2` / `zips` 三份 artifact | 完成 |
 | N-03 | 首个业务面（原「首个业务切片」） | M4 | 已由 M5 插件体系承接（见下表 M5 行），不再单列 | 由 M5 承接 |
-| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M3 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始（归 M8-3） |
+| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M3 | 无强 copyleft 依赖，脚本入 `scripts/` | 完成（M8-3）：`scripts/check-licenses.mjs` + `NOTICE`，接进 gate 第 10 步 |
 | M5-0 ~ M5-15 | 插件体系全链路：包体与权限口径 → 清单与模型 → 存储与协议 → 市场装删 → 四类能力（theme / command / inject / widget）→ 独立更新与跨插件 API → 宿主服务端点 → 断言派生与变异守卫 → 配置母版 / 交互 / 消费通道 | 见 `docs/project-plan.md` §7 | 单测 241、真机 82、gate 九步全绿（M5-7 收尾：`cd0e34a`，PR #64） | 完成 |
 | M6-0 | 设置中心两栏（左导航 + 右面板 + hash 深链） | M5-15 | 单测 227、真机 72、包体 301.25 / 300.79 kB | 完成 |
 | M6-1 | 设置中心补成完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留） | M6-0 | 单测 231、真机 78、包体 311.45 / 310.99 kB | 完成 |
