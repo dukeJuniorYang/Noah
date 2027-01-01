@@ -20,11 +20,15 @@ export default defineConfig({
     // bookmarks: 新标签页 Dock 读取书签树（src/runtime/bookmarks.ts）必需，只读不写；
     // scripting: 插件注入能力（src/runtime/plugin-inject.ts）必需，**只在 MV3 目标声明**——
     //   Firefox 目标是 MV2，没有 scripting API，注入能力在那边保持挂起（见 docs §8.2）。
+    // tabs: 插件休眠行为（src/runtime/tab-suspender.ts）需要 lastAccessed 才能判断闲置时长——
+    //   Chromium 只在授了 tabs 权限时才填这个字段，否则 idle-minutes 只是装饰（M7-5）。
+    //   用途仅限「读 lastAccessed 与 url 以挡特权页 + discard 后台标签」，不读历史、不读域名清单。
     // 新增权限须在 PR 说明用途。
     permissions: [
       'storage',
       'contextMenus',
       'bookmarks',
+      'tabs',
       ...(browser === 'firefox' ? [] : ['scripting']),
     ],
     // 注入的 host 授权一律走 optional：启用注入型插件时由用户手势授权，

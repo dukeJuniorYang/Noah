@@ -12,6 +12,8 @@ import { copy } from '@/utils/copy'
 import type { PluginRepository } from './plugin-storage'
 import { createNoteRepository } from './note-storage'
 import { runHostService } from './plugin-host-services'
+import { sweepIdleTabs } from './tab-suspender'
+import { clampIdleMinutes, SUSPENSION_IDLE_SETTING_KEY } from '@/core/tab-suspender'
 import type { SettingsRepository } from './storage'
 
 /**
@@ -178,7 +180,7 @@ export async function handleContextMenuClick(
 
   if (apiTarget) {
     if (apiTarget.kind === 'command' && apiTarget.action) {
-      await executeCommandAction(apiTarget.action, repository, plugins)
+      await executeCommandAction(apiTarget.action, repository, plugins, apiTarget.consumerId)
 
       return
     }
@@ -259,7 +261,7 @@ export async function runPluginCommand(
     return
   }
 
-  await executeCommandAction(chain.action, settings, plugins)
+  await executeCommandAction(chain.action, settings, plugins, pluginId)
 }
 
 /** 四个预定义动作的唯一执行点：顶层菜单项与跨插件 API 子项都从这里出去。 */
@@ -267,6 +269,7 @@ async function executeCommandAction(
   action: CommandAction,
   settings: SettingsRepository,
   plugins: PluginRepository,
+  pluginId?: string,
 ): Promise<void> {
   switch (action) {
     case 'open-options':
@@ -289,6 +292,19 @@ async function executeCommandAction(
 
     case 'reset-settings': {
       await settings.write(DEFAULT_SETTINGS)
+
+      break
+    }
+
+    // 整理闲置标签（M7-5）：唯一一个「真的动了浏览器状态」的预定义动作。
+    // 阈值取发起这条命令的插件自己的 idle-minutes，缺省由 clampIdleMinutes 收敛。
+    case 'sweep-idle-tabs': {
+      const views = await plugins.list()
+      const configured = views
+        .find((view) => view.id === pluginId)
+        ?.settings.find((setting) => setting.key === SUSPENSION_IDLE_SETTING_KEY)?.value
+
+      await sweepIdleTabs(clampIdleMinutes(configured))
 
       break
     }

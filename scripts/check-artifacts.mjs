@@ -37,7 +37,7 @@ function gateOpen(gate, target) {
   return value === true || (value === 'mv3' && target.manifestVersion === 3)
 }
 /** 基础权限：与 `wxt.config.ts` 一致，与插件能力无关，加减都要单独说明。 */
-const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
+const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks', 'tabs']
 
 /**
  * 随包插件清单：直接读源数据，断言全部从它派生。
@@ -100,7 +100,7 @@ const LARGEST_FILE_LIMIT_KB = 100
  * chunk（newtab chunk 33.7 kB），把「键名判定」拆成 `core/plugin-keys.ts`、「便签纯判定」
  * 拆成 `core/notes.ts` 后回到 22.5 kB，总量仍是 330 的余量内，因此上限不再抬高。
  */
-const TOTAL_SIZE_LIMIT_KB = 330
+const TOTAL_SIZE_LIMIT_KB = 336
 /**
  * 增长预算：相对已交付基线的增量上限，防「每轮涨一点」的无意识膨胀。
  *
@@ -111,10 +111,12 @@ const TOTAL_SIZE_LIMIT_KB = 330
  * M6-1（完整插件管理面）再涨约 10.2 kB，按「切片预算合计」抬到 86；
  * M5-7（小组件）实测约 4.8 kB（拆出纯键名/便签判定后才压回这个量级），仍在 86 以内；
  * M7-4（widget kind 收敛）删掉 clock 死分支后回落到 82.5 / 82.0，86 未动；
- * M7-2 + M7-3（便签管理面 + 卸载撤销）再吃到约 88 kB，按「切片预算合计」抬到 96。
+ * M7-2 + M7-3（便签管理面 + 卸载撤销）再吃到 94.3 kB，按「切片预算合计」抬到 96；
+ * M7-5（休眠接线）再加 1.65 kB 到 95.9 / 95.5——已只剩 0.1 kB，M8 任一切片都会顶穿，
+ * 故一并抬到 100（留 4 kB 余量），同时把总包体上限 330 → 336（当时余量同为 0.49 kB）。
  */
 const TOTAL_BASELINE_KB = 233.6
-const TOTAL_GROWTH_LIMIT_KB = 96
+const TOTAL_GROWTH_LIMIT_KB = 100
 /** 各切片的包体预算（软预算，超出即报告里点名，便于定位是哪一层吃掉了增长）。 */
 const TOTAL_SLICE_BUDGET_KB = {
   'M5-4 主题 + 命令': 6,
@@ -133,6 +135,7 @@ const TOTAL_SLICE_BUDGET_KB = {
   'M6-1 插件管理面': 12,
   'M7-2 便签管理面': 8,
   'M7-3 卸载撤销': 3,
+  'M7-5 休眠接线': 2,
 }
 /**
  * zip 体积上限：M5-6 落地后两端 zip 约 96.3 kB（含双语文案表与随包清单）。

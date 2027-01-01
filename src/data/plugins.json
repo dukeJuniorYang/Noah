@@ -251,8 +251,8 @@
       { "kind": "widget", "widget": "focus", "title": { "zh": "休眠数量", "en": "Sleeping tabs" } },
       {
         "kind": "command",
-        "action": "toggle-enabled",
-        "title": { "zh": "暂停休眠", "en": "Pause sleeping" }
+        "action": "sweep-idle-tabs",
+        "title": { "zh": "立即休眠闲置标签", "en": "Sleep idle tabs now" }
       }
     ]
   },

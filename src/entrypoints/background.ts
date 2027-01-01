@@ -14,6 +14,12 @@ import { runHostService } from '@/runtime/plugin-host-services'
 import { syncPluginInjections } from '@/runtime/plugin-inject'
 import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
 import { createSettingsRepository, migrateLegacySettings, settingsItem } from '@/runtime/storage'
+import {
+  clampIdleMinutes,
+  SUSPENSION_IDLE_SETTING_KEY,
+  SUSPENSION_PLUGIN_ID,
+} from '@/core/tab-suspender'
+import { sweepIdleTabs } from '@/runtime/tab-suspender'
 
 /**
  * 构建目标指纹（N-15）：WXT 在构建期注入 `import.meta.env.BROWSER` / `MANIFEST_VERSION`，
@@ -158,6 +164,20 @@ export default defineBackground(() => {
 
       case 'notes/restore':
         return okResponse(await notes.restore(normalizeNotes(message.records)))
+
+      // 整理闲置标签（M7-5）：阈值缺省时读 tab-suspender 自己的 `idle-minutes`，
+      // 有值时只用这一次（真机 / 单测钉时间用，不写回配置）。
+      case 'tabs/sweep': {
+        const views = await plugins.list()
+        const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
+        const configured = suspender?.settings.find(
+          (setting) => setting.key === SUSPENSION_IDLE_SETTING_KEY,
+        )?.value
+        const idleMinutes = message.idleMinutes ?? clampIdleMinutes(configured)
+        const result = await sweepIdleTabs(idleMinutes)
+
+        return okResponse(result)
+      }
 
       // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的
       // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。

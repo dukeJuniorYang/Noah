@@ -43,6 +43,7 @@ export type RequestMessage =
   | { readonly type: 'notes/remove'; readonly id: string }
   | { readonly type: 'notes/clear' }
   | { readonly type: 'notes/restore'; readonly records: readonly unknown[] }
+  | { readonly type: 'tabs/sweep'; readonly idleMinutes?: number }
 
 export type ResponseMessage<T = unknown> =
   | { readonly ok: true; readonly data: T }
@@ -163,6 +164,19 @@ export function parseRequest(raw: unknown): RequestMessage | null {
       const records = raw.records
 
       return Array.isArray(records) ? { type: 'notes/restore', records } : null
+    }
+    // 整理闲置标签（M7-5）：阈值可选——不带时后台按插件配置的 `idle-minutes` 走，
+    // 带上时只用于「真机 / 单测把时间钉住」，宿主不把它写回配置。
+    case 'tabs/sweep': {
+      const idleMinutes = raw.idleMinutes
+
+      if (idleMinutes === undefined) {
+        return { type: 'tabs/sweep' }
+      }
+
+      return typeof idleMinutes === 'number' && Number.isFinite(idleMinutes)
+        ? { type: 'tabs/sweep', idleMinutes }
+        : null
     }
     default:
       return null
