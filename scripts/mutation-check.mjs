@@ -128,12 +128,14 @@ const MUTATIONS = [
   },
   {
     id: 'service-input',
-    title: 'Read Later 的 quick-note.append 入参改写（便签正文）',
+    title: 'Read Later 的 quick-note.append 入参模板改写（便签正文，占位保留）',
     target: 'noah.ext.read-later',
     patch(registry) {
       editPlugin(registry, 'noah.ext.read-later', (item) => {
         const consume = item.consumes.find((entry) => entry.api === 'quick-note.append')
-        consume.input = '变异验证：这一条来自清单而不是脚本'
+        // 必须保留 `{review-note}`：M5-15 起「改配置 → 入参变化」是断言本身的一部分，
+        // 把占位删掉会让那条断言合法地变红（那是行为变了，不是断言写死了）。
+        consume.input = '变异验证：{review-note}（这一条来自清单）'
       })
     },
   },
