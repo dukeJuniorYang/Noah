@@ -14,19 +14,26 @@ import { createSettingsRepository, SETTINGS_STORAGE_KEY } from '@/runtime/storag
  * 插件仓储走官方测试环境（`WxtVitest()` + `fakeBrowser`），测的是真实适配器：
  * 清单来自随包 JSON，安装态来自 `local:noahPlugins`，状态推导在 core。
  */
+/**
+ * 清单条数一律从源数据派生：加一条内置插件不需要改任何断言。
+ * `loadPluginRegistry()` 是纯读 JSON，模块级取一次即可。
+ */
+const REGISTRY_COUNT = loadPluginRegistry().length
+
 describe('createPluginRepository', () => {
   beforeEach(() => {
     fakeBrowser.reset()
   })
 
-  it('内置清单可加载，共 12 条', () => {
-    expect(loadPluginRegistry()).toHaveLength(12)
+  it('内置清单可加载，且非空', () => {
+    expect(loadPluginRegistry()).toHaveLength(REGISTRY_COUNT)
+    expect(REGISTRY_COUNT).toBeGreaterThan(0)
   })
 
   it('空存储时全部为未安装', async () => {
     const views = await createPluginRepository().list()
 
-    expect(views).toHaveLength(12)
+    expect(views).toHaveLength(REGISTRY_COUNT)
     expect(views.every((view) => view.state === 'available')).toBe(true)
   })
 
@@ -110,7 +117,7 @@ describe('createPluginRepository', () => {
 
     expect(views.find((view) => view.id === 'noah.ext.reader-pro')?.state).toBe('enabled')
     expect(views.find((view) => view.id === 'noah.ext.quick-note')?.state).toBe('available')
-    expect(views).toHaveLength(12)
+    expect(views).toHaveLength(REGISTRY_COUNT)
   })
 
   it('插件写入不影响设置键', async () => {

@@ -239,6 +239,40 @@
     ]
   },
   {
+    "id": "noah.ext.read-later",
+    "name": "Read Later",
+    "author": "Noah Labs",
+    "version": "1.0.0",
+    "category": "extension",
+    "summary": {
+      "zh": "把当前页收进稍后读清单，读完再勾掉。",
+      "en": "Saves the current page to a read-later list and ticks it off when done."
+    },
+    "users": 3200,
+    "tone": "is-violet",
+    "mark": "W",
+    "apiVersion": 1,
+    "consumes": [
+      { "api": "quick-note.capture" },
+      { "api": "quick-note.append", "input": "读完了，记一条稍后读回顾" }
+    ],
+    "provides": [
+      {
+        "api": "read-later.push",
+        "kind": "service",
+        "service": "notes.append",
+        "title": { "zh": "推一条稍后读", "en": "Push a read-later entry" }
+      }
+    ],
+    "capabilities": [
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "稍后读清单", "en": "Read later list" }
+      }
+    ]
+  },
+  {
     "id": "noah.theme.aqua",
     "name": "Aqua",
     "author": "Noah Labs",

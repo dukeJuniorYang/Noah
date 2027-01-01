@@ -470,6 +470,23 @@ const READ_REGISTERED_SCRIPTS = `(async () => {
   return { supported: true, ids: items.map((item) => item.id) }
 })()`
 
+/**
+ * 读详情里的插件间 API 行（对外提供 / 引用他人）。
+ *
+ * 一行分三种：`provide` 是「我提供的端点」，`consume` 是「我引用的端点」，
+ * 其中缺少提供方或被停用会落成 `data-api-reason` 的挂起态。断言读属性而不是文案，
+ * 改词条不会误判。
+ */
+const READ_DETAIL_APIS = `(() => {
+  const rows = [...document.querySelectorAll('.market__detail-api')].map((el) => ({
+    role: el.getAttribute('data-api-role'),
+    kind: el.getAttribute('data-api-kind'),
+    reason: el.getAttribute('data-api-reason'),
+    name: (el.querySelector('.market__detail-api-name')?.textContent ?? '').trim(),
+  }))
+  return { rows }
+})()`
+
 async function evaluate(client, sessionId, expression) {
   const result = await client.send(
     'Runtime.evaluate',
@@ -827,6 +844,13 @@ async function main() {
       textOf(text, 'marketTabThemes'),
     ]
     const usersSuffix = textOf(text, 'marketCardUsers').replace('{count}', '')
+    // 卡片数与分组宽度的期望一律从真实视图派生：加一条内置插件不需要改脚本
+    const registryResponse = await run(marketPage.sessionId, READ_PLUGIN_VIEWS)
+    const registryViews = registryResponse?.data?.plugins ?? []
+    const pluginTotal = registryViews.length
+    const extensionTotal = registryViews.filter((view) => view.category === 'extension').length
+    const themeTotal = registryViews.filter((view) => view.category === 'theme').length
+    const discoverGrid = `${extensionTotal},${themeTotal}`
     const marketSectionTitles = [
       textOf(text, 'marketSectionFeatured'),
       textOf(text, 'marketSectionThemes'),
@@ -839,14 +863,15 @@ async function main() {
         market.activeDot === 0 &&
         market.slideTitles.length === 5 &&
         market.shortcutTitles.length === 3 &&
-        market.gridSizes.join(',') === '8,4' &&
-        market.cardNames.length === 12 &&
-        market.cardSubs.length === 12 &&
+        pluginTotal > 0 &&
+        market.gridSizes.join(',') === discoverGrid &&
+        market.cardNames.length === pluginTotal &&
+        market.cardSubs.length === pluginTotal &&
         market.cardSubs.every((sub) => sub.includes(usersSuffix)) &&
         // 全新 profile 没有安装记录：卡片状态全是 available，也没有角标
         market.cardStates.every((state) => state === 'available') &&
         market.badges.length === 0,
-      `brand=${JSON.stringify(market.brand)} dots=${market.dots}/${market.activeDot} slides=${market.slideTitles.length} shortcuts=${market.shortcutTitles.length} grids=${JSON.stringify(market.gridSizes)} states=${market.cardStates.length} badges=${market.badges.length} notice=${JSON.stringify(market.notice)}`,
+      `brand=${JSON.stringify(market.brand)} dots=${market.dots}/${market.activeDot} plugins=${pluginTotal}(${extensionTotal}+${themeTotal}) grids=${JSON.stringify(market.gridSizes)} states=${market.cardStates.length} badges=${market.badges.length} notice=${JSON.stringify(market.notice)}`,
     )
     record(
       'market 文案取自当前 locale',
@@ -869,15 +894,15 @@ async function main() {
 
     record(
       'market 导航切换分组生效',
-      marketExtensions.gridSizes.join(',') === '8' &&
+      marketExtensions.gridSizes.join(',') === `${extensionTotal}` &&
         marketExtensions.sectionIds.join(',') === 'extensions' &&
         marketExtensions.activeTab === marketTabs[1] &&
-        marketThemes.gridSizes.join(',') === '4' &&
+        marketThemes.gridSizes.join(',') === `${themeTotal}` &&
         marketThemes.sectionIds.join(',') === 'themes' &&
         marketThemes.activeTab === marketTabs[2] &&
-        marketBack.gridSizes.join(',') === '8,4' &&
+        marketBack.gridSizes.join(',') === discoverGrid &&
         marketBack.activeTab === marketTabs[0],
-      `extensions=${JSON.stringify(marketExtensions.gridSizes)}/${marketExtensions.sectionIds} themes=${JSON.stringify(marketThemes.gridSizes)}/${marketThemes.sectionIds} back=${JSON.stringify(marketBack.gridSizes)}`,
+      `extensions=${JSON.stringify(marketExtensions.gridSizes)}/${marketExtensions.sectionIds} themes=${JSON.stringify(marketThemes.gridSizes)}/${marketThemes.sectionIds} back=${JSON.stringify(marketBack.gridSizes)} expect=${discoverGrid}`,
     )
 
     const hitNeedle = market.cardNames[0].slice(0, 3)
@@ -894,12 +919,12 @@ async function main() {
     record(
       'market 搜索过滤与空态',
       marketHit.cardNames.length > 0 &&
-        marketHit.cardNames.length < 12 &&
+        marketHit.cardNames.length < pluginTotal &&
         // 搜索覆盖名称、作者与双语简介，命中集合里必须包含被搜的那张卡
         marketHit.cardNames.includes(market.cardNames[0]) &&
         marketNoHit.cardNames.length === 0 &&
         marketNoHit.empty === textOf(text, 'marketEmpty') &&
-        marketReset.cardNames.length === 12 &&
+        marketReset.cardNames.length === pluginTotal &&
         marketReset.empty === null,
       `hit=${JSON.stringify(hitNeedle)}→${marketHit.cardNames.length}(${JSON.stringify(marketHit.cardNames)}) noHit=${marketNoHit.cardNames.length}/${JSON.stringify(marketNoHit.empty)} reset=${marketReset.cardNames.length}`,
     )
@@ -996,7 +1021,7 @@ async function main() {
         marketInstalledOnly.cardNames[0] === market.cardNames[1] &&
         marketInstalledEmpty.empty === textOf(text, 'marketInstalledEmpty') &&
         marketUnfiltered.filterOn === false &&
-        marketUnfiltered.cardNames.length === 12,
+        marketUnfiltered.cardNames.length === pluginTotal,
       `only=${marketInstalledOnly.cardNames.length}/${marketInstalledOnly.filterOn} empty=${JSON.stringify(marketInstalledEmpty.empty)} back=${marketUnfiltered.cardNames.length}/${marketUnfiltered.filterOn}`,
     )
 
@@ -1186,6 +1211,70 @@ async function main() {
         lastNote?.text === '读到好句子，先存一条便签' &&
         lastNote?.source === 'noah.ext.quick-note',
       `api=${JSON.stringify(appended?.data)} last=${JSON.stringify(lastNote)} notes=${notes.length}`,
+    )
+
+    // ④ 内置清单新加的第 13 条（Read Later）：加插件不该改任何断言——
+    // 上面的卡片数与分组宽度都是从视图派生的，这里再单向验一遍新插件自己的链路。
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.read-later', 'install'))
+    await sleep(500)
+    const readLaterViews = await run(marketPage.sessionId, READ_PLUGIN_VIEWS)
+    const readLaterView = (readLaterViews?.data?.plugins ?? []).find(
+      (view) => view.id === 'noah.ext.read-later',
+    )
+    const readLaterCommands = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const readLaterMenu = (readLaterCommands?.data?.commands ?? []).find(
+      (item) => item.pluginId === 'noah.ext.read-later',
+    )
+    const readLaterChildren = (readLaterMenu?.children ?? []).map((child) => child.api).sort()
+
+    record(
+      '新插件：装完即启用、命令项与两条 API 子项同时出现',
+      readLaterView?.state === 'enabled' &&
+        readLaterMenu?.menuId === 'noah:plugin:noah.ext.read-later' &&
+        readLaterChildren.join(',') === 'quick-note.append,quick-note.capture',
+      `state=${readLaterView?.state} menu=${readLaterMenu?.menuId} children=${JSON.stringify(readLaterMenu?.children ?? [])}`,
+    )
+
+    const pushed = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.read-later', 'quick-note.append'),
+    )
+    await sleep(300)
+    const notesAfterPush = await run(marketPage.sessionId, READ_NOTES)
+    const pushedNote = notesAfterPush[notesAfterPush.length - 1] ?? null
+
+    record(
+      '新插件：服务端点调通、正文取自己声明的 input',
+      pushed?.ok === true &&
+        pushed?.data?.providerId === 'noah.ext.quick-note' &&
+        pushed?.data?.value?.count === notesAfterPush.length &&
+        notesAfterPush.length === notes.length + 1 &&
+        pushedNote?.text === '读完了，记一条稍后读回顾',
+      `api=${JSON.stringify(pushed?.data)} last=${JSON.stringify(pushedNote)} notes=${notesAfterPush.length}`,
+    )
+
+    // 详情里的两个 API 区块：对外提供一条 service、引用他人两条且都已解析
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.read-later'))
+    await sleep(400)
+    const readLaterApis = await run(marketPage.sessionId, READ_DETAIL_APIS)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    const provideRows = (readLaterApis?.rows ?? []).filter((row) => row.role === 'provide')
+    const consumeRows = (readLaterApis?.rows ?? []).filter((row) => row.role === 'consume')
+
+    record(
+      '新插件：详情显示对外一条 service 与两条已解析引用',
+      provideRows.length === 1 &&
+        provideRows[0].name.startsWith('read-later.push') &&
+        provideRows[0].kind === 'service' &&
+        consumeRows.length === 2 &&
+        consumeRows.every((row) => row.reason === null) &&
+        consumeRows.some((row) => row.name.startsWith('quick-note.capture')) &&
+        consumeRows.some((row) => row.name.startsWith('quick-note.append')),
+      `provide=${JSON.stringify(provideRows)} consume=${JSON.stringify(consumeRows)}`,
     )
 
     // 注入能力（M5-8）：注册只发生在「已启用 + 已授权」，未授权时能力挂起而不是静默注入。
