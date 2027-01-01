@@ -25,6 +25,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:extension": "node scripts/verify-extension.mjs",
+    "mutation:check": "node scripts/mutation-check.mjs",
     "check:artifacts": "node scripts/check-artifacts.mjs",
     "gate": "npm run format:check && npm run lint && npm run compile && npm run test && npm run build && npm run build:firefox && npm run zip && npm run zip:firefox && npm run check:artifacts"
   },
