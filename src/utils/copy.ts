@@ -170,7 +170,7 @@ export const DEFAULT_LOCALE = 'zh_CN'
 /** 词条缺失时的中文回落，保证任何环境下都不是空串。 */
 const FALLBACK: Record<MessageKey, string> = {
   extName: 'Noah',
-  extDescription: '基于 WXT 的浏览器扩展',
+  extDescription: '标签守护、桌面式新标签页、便签、专注计时与插件市场，数据只存本地',
   greetingEmpty: '你好，欢迎使用 Noah',
   greetingWithName: '你好，{name}',
   greetingDisabled: '问候已关闭',

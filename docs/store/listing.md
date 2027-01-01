@@ -1,0 +1,132 @@
+# Noah 商店文案（listing）
+
+> 版本：v0.1.0（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
+> 两套文案：`zh-CN` 与 `en`。字段长度上限按 Chrome 商店表单：名称 ≤ 45 字符、短描述 ≤ 132 字符、详细描述 ≤ 16000 字符。
+> 截图脚本：`scripts/capture-store-shots.mjs`，产出 `docs/store/screenshots/<locale>/0*.png`；隐私说明见 [`privacy.md`](privacy.md)。
+
+## 一、zh-CN
+
+**名称**：`Noah`
+
+**短描述**（≤132，商店卡片那行）：
+`标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`
+
+**分类**：`效率（Productivity）`｜次选 `工具（Tools）`
+**语言**：`中文（简体）`、`English`
+**关键词**：`新标签页`、`标签管理`、`标签守护`、`便签`、`专注计时`、`书签程序坞`、`插件市场`、`撤销`
+
+**详细描述**：
+
+```
+Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面、把标签守住不被回收、随手记便签、
+按番茄钟专注，并且用一套插件市场把能力装进来。所有数据都存在本机，不上传、不统计。
+
+■ 四个入口
+· 弹窗：一眼看清当前状态，一键启用/停用，主题三态（跟随系统 / 浅色 / 深色）。
+· 新标签页：桌面版式——菜单栏、时钟、专注计时、桌面小组件与玻璃程序坞；书签即应用，点开就走。
+· 插件市场：发现 / 扩展 / 主题三个频道，支持搜索、只看已安装、详情页能力与权限说明，安装可撤销。
+· 设置中心：通用、个性化、便签、撤销窗口、关于，左侧项目栏与搜索直达；插件配置用同一套母版。
+
+■ 重点功能
+· 标签守护：把所有普通标签标记成「浏览器别自动回收」，长时间挂着也不怕丢；同时只读盘点标签数
+  与闲置最久的那几个。Noah 从不丢弃、不关闭、不冻结你的页面。
+· 即改即存 + 5 秒撤销：任何开关落地即写入；误点卸载插件或清空便签，5 秒内一键还原。
+· 便签：右键菜单随手加一条，设置中心统一管理，新标签页小组件同步显示。
+· 专注计时：番茄钟 + 一键顺延，专注期间顶部状态条常驻提醒。
+· 插件体系：能力（小组件 / 右键命令 / 服务）、权限与配置全部声明式；插件停用即消失，不残留。
+
+■ 数据与隐私
+不收集任何数据、不发任何网络请求、不使用远程代码。设置与便签只写在浏览器本地的扩展私有区，
+卸载即清除。权限只申请四个基础项（存储、右键菜单、书签、标签），注入类插件的站点权限是可选项，
+默认不授予、随时可撤销。详见商店页的隐私说明。
+
+■ 关于本版
+v0.1.0 是首发版：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
+```
+
+## 二、en
+
+**Name**：`Noah`
+
+**Short description**（≤132）：
+`Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`
+
+**Category**：`Productivity`｜alt `Tools`
+**Languages**：`English`, `Chinese (Simplified)`
+**Keywords**：`new tab`, `tab manager`, `tab guard`, `notes`, `focus timer`, `bookmark dock`, `plugin market`, `undo`
+
+**Detailed description**：
+
+```
+Noah keeps the everyday parts of browsing in one place: a new tab that feels like a desktop,
+tabs that are protected from being reclaimed, quick notes, a focus timer, and a plugin market
+that adds capabilities on demand. Everything is stored locally — no uploads, no analytics.
+
+■ Four surfaces
+· Popup: current state at a glance, one switch to enable or pause, theme in three modes
+  (System / Light / Dark).
+· New tab: a desktop layout — menu bar, clock, focus timer, widgets and a glass dock where
+  bookmarks act as apps.
+· Market: Discover / Extensions / Themes, with search, "installed only", detail pages that spell
+  out capabilities and permissions, and an undo window for installs.
+· Settings: General, Personalization, Notes, Undo window, About — with a sidebar and search that
+  jump straight to a pane; plugin settings use one shared template.
+
+■ Highlights
+· Tab guard: marks every ordinary tab as "don't auto-discard", so long-lived tabs stay put, and
+  reports a read-only digest of how many tabs you have and which ones idled longest. Noah never
+  discards, closes or freezes your pages.
+· Save instantly, undo in 5 seconds: every switch takes effect immediately; an accidental plugin
+  uninstall or a cleared note list can be restored within five seconds.
+· Notes: add one from the context menu, manage them all in Settings, see them in a new-tab widget.
+· Focus timer: a pomodoro with a one-tap extension, plus a status pill while it runs.
+· Plugin system: capabilities (widget / command / service), permissions and settings are all
+  declarative; a disabled plugin leaves nothing behind.
+
+■ Data and privacy
+No data collected, no network requests, no remote code. Settings and notes live only in the
+extension's private local storage and disappear when you uninstall. Noah asks for four basic
+permissions (storage, context menus, bookmarks, tabs); site access for injecting plugins is
+optional, off by default and revocable at any time. See the privacy notice on this page.
+
+■ About this release
+v0.1.0 is the first release: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
+one source tree.
+```
+
+## 三、截图清单与说明文案
+
+拍摄：`npm run build` 后用全新 profile 起浏览器（`--lang=zh-CN|en-US`），再跑脚本；`--demo` 会先把界面调成「有内容」的样子（放 6 个书签、装并启用 Tab Suspender），仅影响本次临时 profile。
+
+```powershell
+node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
+```
+
+| 文件 | 尺寸 | 画面 | 说明文案（zh / en） |
+| --- | --- | --- | --- |
+| `01-popup.png` | 320×268 @2x | 弹窗：品牌卡 + 启用开关 + 主题三态 | 「一眼看清状态，一键启用」/ "State at a glance, one switch to enable" |
+| `02-options.png` | 1280×800 @2x | 设置中心：左栏项目 + 已装插件面板（守护摘要与两个配置项） | 「设置中心：即改即存，5 秒可撤销」/ "Settings: saves instantly, undo in 5 seconds" |
+| `03-market.png` | 1280×800 @2x | 插件市场发现页：头图、三入口、插件网格（已安装角标） | 「插件市场：装得上，也卸得干净」/ "Market: install, and uninstall cleanly" |
+| `04-newtab.png` | 1280×800 @2x | 新标签页：菜单栏 + 时钟 + 专注 + 玻璃程序坞（书签即应用） | 「新标签页做成了桌面」/ "A new tab that feels like a desktop" |
+
+口径备注：
+
+- 弹窗按内容高度裁切（320 宽），不放大到 1280×800 画布——商店要求的最小边 320、最大 1280 都满足。
+- 三张整页图统一 1280×800 @2x；截图期临时隐藏滚动条，不改仓库样式。
+- `--demo` 的演示态是**真实界面**上的真实状态（真装了插件、真建了书签），不是合成图；不带 `--demo` 拍出来就是首次安装的空白态（`docs/store/screenshots/<locale>` 会被覆盖，重拍请带同一组参数）。
+
+## 四、提审对照（表单字段 → 本文件的哪一段）
+
+| 商店表单 | 取值 |
+| --- | --- |
+| Name | 第一节 / 第二节的「名称」 |
+| Short description | 短描述（≤132） |
+| Detailed description | 详细描述代码块 |
+| Category | 效率 / Productivity |
+| Languages | 中文（简体）+ English |
+| Screenshots | 第三节四张（zh 与 en 各一套） |
+| Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
+| Privacy practices → 权限用途 | `privacy.md` 第三节的表 |
+| Privacy policy URL | 本仓库 `docs/store/privacy.md` 的公开地址 |
+
+> 提交动作（`wxt submit`）仍是「明确不做」：材料齐备只到「可提审」，真正上传由人工在控制台完成。
