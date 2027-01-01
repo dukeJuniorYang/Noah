@@ -10,8 +10,11 @@
 | M0 | 仓库骨架与本地门禁 | 目录骨架、元文件、包元数据、门禁四步、CI 静态门禁 | 建仓、保护、真机验证已完成，Gitee 流水线与远端协作配置待办 |
 | M1 | 结构对齐与开发回路 | 目录贴官方约定（`srcDir`）、图标、Edge 开发回路、单测接官方测试环境 | 完成（N-08~N-11 全部合入） |
 | M2 | 官方能力落地 | 存储换 `wxt/utils/storage` + 键迁移、i18n、组件拆分与自动导入、多目标固化；前置的界面重设计（N-20）与后续版式切片（N-21 / N-22 / N-23 / N-24）已合入 | 完成（N-12 / N-13 / N-14 / N-15 / N-20~N-24 全部完成） |
-| M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 未开始 |
-| M4 | 业务能力 | 首个业务切片（N-03） | 方向待定 |
+| M3 | 验证与分发 | 产物断言脚本、Firefox sources zip、CI artifact 增强、依赖白名单与许可证扫描 | 完成（N-16 / N-17 / N-18 已合入；许可证扫描 N-04 归 M8-3） |
+| M4 | 业务能力 | 首个业务面 | 由 M5 承接（插件体系即首个业务面）；独立业务切片仍待定 |
+| M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
+| M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
+| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 进行中（M7-0 / M7-1 完成，编排见 `docs/plan-2027-01.md`） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
@@ -55,17 +58,22 @@
 | N-22 | 插件市场整页：新增 `market.html`（sticky 顶栏 + 搜索、scroll-snap 轮播 5 卡 + 圆点、三张入口卡、两组四列网格），静态橱窗数据 + `copy.market.*` 26 条词条 + options 入口按钮 | N-20 / N-13 | gate 绿、43 单测；真机 zh-CN 22/22 与 en-US 22/22（新增 market 2 项）；原有 id 契约不变；产物 150 kB | 完成 |
 | N-23 | 界面收口：popup 加「Noah 市场」文字链、options 换沉入层 hero + 每行 18px 图标、右键菜单加 `noah:market`、市场页导航/搜索改真实筛选 + 空态 | N-20 / N-21 / N-22 | gate 绿、43 单测；真机 zh-CN 26/26 与 en-US 26/26（新增 4 项）；`#theme` 的 `data-value` 与全部稳定 id 不变；词条 70 条、产物 154 kB | 完成 |
 | N-24 | 新标签页（按 MacDock 重做）：`chrome_url_overrides.newtab` 接管，整页 = 壁纸 + 28px 菜单栏 + 聚焦 + 启动台 + 两组桌面小组件 + 玻璃程序坞（书签即应用） | N-23 | 几何对齐 MacDock `DockConfig`（48/8/12×7/18/0.22/30/1.65）；gate 绿、65 单测；真机 zh-CN 31/31 与 en-US 31/31（新增 5 项）；壁纸纯 CSS、无网络请求；词条 83 条、产物 197 kB | 完成 |
-| N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值 | 未开始 |
-| N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | 两个 zip 生成；sources 不含 `.env` / `node_modules` | 未开始 |
-| N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | PR 上 `static gate` 绿且上传两份 artifact | 未开始 |
-| N-03 | 首个业务切片（待定方向） | M4 | 待切片评审后补验收点 | 未开始 |
-| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M3 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始 |
+| N-16 | 产物断言脚本 `scripts/check-artifacts.mjs` | N-09 | 门禁拦得住缺图标 / 权限漂移 / 超阈值（现含双目标权限分化、清单内联、注入资源落包、切片预算与增长守卫） | 完成 |
+| N-17 | Firefox sources zip 与 zip 矩阵 | N-16 | `noah-0.1.0-firefox.zip` 与 `noah-0.1.0-sources.zip` 均生成；sources 不含 `.env` / `node_modules` | 完成 |
+| N-18 | CI 增强：`check:artifacts` + `build:firefox` | N-16 | `static gate` 只跑 `npm run gate` 并上传 `chrome-mv3` / `firefox-mv2` / `zips` 三份 artifact | 完成 |
+| N-03 | 首个业务面（原「首个业务切片」） | M4 | 已由 M5 插件体系承接（见下表 M5 行），不再单列 | 由 M5 承接 |
+| N-04 | 依赖白名单与许可证扫描（`npm ls` / license checker） | M3 | 无强 copyleft 依赖，脚本入 `scripts/` | 未开始（归 M8-3） |
+| M5-0 ~ M5-15 | 插件体系全链路：包体与权限口径 → 清单与模型 → 存储与协议 → 市场装删 → 四类能力（theme / command / inject / widget）→ 独立更新与跨插件 API → 宿主服务端点 → 断言派生与变异守卫 → 配置母版 / 交互 / 消费通道 | 见 `docs/project-plan.md` §7 | 单测 241、真机 82、gate 九步全绿（M5-7 收尾：`cd0e34a`，PR #64） | 完成 |
+| M6-0 | 设置中心两栏（左导航 + 右面板 + hash 深链） | M5-15 | 单测 227、真机 72、包体 301.25 / 300.79 kB | 完成 |
+| M6-1 | 设置中心补成完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留） | M6-0 | 单测 231、真机 78、包体 311.45 / 310.99 kB | 完成 |
+| M7-0 | 文档纠偏（架构状态行 / 方案边界与包体数字 / 真机口径 / 里程碑台账 / 脚本头注释 / 索引版本号） | `docs/plan-2027-01.md` §3.4 | 六处过期陈述消失，`npm run gate` 不受影响 | 完成 |
+| M7-1 | 观测补强：右键菜单结构单测 + 真机「扩展被阻止」错误码 | `docs/plan-2027-01.md` §4.2 | 新增 `tests/context-menu.test.ts`；`verify-extension.mjs` 在首条断言前探 `chrome.i18n`，缺失即报 `EXTENSION_BLOCKED`；包体不变 | 完成 |
 
 ## 4. 暂缓边界
 
 - 商店签名、自动发布与审核材料：M3 之后（`wxt submit` 需开发者账号与密钥），且需商业版节奏对齐。
 - 暗色主题适配：已在 N-20 完成（macOS 语义色令牌 + 明暗两套 + `auto` 跟随系统）。
-- content script / sidepanel / newtab 入口：无匹配业务需求前不引入，避免增加权限面与审核成本；options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`）。
+- content script / sidepanel：无匹配业务需求前不引入，避免增加权限面与审核成本；`newtab` 覆盖（N-24）与 options / 右键菜单（N-20）已引入，不再属于暂缓项；插件注入走 `scripting` + 可选 host 授权（M5-8）。
 - 跨设备 / 云同步：涉及服务端，单独里程碑，不混入扩展切片验收。
 
 ## 5. 仓库沿革
@@ -84,6 +92,9 @@
 | 2026-12-31 | 界面收口（N-23） | popup 头部并列「更多设置 · Noah 市场」；options 头部改沉入层 `.options__hero`（含「Noah 市场」按钮）、每行加 18px 线性图标（`SettingRow` 新增 `icon` 插槽）；右键菜单加 `noah:market`；市场页导航（发现/扩展/主题）与搜索改真实筛选并加 `.market__empty` 空态，新增词条 `marketEmpty`（共 70 条）；真机扩到 zh-CN 26/26 与 en-US 26/26，产物 154 kB；`docs/ui-spec.md` v1.6 |
 | 2026-12-31 | 多目标固化（N-15） | `wxt.config.ts` 的 manifest 改函数形式，`firefox` 分支补 `browser_specific_settings.gecko`（固定 id 与 `strict_min_version: 115.0`，避免临时加载换 UUID 丢 `storage.local`）；`background.ts` 启动打出 `browser` / `manifestVersion` 指纹；CI 在 `build` 后追加 `build:firefox` 并分别上传 `chrome-mv3` / `firefox-mv2` artifact，`static gate` job 名不变。本地实测两目标均 154 kB，MV2 自动转换 `background.scripts` / `browser_action` |
 | 2026-12-31 | 新标签页按 MacDock 重做（N-24） | `chrome_url_overrides.newtab: newtab.html`；整页 = 纯 CSS 山湖壁纸（夜空 / 两层雪山 / 湖面倒影 + 颗粒）+ 28px 玻璃菜单栏 + 聚焦（⌘/Ctrl+K、`/`）+ 启动台（1080×684、7 列）+ 两组桌面小组件（时钟表盘、25 分钟专注）+ 玻璃程序坞（图标 48、间距 8、悬停鱼眼 1.65、书签上限 12、`bookmarks` 增量刷新）；新增 `MacMenuBar` / `MacSpotlight` / `MacLaunchpad` / `MacDock` / `MacWidgetClock` / `MacWidgetFocus`；词条 83 条；gate 绿、65 单测、真机 zh-CN 31/31 与 en-US 31/31、产物 197 kB；`docs/ui-spec.md` v1.7 |
+| 2027-01-01 | 插件体系收口（M5-0~M5-15） | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API 与宿主服务端点、配置母版与消费通道；`docs/plugin-system.md` 同步；gate 九步、单测 241、真机 82、包体 316.30 / 315.84 kB |
+| 2027-01-01 | 设置中心与插件管理面（M6-0 / M6-1） | 两栏设置中心（hash 深链 / 键盘循环）+ 完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留）；`docs/ui-spec.md` v2.8 |
+| 2027-01-01 | 方案 v2 与观测补强（M7-0 / M7-1） | 新增 `docs/plan-2027-01.md`（剩余功能清单 + M7/M8 编排）；修六处文档债；新增右键菜单结构单测与 `EXTENSION_BLOCKED` 错误码；包体与 zip 数值不变 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
