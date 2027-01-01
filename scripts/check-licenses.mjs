@@ -149,8 +149,15 @@ function rootPackages() {
   }
 }
 
+/** 平台专用二进制（`lightningcss-win32-x64-msvc`、`@rollup/rollup-linux-x64-gnu`…）随安装环境不同，
+ *  Windows 与 Linux 装出来的集合不一样——它们照样扫、照样判许可证，但不进 NOTICE 表，否则文件一跨平台就「过期」。 */
+const PLATFORM_SEGMENT =
+  /(^|[-/@])(win32|windows|linux|darwin|freebsd|openbsd|android|sunos|wasm32)([-@]|$)/
+
 function buildNotice(packages, own) {
   const lines = []
+  const portable = packages.filter((item) => !PLATFORM_SEGMENT.test(item.name))
+  const skipped = packages.length - portable.length
   lines.push('# NOTICE')
   lines.push('')
   lines.push(
@@ -169,12 +176,18 @@ function buildNotice(packages, own) {
   lines.push('')
   lines.push('| 包 | 版本 | 许可证 |')
   lines.push('| --- | --- | --- |')
-  for (const item of packages) {
+  for (const item of portable) {
     lines.push(`| \`${item.name}\` | ${item.version} | ${item.license || '未声明'} |`)
   }
   lines.push('')
   lines.push('## 说明')
   lines.push('')
+  if (skipped > 0) {
+    lines.push(
+      '- 平台专用二进制（`*-win32-*` / `@rollup/rollup-linux-*` 这类）随安装环境不同而不一致，不列在上表；' +
+        '扫描时仍逐个判许可证。',
+    )
+  }
   lines.push(
     '- 上表全部为宽松许可或文件级弱 copyleft（MIT / ISC / BSD / Apache-2.0 / MPL-2.0 / CC0 / 0BSD / Unlicense / BlueOak）。',
   )
