@@ -6,6 +6,11 @@ export default defineConfig({
   srcDir: 'src',
   // Vue 只服务界面层（entrypoints），core 仍是纯函数，不引框架。
   modules: ['@wxt-dev/module-vue'],
+  // sources zip 只给 AMO 复核「能重建出包」用：商店截图是提审材料、不参与构建，
+  // 8 张 @2x PNG 让 sources zip 从约 0.7 MB 涨到 6.1 MB（M8-5 引入），这里排除掉。
+  zip: {
+    excludeSources: ['docs/store/screenshots'],
+  },
   // manifest 按目标浏览器分化（N-15）：chrome 出 MV3，firefox 出 MV2 并补固定 gecko id。
   // 没有固定 id 时 Firefox 临时加载每次给新 UUID，storage.local 跟着丢，无法做双目标回归。
   manifest: ({ browser }) => ({

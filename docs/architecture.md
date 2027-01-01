@@ -1,6 +1,6 @@
 # 架构与分层
 
-> 状态：框架层、界面层与插件体系均已落地并经真机验证（2027-01-01，`main` @ `cd0e34a`）；界面口径见 `docs/ui-spec.md` v2.8，插件口径见 `docs/plugin-system.md`，剩余功能与切片编排见 `docs/plan-2027-01.md`。
+> 状态：框架层、界面层与插件体系均已落地并经真机验证（2027-01-02，`main` @ `eb49212`，版本 `0.1.1`）；界面口径见 `docs/ui-spec.md` v3.3，插件口径见 `docs/plugin-system.md`，剩余功能与切片编排见 `docs/plan-2027-01.md`。
 > 决策依据：`docs/decisions/0001-技术栈与仓结构.md`；主方案见 `docs/project-plan.md`；门禁口径见 `docs/local-dev-general-plan.md` §3.2。
 
 ## 1. 分层与依赖方向

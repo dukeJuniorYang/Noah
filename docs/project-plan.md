@@ -5,7 +5,7 @@
 > `docs/checklists/roadmap.md` 的任务台账按本文第 7 节重排，历史 M0 记录保留不改；
 > M7 起的剩余功能与切片编排见 `docs/plan-2027-01.md`。
 >
-> **代码基线**：三端一致 `cd0e34a`（GitHub `dukeJuniorYang/Noah` / Gitee `futbyte/Noah`）。
+> **代码基线**：三端一致 `eb49212`（版本 `0.1.1`；GitHub `dukeJuniorYang/Noah` / Gitee `futbyte/Noah`）。
 > **官方依据**：wxt.dev 12 个页面（project-structure、entrypoints、frontend-frameworks、config/manifest、config/browser-startup、config/auto-imports、storage、messaging、unit-testing、i18n、target-different-browsers、publishing），结论已与本地 `node_modules/wxt` 0.21.5 类型声明交叉核对。
 
 ---
@@ -258,7 +258,7 @@ export async function migrateLegacySettings(): Promise<'migrated' | 'noop'> {
 - 图标：`public/icon-16/32/48/96/128.png`（WXT 按文件名自动生成 `manifest.icons`，MV2 额外生成 `browser_action.default_icon`）。
 - 权限 `['storage', 'contextMenus']`（2026-12-31 因界面重设计新增 `contextMenus`），新增须在 PR 说明用途（`wxt.config.ts` 已有注释约定）。
 - 设置页以独立标签页打开：在 `src/entrypoints/options/index.html` 写 `<meta name="manifest.open_in_tab" content="true" />`，WXT 据此生成 `options_ui`；直接写在 `wxt.config.ts` 的 `manifest.options_ui` 会被 entrypoint 生成逻辑覆盖。
-- `version` 继续取 `package.json`（0.1.0）；升版只在发布任务里做，日常 PR 不动。
+- `version` 继续取 `package.json`（现为 `0.1.1`）；升版只在发布任务里做，日常 PR 不动。
 - manifest 在 N-15 改为函数形式（`({ browser }) => ({...})`）：只有 `browser === 'firefox'` 时才补 `browser_specific_settings.gecko`，chrome 分支不出现该键。固定 gecko id 是必须的——Firefox 临时加载若没有 id，每次给新 UUID，`storage.local` 随之丢失，双目标回归无从谈起。
 - MV2 差异由 WXT 自动转换，实测（2026-12-31）：`background.service_worker` → `background.scripts`、`action` → `browser_action`，`options_ui` 与 `_locales` 原样保留；两目标体积一致（154 kB）。
 
@@ -365,7 +365,7 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest)
   → build → build:firefox → zip → zip:firefox → check:artifacts
 ```
 
-- 全部九步都进 `npm run gate`：构建与 zip 放在断言之前，断言才有真实产物可查（原计划把 `check:artifacts` 排在 build 前，实际无法成立，已按此顺序固化）。
+- 全部十步都进 `npm run gate`：构建与 zip 放在断言之前，断言才有真实产物可查（原计划把 `check:artifacts` 排在 build 前，实际无法成立，已按此顺序固化）。
 - CI 只跑 `npm run gate` 一个入口，随后上传 `chrome-mv3` / `firefox-mv2` / `zips` 三份 artifact；不再单列 build 步骤。
 - 任一检查失败即视为阻塞合并，不改保护规则 context 名 `static gate`。
 
