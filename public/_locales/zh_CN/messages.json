@@ -356,6 +356,39 @@
   "optionsPluginSettingsOpen": {
     "message": "打开"
   },
+  "optionsNavProject": {
+    "message": "项目"
+  },
+  "optionsNavPlugins": {
+    "message": "已启用插件"
+  },
+  "optionsNavSearch": {
+    "message": "搜索设置"
+  },
+  "optionsNavEmpty": {
+    "message": "没有匹配的设置"
+  },
+  "optionsNavCustomized": {
+    "message": "已自定义 {count}"
+  },
+  "optionsPluginInfo": {
+    "message": "插件信息"
+  },
+  "optionsPluginState": {
+    "message": "状态"
+  },
+  "optionsPluginEnabled": {
+    "message": "已启用"
+  },
+  "optionsPluginNoSettings": {
+    "message": "这个插件没有可配置项"
+  },
+  "optionsPluginDisabledNotice": {
+    "message": "已停用 {name}，可在插件市场中重新启用"
+  },
+  "optionsPluginMarket": {
+    "message": "在市场中管理"
+  },
   "newtabClockWidget": {
     "message": "时钟"
   }

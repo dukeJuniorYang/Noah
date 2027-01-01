@@ -188,7 +188,8 @@ function onSubmitRange(key: string, event: Event): void {
 .plugin-settings__segment--active,
 .plugin-settings__segment--active:hover {
   background: var(--noah-seg-active-bg);
-  color: var(--noah-text);
+  /* 玻璃上下文里选中段会变白，文字必须跟着换深色（与 ThemeSegmented 同一份令牌） */
+  color: var(--segmented-active-ink, var(--noah-text));
   box-shadow: var(--noah-shadow-control);
 }
 

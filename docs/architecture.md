@@ -55,9 +55,10 @@ src/core/             纯函数层：设置模型、消息协议、纯数据变�
 | 右键菜单 | `src/runtime/context-menu.ts` | `buildContextMenus(settings, chains)` 纯函数（既有四组 + 插件命令段，链上有 API 子项时多挂 `parentId` 子菜单）、`installContextMenus(settings, plugins)`、`registerContextMenuHandlers` / `handleContextMenuClick`（先按 API 子项 id 分流并按 `kind` 走动作或宿主服务，再按插件 id，最后才是宿主自己的项）、`runPluginCommand` 与 `executeCommandAction`（四个预定义动作的唯一执行点，跨插件 API 的 `command` 子项也走它） |
 | 后台接线 | `src/entrypoints/background.ts` | 启动迁移 + 安装菜单 + 重建注入注册 + 订阅（`settingsItem` / `pluginItem` / `permissions.onAdded` / `permissions.onRemoved`）；分发 `ping` / `settings/get` / `settings/patch` / `plugins/get` / `plugins/action` / `plugins/commands` / `plugins/api` |
 | 界面状态机 | `src/composables/useSettings.ts` | 即改即存、撤销窗口、状态文案；`useThemeMode.ts` 把 `theme` 落到 `html[data-theme]` |
-| 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow` |
+| 展示组件 | `src/components/` | `ToggleSwitch` / `ThemeSegmented` / `UndoBar` / `SettingRow`；设置中心另有 `SettingsNav`（左栏：搜索 + 分组 + 导航项 + 键盘循环 + 空态）与 `SettingsIconChip`（22/28px 圆角方块图标，五色 tone 渐变，无图标时落首字母） |
 | 弹窗 | `src/entrypoints/popup/` | 320px 单页：hero + 两项设置 + 更多设置 + 撤销条 |
-| 设置页 | `src/entrypoints/options/` | 640px 整页四组（通用 / 个性化 / 撤销窗口 / 关于），独立标签页打开 |
+| 设置导航 | `src/core/settings-nav.ts` | 纯函数：`SETTINGS_SECTIONS` / `SettingsNavTarget`（`{kind:'section',section}` 或 `{kind:'plugin',pluginId}`）、`buildSettingsNav`（项目四分区 + 只收 `state === 'enabled'` 的插件，顺序沿用清单，搜索按当前语言匹配标题与插件名/id、空组省略）、`flattenSettingsNav` / `targetOfEntry` / `isSameTarget` / `resolveVisibleTarget`（目标已不可见时回 `null`）、`firstTargetOf` / `nextTargetOf`（键盘循环取模）、`resolveSettingsHash` / `settingsHashOf`（`#section=<id>` 与 `#plugin=<id>` 互转，脏输入回 `null`）、`sectionTitleOf` / `settingsSectionTone`；零 I/O，选项页与测试共用 |
+| 设置页 | `src/entrypoints/options/` | 两栏设置中心：跨栏 hero + 左栏 `SettingsNav`（搜索 + 「项目四分区 / 已启用插件」）+ 右面板（分区卡片 / 插件配置母版），选中状态落在 hash，独立标签页打开 |
 | 插件市场 | `src/entrypoints/market/` | 1080px 整页橱窗（`market.html`）：静态数据 + `copy.market.*` + 导航分组 / 搜索筛选（无空结果时显示空态），只读设置以跟随主题；从 popup、设置页 hero / 「关于」、右键菜单开新标签打开 |
 
 ## 3. 消息协议

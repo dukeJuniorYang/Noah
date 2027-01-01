@@ -1,6 +1,9 @@
-/* options 页面级布局：macOS「系统偏好设置」的分组卡结构不变（单列 640、卡片内 18px 图标行），
-   材质换成 macdock.css 的玻璃（两段白 + 背景模糊 + 内高光），整页铺同一张山湖壁纸，
-   于是设置页读起来像桌面上浮着的一组玻璃面板。 */
+/* options 页面级布局（M6-0 设置中心）：
+   从「单列 640 + 四张卡」改成「顶部品牌条 + 左导航 236 + 右面板」的两栏，
+   材质仍是 macdock.css 的玻璃（半透明白 + 背景模糊 + 内高光），整页铺同一张山湖壁纸。
+
+   为什么面板内部滚动而不是整页滚动：左栏要一直可见（用户随时能跳到另一个插件），
+   右侧内容多少不定（插件面板带配置卡时会很长），只让右面板滚是唯一能让两者都不动的解。 */
 
 body {
   min-height: 100vh;
@@ -8,12 +11,14 @@ body {
 
 .options {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
   gap: 14px;
-  max-width: 640px;
+  max-width: 1000px;
+  height: 100vh;
   margin: 0 auto;
-  padding: 28px 16px 36px;
+  padding: 22px 20px 20px;
   color: var(--md-ink);
   --noah-text: var(--md-ink);
   --noah-text-dim: var(--md-ink-dim);
@@ -26,16 +31,17 @@ body {
 
 .options__hero {
   display: flex;
+  grid-column: 1 / -1;
   align-items: center;
   gap: 14px;
-  padding: 16px;
+  padding: 14px 16px;
   border-radius: var(--md-radius);
 }
 
 .options__app-icon {
   flex: 0 0 auto;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   box-shadow:
     0 0 0 0.5px rgba(255, 255, 255, 0.3),
@@ -67,26 +73,214 @@ body {
   line-height: 1.4;
 }
 
-.options__card {
-  padding: 14px;
+/* —— 左栏 —— */
+.hub__sidebar {
+  min-height: 0;
+  padding: 12px 10px 12px 12px;
   border-radius: var(--md-radius);
+  overflow: hidden;
 }
 
-.options__section {
+/* —— 右面板 —— */
+.hub__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--md-radius);
+  overflow: hidden;
+}
+
+/* 面板顶栏：标题居中、关闭按钮贴右（与系统设置的二级面板一致）。 */
+.hub__panel-bar {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--md-line-soft);
+}
+
+.hub__panel-title {
   margin: 0;
   color: var(--md-ink);
   font-size: var(--noah-font-body);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
-.options__section-hint {
-  margin: 2px 0 8px;
+.hub__close {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: var(--md-ink-dim);
+  cursor: pointer;
+  transition:
+    background 120ms var(--md-ease),
+    color 120ms var(--md-ease);
+}
+
+.hub__close:hover {
+  background: var(--md-hover);
+  color: var(--md-ink);
+}
+
+.hub__close svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.hub__panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+}
+
+/* 分组：小标签在上、卡片在下，组与组之间 16px——与截图的分段节奏一致。 */
+.hub__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.hub__group:last-child {
+  margin-bottom: 0;
+}
+
+.hub__group-label {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--md-ink-muted);
+  font-size: var(--noah-font-caption);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+/* 卡片：白玻璃实底（比外层薄玻璃更亮一档），不叠加 backdrop-filter，避免两层模糊发糊。 */
+.hub__card {
+  padding: 12px 14px;
+  border: 0.5px solid var(--md-line);
+  border-radius: var(--md-radius-sm);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)),
+    var(--md-thin-veil);
+  box-shadow: var(--md-inner-light);
+}
+
+:root[data-theme='light'] .hub__card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72)),
+    var(--md-thin-veil);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .hub__card {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72)),
+      var(--md-thin-veil);
+  }
+}
+
+/* 提示条（停用后的去向说明）：与行 hint 同口径，但独立成条以便被真机读到。 */
+.hub__notice {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--noah-accent-soft);
+  color: var(--md-ink);
   font-size: var(--noah-font-caption);
   line-height: 1.4;
 }
 
+/* 胶囊：状态归因与计数共用一种形状（22px 高、10px 内距、999 圆角）。 */
+.hub__pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: var(--noah-control-h);
+  padding: 0 10px;
+  border: 0.5px solid var(--md-line);
+  border-radius: var(--noah-radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--md-ink-dim);
+  font: inherit;
+  font-size: var(--noah-font-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hub__pill--on {
+  border-color: transparent;
+  background: var(--noah-accent-soft);
+  color: var(--noah-accent);
+}
+
+/* 可点击胶囊：与只读胶囊同尺寸，靠 hover 说明它是按钮。 */
+.hub__pill--action {
+  cursor: pointer;
+  transition:
+    background 120ms var(--md-ease),
+    color 120ms var(--md-ease);
+}
+
+.hub__pill--action:hover:not(:disabled) {
+  background: var(--md-hover);
+  color: var(--md-ink);
+}
+
+.hub__pill--action:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* 配置段的表头：三枚胶囊一行，右对齐分组；不占 SettingRow 的行结构。 */
+.hub__setting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--noah-space-2);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--noah-line);
+}
+
+.hub__capabilities {
+  color: var(--md-ink-dim);
+  font-size: var(--noah-font-caption);
+  text-align: right;
+}
+
+.hub__empty {
+  margin: 0;
+  padding: 6px 0 2px;
+  color: var(--md-ink-muted);
+  font-size: var(--noah-font-caption);
+}
+
+/* 撤销条落在面板底部：设置项的反馈与设置页同一处，不跟内容一起滚走。 */
+.hub__panel > .undo-bar {
+  flex: 0 0 auto;
+  padding: 8px 18px 10px;
+  border-top: 1px solid var(--md-line-soft);
+}
+
+/* —— 控件（沿用原口径） —— */
 .options__input {
   width: 180px;
   height: var(--noah-control-h);
@@ -201,5 +395,24 @@ body {
     box-shadow:
       0 0 0 0.5px rgba(0, 0, 0, 0.12),
       0 6px 16px rgba(15, 30, 45, 0.16);
+  }
+}
+
+/* 窄窗：两栏收成一栏，左栏变成横向滚动的导航条（不引入新的断点体系，只有一个 860）。 */
+@media (max-width: 860px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    height: auto;
+    min-height: 100vh;
+    padding: 16px 12px;
+  }
+
+  .hub__sidebar {
+    overflow-x: auto;
+  }
+
+  .hub__panel {
+    min-height: 60vh;
   }
 }

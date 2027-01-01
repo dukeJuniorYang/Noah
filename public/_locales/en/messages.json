@@ -356,6 +356,39 @@
   "optionsPluginSettingsOpen": {
     "message": "Open"
   },
+  "optionsNavProject": {
+    "message": "Project"
+  },
+  "optionsNavPlugins": {
+    "message": "Enabled plugins"
+  },
+  "optionsNavSearch": {
+    "message": "Search settings"
+  },
+  "optionsNavEmpty": {
+    "message": "No matching settings"
+  },
+  "optionsNavCustomized": {
+    "message": "{count} customized"
+  },
+  "optionsPluginInfo": {
+    "message": "Plugin info"
+  },
+  "optionsPluginState": {
+    "message": "Status"
+  },
+  "optionsPluginEnabled": {
+    "message": "Enabled"
+  },
+  "optionsPluginNoSettings": {
+    "message": "This plugin has nothing to configure"
+  },
+  "optionsPluginDisabledNotice": {
+    "message": "{name} is now disabled — re-enable it from the market"
+  },
+  "optionsPluginMarket": {
+    "message": "Manage in market"
+  },
   "newtabClockWidget": {
     "message": "Clock"
   }
