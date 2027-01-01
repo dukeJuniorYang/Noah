@@ -35,6 +35,7 @@ export type RequestMessage =
       readonly key: string
       readonly value: PluginSettingValue
     }
+  | { readonly type: 'plugins/settings/reset'; readonly id: string }
   | { readonly type: 'plugins/commands' }
   | { readonly type: 'plugins/api'; readonly consumerId: string; readonly api: string }
 
@@ -129,6 +130,12 @@ export function parseRequest(raw: unknown): RequestMessage | null {
       }
 
       return { type: 'plugins/settings/set', id, key, value }
+    }
+    // 恢复默认：只带 id（整段配置回默认，不需要键），未知插件同样交给仓储判定。
+    case 'plugins/settings/reset': {
+      const id = raw.id
+
+      return typeof id === 'string' && id.length > 0 ? { type: 'plugins/settings/reset', id } : null
     }
     default:
       return null

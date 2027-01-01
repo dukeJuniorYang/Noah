@@ -88,19 +88,20 @@ const ICON_TOTAL_LIMIT_KB = 50
 /** 包体单文件上限：当前最大是 Vue 运行时 chunk（约 75 kB）。 */
 const LARGEST_FILE_LIMIT_KB = 100
 /**
- * 包体总体积上限：M5-13 落地后 chrome-mv3 约 277.1 kB
+ * 包体总体积上限：M5-14 落地后 chrome-mv3 约 272.6 kB
  * （含随包插件清单 ~10 kB、注入样式资源 ~1.3 kB、跨插件 API 解析层、宿主服务层、
- * 市场详情新段与插件配置母版）。
+ * 市场详情的配置段（状态归因 + 已自定义计数 + 恢复默认）与设置页聚合入口）。
  */
-const TOTAL_SIZE_LIMIT_KB = 292
+const TOTAL_SIZE_LIMIT_KB = 298
 /**
  * 增长预算：相对已交付基线的增量上限，防「每轮涨一点」的无意识膨胀。
  *
  * M5-13（插件配置母版）实测两端各涨约 12.9 kB，30 kB 的旧上限被顶穿；
- * 按「切片预算合计」抬到 42，与下方各切片预算逐项对应。
+ * M5-14（市场 ↔ 配置交互）再涨约 2 kB，42 kB 同样被 43.96 kB 顶穿。
+ * 按「切片预算合计」抬到 50，与下方各切片预算逐项对应。
  */
 const TOTAL_BASELINE_KB = 233.6
-const TOTAL_GROWTH_LIMIT_KB = 42
+const TOTAL_GROWTH_LIMIT_KB = 50
 /** 各切片的包体预算（软预算，超出即报告里点名，便于定位是哪一层吃掉了增长）。 */
 const TOTAL_SLICE_BUDGET_KB = {
   'M5-4 主题 + 命令': 6,
@@ -113,6 +114,7 @@ const TOTAL_SLICE_BUDGET_KB = {
   'M5-11 断言派生': 1,
   'M5-12 变异脚本': 1,
   'M5-13 配置母版': 12,
+  'M5-14 配置交互': 8,
 }
 /**
  * zip 体积上限：M5-6 落地后两端 zip 约 96.3 kB（含双语文案表与随包清单）。

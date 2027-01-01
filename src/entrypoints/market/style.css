@@ -980,6 +980,76 @@ body {
   color: var(--md-ink-muted);
 }
 
+/* 配置段标题行：标题、状态胶囊与「已自定义」计数同一基线，胶囊靠右对齐。 */
+.market__detail-block-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.market__detail-setting-state,
+.market__detail-setting-count {
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 状态胶囊：与注入能力的「待授权」同一形态，靠 data-setting-state 换色。 */
+.market__detail-setting-state {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 0.5px var(--md-line-soft);
+  color: var(--md-ink-muted);
+}
+
+.market__detail-setting-state[data-setting-state='enabled'] {
+  background: var(--noah-seg-active-bg);
+  box-shadow: var(--noah-shadow-control);
+  color: var(--noah-text);
+}
+
+.market__detail-setting-state[data-setting-state='disabled'] {
+  background: rgba(255, 159, 10, 0.16);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 159, 10, 0.5);
+  color: #ffb454;
+}
+
+.market__detail-setting-count {
+  color: var(--md-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 恢复默认：列表下方的一条低调胶囊。
+   不能做成纯文字——11px 纯文字会与上一行的 hint 连成一片，看起来像说明而不是按钮。 */
+.market__detail-setting-reset {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 0.5px var(--md-line-soft);
+  color: var(--md-ink-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.market__detail-setting-reset:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--noah-text);
+}
+
+.market__detail-setting-reset:focus-visible {
+  box-shadow: var(--noah-focus-ring);
+}
+
 .market__detail-capabilities,
 .market__detail-permissions,
 .market__detail-apis {

@@ -332,6 +332,30 @@
   "marketDetailSettingsLocked": {
     "message": "Enable to edit"
   },
+  "marketDetailSettingsStateAvailable": {
+    "message": "Configurable once installed"
+  },
+  "marketDetailSettingsStateDisabled": {
+    "message": "Disabled · settings kept"
+  },
+  "marketDetailSettingsStateEnabled": {
+    "message": "Editable"
+  },
+  "marketDetailSettingsCustomized": {
+    "message": "{count} customized"
+  },
+  "marketDetailSettingsReset": {
+    "message": "Reset to defaults"
+  },
+  "optionsPluginSettings": {
+    "message": "Plugin settings"
+  },
+  "optionsPluginSettingsHint": {
+    "message": "{settings} configurable · {customized} customized"
+  },
+  "optionsPluginSettingsOpen": {
+    "message": "Open"
+  },
   "newtabClockWidget": {
     "message": "Clock"
   }

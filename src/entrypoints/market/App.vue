@@ -30,6 +30,8 @@ const {
   close,
   apply,
   setSetting,
+  resetSettings,
+  customizedCountOf,
   primaryActionOf,
   canUninstall,
   canUpdate,
@@ -48,6 +50,19 @@ onMounted(async () => {
   }
 
   await Promise.all([loadSettings(), load()])
+
+  // 深链直接打开某个插件详情（market.html?plugin=<id>）：设置页的「插件配置」入口
+  // 用它把用户送到具体那一条插件的配置段，而不是让用户自己再找一遍。
+  const wanted = new window.URLSearchParams(window.location.search).get('plugin')
+
+  if (wanted) {
+    const target = visible.value.find((view) => view.id === wanted)
+
+    if (target) {
+      open(target)
+    }
+  }
+
   window.addEventListener('keydown', onKeydown)
   // 供真机脚本判断首屏就绪（与 options 页同口径）
   document.documentElement.dataset.noahReady = '1'
@@ -207,6 +222,30 @@ function changeSetting(key: string, value: PluginSettingValue): void {
   }
 
   void setSetting(view, key, value)
+}
+
+/**
+ * 配置段的状态归因：三种状态各给一句话，用户一眼知道「为什么灰」。
+ * 未安装与已停用都不可写，但原因不同——停用是「配置还在，启用就回来」。
+ */
+function settingsStateOf(view: PluginView): string {
+  if (view.state === 'enabled') {
+    return copy.market.detail.settingsStateEnabled
+  }
+
+  return view.state === 'disabled'
+    ? copy.market.detail.settingsStateDisabled
+    : copy.market.detail.settingsStateAvailable
+}
+
+function resetPluginSettings(): void {
+  const view = selected.value
+
+  if (!view || !settingsEditable(view) || busyId.value !== null) {
+    return
+  }
+
+  void resetSettings(view)
 }
 </script>
 
@@ -396,7 +435,7 @@ function changeSetting(key: string, value: PluginSettingValue): void {
     >
       <div class="market__detail-scrim" @click="close" />
 
-      <article class="market__detail-panel">
+      <article class="market__detail-panel" :data-plugin-id="selected.id">
         <header class="market__detail-head">
           <div class="ext-card__cover market__detail-cover" :class="selected.tone">
             <span class="ext-card__mark market__detail-mark" aria-hidden="true">
@@ -525,12 +564,42 @@ function changeSetting(key: string, value: PluginSettingValue): void {
         </section>
 
         <section v-if="selected.settings.length > 0" class="market__detail-block">
-          <h3 class="market__detail-block-title">{{ copy.market.detail.settings }}</h3>
+          <div class="market__detail-block-head">
+            <h3 class="market__detail-block-title">{{ copy.market.detail.settings }}</h3>
+            <span
+              class="market__detail-setting-state"
+              :data-setting-state="selected.state"
+              :data-setting-customized="customizedCountOf(selected)"
+            >
+              {{ settingsStateOf(selected) }}
+            </span>
+            <span
+              v-if="customizedCountOf(selected) > 0"
+              class="market__detail-setting-count"
+              data-setting-customized-count
+            >
+              {{
+                copy.market.detail.settingsCustomized.replace(
+                  '{count}',
+                  String(customizedCountOf(selected)),
+                )
+              }}
+            </span>
+          </div>
           <PluginSettings
             :settings="selected.settings"
             :locked="!settingsEditable(selected)"
             @change="changeSetting"
           />
+          <button
+            v-if="settingsEditable(selected) && customizedCountOf(selected) > 0"
+            class="market__detail-setting-reset"
+            type="button"
+            data-setting-reset="1"
+            @click="resetPluginSettings"
+          >
+            {{ copy.market.detail.settingsReset }}
+          </button>
         </section>
 
         <footer class="market__detail-actions">

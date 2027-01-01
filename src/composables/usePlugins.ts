@@ -10,6 +10,7 @@ import {
 } from '@/core/plugins'
 import { resolvePluginApis, type PluginApiBinding } from '@/core/plugin-api'
 import type { PluginSettingValue } from '@/core/plugin-settings'
+import { countCustomizedSettings } from '@/core/plugin-settings'
 import {
   hasInjectCapability,
   injectOriginsOf,
@@ -56,6 +57,9 @@ export interface UsePlugins {
   close(): void
   apply(view: PluginView, action: PluginAction): Promise<void>
   setSetting(view: PluginView, key: string, value: PluginSettingValue): Promise<void>
+  resetSettings(view: PluginView): Promise<void>
+  /** 已自定义条数（`value !== default`），市场列表与详情共用。 */
+  customizedCountOf(view: PluginView): number
   primaryActionOf(view: PluginView): PluginActionChoice
   canUninstall(view: PluginView): boolean
   canUpdate(view: PluginView): boolean
@@ -241,6 +245,30 @@ export function usePlugins(): UsePlugins {
     syncView(response.data.plugin)
   }
 
+  /** 恢复默认：与 `setSetting` 同一条原则——不占 `busyId`，成功用后台回带的视图替换。 */
+  async function resetSettings(view: PluginView): Promise<void> {
+    notice.value = ''
+
+    const response = await request<{ plugin: PluginView; applied: boolean }>({
+      type: 'plugins/settings/reset',
+      id: view.id,
+    })
+
+    if (!response.ok) {
+      failed.value = true
+      notice.value = response.message
+
+      return
+    }
+
+    failed.value = false
+    syncView(response.data.plugin)
+  }
+
+  function customizedCountOf(view: PluginView): number {
+    return countCustomizedSettings(view.settings)
+  }
+
   /**
    * 主按钮：**可更新优先于启用/停用**——包内清单版本比用户装下的新时，最该做的事是更新。
    * 其余按安装态给装/停/启。
@@ -306,6 +334,8 @@ export function usePlugins(): UsePlugins {
     close,
     apply,
     setSetting,
+    resetSettings,
+    customizedCountOf,
     primaryActionOf,
     canUninstall,
     canUpdate,

@@ -586,3 +586,14 @@ zh（9333）与 en（9335）各一轮 41/41 全绿。包体 233.6 → 236.69 kB�
 - **母版不能放进 `market/style.css`**：market 的样式是按页面组织的全局 CSS，把控件写进去会让「组件」退化成「页面片段」，options 页想复用就只能复制。做法是把控件封成 `components/PluginSettings.vue`（scoped），页面只负责放一个 `<PluginSettings>`；代价是组件样式只能用 `--noah-*` 令牌，不能用 market 的 `--md-*` 玻璃变量——正好也是我们想要的（组件不绑页面）。
 - **文本与滑块必须走 `change` 而不是 `input`**：`input` 每敲一个字符就发一条 `plugins/settings/set`，既会让后台反复写存储，也会让「值以存储为准」的回填与光标位置打架。开关与胶囊是离散值，点击即提交没有这个问题。
 - **`data-setting-value` 与 `[data-setting-option]` 是两套**：胶囊组的当前值在容器上（`data-setting-value`）、每段的值在自己身上（`data-setting-option`）。真机按 kind 分支读，别用一个选择器套四种控件——滑块没有 option、开关没有 value 文本。
+
+### 19.5 市场 ↔ 配置的四个交互点（v2.6，M5-14）
+
+| 交互 | 版式 | 选择器 / 断言读法 |
+| --- | --- | --- |
+| 状态归因 | 配置段标题行：标题（11px 大写）+ 右侧状态胶囊 + 「已自定义 N 项」 | `[data-setting-state]` 取 `available` / `disabled` / `enabled`；胶囊配色沿用能力胶囊（启用实心白、停用琥珀、未安装中性灰），不新增第四种视觉 |
+| 改过什么 | 同上，胶囊左侧的小字计数 | `[data-setting-customized]` 是**属性**（数值），「已自定义 N 项」文字只在 N > 0 时渲染；断言读属性，不读文案 |
+| 退回默认 | 配置列表下方的胶囊按钮，左对齐 | `[data-setting-reset]` 只在「可编辑且 N > 0」时存在；做成胶囊而不是纯文字——11px 纯文字与上一行 hint 同字号同色，会看着像说明 |
+| 直达 | 设置页「关于」组新增一行，按钮「打开」 | `#open-plugin-settings`；hint 形如「可配置的插件 1 个 · 已自定义 2 项」。落地页是 `market.html?installed=1[&plugin=<id>]`，详情面板带 `data-plugin-id` 供断言认人 |
+
+**一条踩坑（M5-14）**：`?plugin=` 深链必须在 `load()` 之后才解析——首屏还没拿到视图时 `visible` 是空数组，按 id 找不到目标，详情不会打开。顺序写成「先 `await Promise.all([loadSettings(), load()])`，再读 query 并 `open()`」，否则会得到「深链进了市场但停在列表」的静默失败（不报错，所以很容易被当成浏览器没带参数）。

@@ -29,6 +29,27 @@ const installedLabel = computed(() =>
   copy.options.installedCount.replace('{count}', String(installedPlugins.value)),
 )
 
+/**
+ * 插件配置的聚合统计：「可配置的插件」= 已安装且清单里声明了 settings 的条数，
+ * 「已自定义」= 所有这些插件里 `value !== default` 的项数和。两个数都从
+ * `plugins/get` 的视图直接派生，设置页不自己读配置存储。
+ */
+const pluginSettings = ref<{ configurable: number; customized: number; targets: string[] }>({
+  configurable: 0,
+  customized: 0,
+  targets: [],
+})
+const pluginSettingsHint = computed(() =>
+  copy.options.pluginSettingsHint
+    .replace('{settings}', String(pluginSettings.value.configurable))
+    .replace('{customized}', String(pluginSettings.value.customized)),
+)
+
+/** 有且只有一条插件被改过配置时，深链直达它；否则回列表。 */
+const pluginSettingsTarget = computed(() =>
+  pluginSettings.value.targets.length === 1 ? pluginSettings.value.targets[0] : null,
+)
+
 /** 应用图标：macOS 设置页标题左侧 48px 徽标，直接用打包后的扩展图标。 */
 const appIcon = browser.runtime.getURL('/icon-128.png')
 
@@ -74,6 +95,18 @@ function openInstalled(): void {
   void browser.tabs.create({ url: browser.runtime.getURL('/market.html?installed=1') })
 }
 
+/**
+ * 「插件配置」入口：已有自定义值时直接把用户送到那一条插件的配置段（`?plugin=` 深链），
+ * 还没改过任何值时落到已安装列表，让用户自己挑——省一步但不猜用户想配哪一个。
+ */
+function openPluginSettings(): void {
+  const search = pluginSettingsTarget.value
+    ? `?installed=1&plugin=${encodeURIComponent(pluginSettingsTarget.value)}`
+    : '?installed=1'
+
+  void browser.tabs.create({ url: browser.runtime.getURL(`/market.html${search}`) })
+}
+
 /** 插件计数只看安装记录，读失败就当 0（设置页不该因为有插件而打不开）。 */
 async function countInstalledPlugins(): Promise<number> {
   const response = await request<{ plugins: PluginView[] }>({ type: 'plugins/get' })
@@ -83,6 +116,31 @@ async function countInstalledPlugins(): Promise<number> {
   }
 
   return response.data.plugins.filter((plugin) => plugin.state !== 'available').length
+}
+
+/** 插件配置统计：可配置条数、已自定义项数、被改过配置的插件 id（用于深链）。 */
+async function readPluginSettingsStats(): Promise<{
+  configurable: number
+  customized: number
+  targets: string[]
+}> {
+  const response = await request<{ plugins: PluginView[] }>({ type: 'plugins/get' })
+
+  if (!response.ok) {
+    return { configurable: 0, customized: 0, targets: [] }
+  }
+
+  const configurable = response.data.plugins.filter(
+    (plugin) => plugin.state !== 'available' && plugin.settings.length > 0,
+  )
+  const customizedOf = (plugin: PluginView): number =>
+    plugin.settings.filter((setting) => setting.value !== setting.default).length
+
+  return {
+    configurable: configurable.length,
+    customized: configurable.reduce((total, plugin) => total + customizedOf(plugin), 0),
+    targets: configurable.filter((plugin) => customizedOf(plugin) > 0).map((plugin) => plugin.id),
+  }
 }
 
 watch(
@@ -98,6 +156,7 @@ onMounted(async () => {
   nameDraft.value = settings.value.greetingName
   version.value = browser.runtime.getManifest().version
   installedPlugins.value = await countInstalledPlugins()
+  pluginSettings.value = await readPluginSettingsStats()
   // 供真机脚本判断首屏数据已就绪（scripts/verify-extension.mjs 轮询该标记）
   document.documentElement.dataset.noahReady = '1'
 })
@@ -235,6 +294,25 @@ onMounted(async () => {
         </template>
         <button id="installed-count" class="options__button" type="button" @click="openInstalled">
           {{ installedLabel }}
+        </button>
+      </SettingRow>
+
+      <SettingRow :title="copy.options.pluginSettings" :hint="pluginSettingsHint">
+        <template #icon>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="2.4" />
+            <path
+              d="M9 2.8v2M9 13.2v2M2.8 9h2M13.2 9h2M4.6 4.6l1.4 1.4M12 12l1.4 1.4M13.4 4.6 12 6M6 12l-1.4 1.4"
+            />
+          </svg>
+        </template>
+        <button
+          id="open-plugin-settings"
+          class="options__button"
+          type="button"
+          @click="openPluginSettings"
+        >
+          {{ copy.options.pluginSettingsOpen }}
         </button>
       </SettingRow>
 
