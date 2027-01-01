@@ -27,8 +27,13 @@ import {
  * 它不碰 i18n（文字由调用方按 `locale` 选一侧、组件按 `copy` 取词）、不碰存储、不碰 DOM。
  */
 
-/** 项目自身的固定分区；顺序即左栏顺序，新增分区要同时补文案与面板。 */
-export const SETTINGS_SECTIONS = ['general', 'personal', 'undo', 'about'] as const
+/**
+ * 项目自身的固定分区；顺序即左栏顺序，新增分区要同时补文案与面板。
+ *
+ * `notes`（M7-2）排在「个性化」之后：「插件写给你的东西」与项目自身设置是第一层信息，
+ * 反馈与关于是第二层。
+ */
+export const SETTINGS_SECTIONS = ['general', 'personal', 'notes', 'undo', 'about'] as const
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]
 
 export type SettingsNavLocale = 'zh' | 'en'
@@ -157,6 +162,8 @@ export function settingsSectionTone(id: SettingsSectionId): PluginTone {
   switch (id) {
     case 'personal':
       return 'is-green'
+    case 'notes':
+      return 'is-violet'
     case 'undo':
       return 'is-amber'
     case 'about':

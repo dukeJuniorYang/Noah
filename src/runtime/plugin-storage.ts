@@ -10,6 +10,14 @@ import {
   type PluginSettingsStore,
 } from '@/core/plugin-settings'
 import {
+  EMPTY_PLUGIN_TRASH,
+  isTrashRestorable,
+  normalizePluginTrash,
+  PLUGIN_TRASH_STORAGE_KEY,
+  writePluginTrash,
+  type PluginTrashState,
+} from '@/core/plugin-trash'
+import {
   applyPluginAction,
   EMPTY_PLUGIN_STORE,
   normalizePluginStore,
@@ -58,6 +66,11 @@ export const pluginSettingsItem = storage.defineItem<PluginSettingsStore>(
   { fallback: EMPTY_PLUGIN_SETTINGS_STORE },
 )
 
+/** 卸载撤销暂存（M7-3）：只留最后一次卸载的记录 + 配置，5 秒内可还原。 */
+export const pluginTrashItem = storage.defineItem<PluginTrashState>(PLUGIN_TRASH_STORAGE_KEY, {
+  fallback: EMPTY_PLUGIN_TRASH,
+})
+
 export interface PluginApplyResult {
   readonly view: PluginView
   readonly applied: boolean
@@ -76,6 +89,10 @@ export interface PluginRepository {
   setSetting(id: string, key: string, value: unknown): Promise<PluginSettingResult | null>
   /** 整段配置回默认；`applied=false` 表示本来就没改过（不写盘）。 */
   resetSettings(id: string): Promise<PluginSettingResult | null>
+  /** 撤销上一次卸载：超出 5 秒窗口、id 不匹配、已经装回来都返回 null。 */
+  restore(id: string): Promise<PluginApplyResult | null>
+  /** 此刻是否还能撤销某个插件的卸载（界面据此决定给不给撤销按钮）。 */
+  canRestore(id: string): Promise<boolean>
 }
 
 export function createPluginRepository(): PluginRepository {
@@ -87,6 +104,19 @@ export function createPluginRepository(): PluginRepository {
 
   async function readSettings(): Promise<PluginSettingsStore> {
     return normalizePluginSettingsStore(await pluginSettingsItem.getValue(), plugins)
+  }
+
+  async function readTrash(): Promise<PluginTrashState> {
+    return normalizePluginTrash(await pluginTrashItem.getValue())
+  }
+
+  /** 撤销窗口只在「最后一次动作」内有效：任何别的插件动作都把这一格清掉。 */
+  async function dropTrash(): Promise<void> {
+    const current = normalizePluginTrash(await pluginTrashItem.getValue())
+
+    if (current.entry) {
+      await pluginTrashItem.setValue(EMPTY_PLUGIN_TRASH)
+    }
   }
 
   return {
@@ -102,6 +132,7 @@ export function createPluginRepository(): PluginRepository {
       }
 
       const store = await readStore()
+      const previousRecord = store.records[id]
       const next = applyPluginAction(store, manifest, action, Date.now())
       const applied = next !== store
 
@@ -116,6 +147,21 @@ export function createPluginRepository(): PluginRepository {
 
       if (cleared !== settings) {
         await pluginSettingsItem.setValue(cleared)
+      }
+
+      // 卸载成功时把「记录 + 该插件那一段配置」暂存下来，5 秒内可整份还原；
+      // 其它任何动作（装 / 启 / 停 / 更新 / 再卸一次）都让上一格失效——用户已经往下走了。
+      if (action === 'uninstall' && applied && previousRecord) {
+        await pluginTrashItem.setValue(
+          writePluginTrash({
+            pluginId: id,
+            record: previousRecord,
+            settings: settings.values[id] ?? {},
+            removedAt: Date.now(),
+          }),
+        )
+      } else if (applied && action !== 'uninstall') {
+        await dropTrash()
       }
 
       return { view: toPluginView(manifest, next, cleared), applied }
@@ -162,6 +208,43 @@ export function createPluginRepository(): PluginRepository {
       }
 
       return { view: toPluginView(manifest, await readStore(), next), applied }
+    },
+
+    async canRestore(id) {
+      return isTrashRestorable(await readTrash(), id, Date.now())
+    },
+
+    async restore(id) {
+      const manifest = plugins.find((plugin) => plugin.id === id)
+      const trash = await readTrash()
+
+      if (!manifest || !isTrashRestorable(trash, id, Date.now()) || !trash.entry) {
+        return null
+      }
+
+      const store = await readStore()
+
+      // 已经装回来了：设置页与市场页可能同时持有一个卸载动作，先回来的那次赢。
+      if (store.records[id]) {
+        return null
+      }
+
+      const next: PluginStore = {
+        schemaVersion: 1,
+        records: { ...store.records, [id]: trash.entry.record },
+      }
+      await pluginItem.setValue(next)
+
+      // 配置与原记录一起还回去：只还记录不还配置，用户会看到「装回来了但配置被清空」。
+      const settings = await readSettings()
+      const restored: PluginSettingsStore = {
+        schemaVersion: 1,
+        values: { ...settings.values, [id]: trash.entry.settings },
+      }
+      await pluginSettingsItem.setValue(restored)
+      await pluginTrashItem.setValue(EMPTY_PLUGIN_TRASH)
+
+      return { view: toPluginView(manifest, next, restored), applied: true }
     },
   }
 }

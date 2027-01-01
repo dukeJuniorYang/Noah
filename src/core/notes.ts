@@ -42,3 +42,49 @@ export function normalizeNotes(raw: unknown): NoteRecord[] {
       typeof (item as NoteRecord).createdAt === 'number',
   )
 }
+
+/**
+ * 删一条（M7-2）：保序、未知 id 原样返回**同一个引用**（调用方据此判 no-op，不写盘）。
+ *
+ * 便签列表是「按写入时间正序」的一维表，删中间一条不该让后面的顺序变化——
+ * 用户在管理面看到的次序必须与 note 小组件里的「最新一条」一致。
+ */
+export function removeNote(notes: readonly NoteRecord[], id: string): readonly NoteRecord[] {
+  const index = notes.findIndex((note) => note.id === id)
+
+  if (index < 0) {
+    return notes
+  }
+
+  return [...notes.slice(0, index), ...notes.slice(index + 1)]
+}
+
+/**
+ * 清空：返回空数组（新判断，调用方按「长度是否变化」决定要不要写盘）。
+ */
+export function clearNotes(): NoteRecord[] {
+  return []
+}
+
+/**
+ * 把外部给回来的一批便签并回列表（撤销删除 / 撤销清空用）。
+ *
+ * 规则：按 id 去重（已存在的以存储里的为准，撤销不该覆盖新写入的同 id 记录）、
+ * 按 `createdAt` 升序重排（撤销后位置仍等于原始写入次序）、超 `NOTE_LIMIT` 丢最旧的。
+ * 未提供有效记录时原样返回同一个引用，便于上层判 no-op。
+ */
+export function mergeNotes(
+  current: readonly NoteRecord[],
+  incoming: readonly NoteRecord[],
+): readonly NoteRecord[] {
+  const known = new Set(current.map((note) => note.id))
+  const additions = incoming.filter((note) => !known.has(note.id))
+
+  if (additions.length === 0) {
+    return current
+  }
+
+  return [...current, ...additions]
+    .sort((left, right) => left.createdAt - right.createdAt)
+    .slice(-NOTE_LIMIT)
+}

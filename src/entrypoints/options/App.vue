@@ -8,6 +8,7 @@ import SettingsNav from '@/components/SettingsNav.vue'
 import ThemeSegmented from '@/components/ThemeSegmented.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import UndoBar from '@/components/UndoBar.vue'
+import NotesPanel from '@/components/options/NotesPanel.vue'
 import { usePlugins } from '@/composables/usePlugins'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
@@ -29,6 +30,7 @@ import {
   type SettingsSectionId,
   type SettingsSectionSource,
 } from '@/core/settings-nav'
+import { request } from '@/runtime/messaging'
 import {
   GREETING_NAME_MAX_LENGTH,
   UNDO_SECONDS,
@@ -96,6 +98,7 @@ function sectionSource(id: SettingsSectionId, title: string): SettingsSectionSou
 const sections = computed<SettingsSectionSource[]>(() => [
   sectionSource('general', copy.options.general),
   sectionSource('personal', copy.options.personal),
+  sectionSource('notes', copy.options.notes),
   sectionSource('undo', copy.options.feedback),
   sectionSource('about', copy.options.about),
 ])
@@ -142,6 +145,8 @@ function panelHintOf(section: SettingsSectionId | null): string {
   switch (section) {
     case 'personal':
       return copy.options.personalHint
+    case 'notes':
+      return copy.options.notesHint
     case 'undo':
       return copy.options.feedbackHint
     case 'about':
@@ -153,6 +158,32 @@ function panelHintOf(section: SettingsSectionId | null): string {
 
 /** 动作结果说明（停用 / 卸载）：两种都会改变左栏构成，必须告诉用户它去哪了。 */
 const disabledNotice = ref('')
+
+/**
+ * 卸载撤销（M7-3）：卸载是唯一不可逆的动作，误点一次就丢配置与安装时间。
+ * 这里只持有「刚卸掉的是谁」与一个 5 秒计时器；能不能还真由后台的时间窗判定，
+ * 界面不负责安全，只负责在窗口内给出入口。过期后按钮自己消失。
+ */
+const undoPlugin = ref<{ id: string; name: string } | null>(null)
+let undoPluginTimer: ReturnType<typeof setTimeout> | null = null
+
+function closeUndo(): void {
+  if (undoPluginTimer !== null) {
+    clearTimeout(undoPluginTimer)
+    undoPluginTimer = null
+  }
+
+  undoPlugin.value = null
+}
+
+function armUndo(id: string, name: string): void {
+  closeUndo()
+  undoPlugin.value = { id, name }
+  undoPluginTimer = setTimeout(() => {
+    undoPluginTimer = null
+    undoPlugin.value = null
+  }, 5000)
+}
 
 const version = ref('')
 const nameDraft = ref('')
@@ -427,17 +458,49 @@ async function runPluginAction(action: PluginAction): Promise<void> {
   await apply(view, action)
 
   if (action === 'disable') {
+    closeUndo()
     disabledNotice.value = copy.options.pluginDisabledNotice.replace('{name}', name)
 
     return
   }
 
   if (action === 'uninstall') {
-    disabledNotice.value = copy.options.pluginUninstalled.replace('{name}', name)
+    disabledNotice.value = copy.options.pluginUninstallUndo.replace('{name}', name)
+    armUndo(view.id, name)
 
     return
   }
 
+  closeUndo()
+  disabledNotice.value = ''
+}
+
+/**
+ * 撤销刚才那次卸载：后台把「记录 + 配置」一起还回去，这里只刷新视图并回到那一项。
+ *
+ * 超时（窗口已过）时后台回 `bad_request`，这里把提示换成「撤销窗口已过」——
+ * 不给用户一个「点了没反应」的按钮。
+ */
+async function undoUninstall(): Promise<void> {
+  const pending = undoPlugin.value
+
+  if (!pending) {
+    return
+  }
+
+  closeUndo()
+
+  const response = await request<{ plugin: PluginView }>({ type: 'plugins/undo', id: pending.id })
+
+  if (!response.ok) {
+    disabledNotice.value = copy.options.undoExpired
+
+    return
+  }
+
+  await loadPlugins()
+  current.value = { kind: 'plugin', pluginId: pending.id }
+  writeHash()
   disabledNotice.value = ''
 }
 
@@ -602,8 +665,26 @@ onUnmounted(() => {
 
       <div class="hub__panel-body">
         <p v-if="disabledNotice" class="hub__notice" data-panel-notice="1">
-          {{ disabledNotice }}
+          <span data-panel-notice-text>{{ disabledNotice }}</span>
+          <!-- 卸载撤销（M7-3）：5 秒内可点；过期后按钮自己消失，不留一个点了没反应的入口 -->
+          <button
+            v-if="undoPlugin"
+            type="button"
+            class="hub__notice-undo"
+            data-plugin-undo="1"
+            @click="undoUninstall"
+          >
+            {{ copy.popup.undo }}
+          </button>
         </p>
+
+        <!-- 便签（M7-2）：插件写下的数据要能被看到、删掉、重写 -->
+        <div v-show="currentSection === 'notes'" class="hub__group" data-panel-section="notes">
+          <p class="hub__group-label">{{ panelHintOf('notes') }}</p>
+          <div class="hub__card">
+            <NotesPanel :plugins="views" />
+          </div>
+        </div>
 
         <!-- 通用 -->
         <div v-show="currentSection === 'general'" class="hub__group" data-panel-section="general">

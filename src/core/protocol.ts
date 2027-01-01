@@ -38,6 +38,11 @@ export type RequestMessage =
   | { readonly type: 'plugins/settings/reset'; readonly id: string }
   | { readonly type: 'plugins/commands' }
   | { readonly type: 'plugins/api'; readonly consumerId: string; readonly api: string }
+  | { readonly type: 'plugins/undo'; readonly id: string }
+  | { readonly type: 'notes/list' }
+  | { readonly type: 'notes/remove'; readonly id: string }
+  | { readonly type: 'notes/clear' }
+  | { readonly type: 'notes/restore'; readonly records: readonly unknown[] }
 
 export type ResponseMessage<T = unknown> =
   | { readonly ok: true; readonly data: T }
@@ -136,6 +141,28 @@ export function parseRequest(raw: unknown): RequestMessage | null {
       const id = raw.id
 
       return typeof id === 'string' && id.length > 0 ? { type: 'plugins/settings/reset', id } : null
+    }
+    // 撤销卸载（M7-3）：同样只带 id，时间窗与「是不是刚卸的那一个」由仓储判定。
+    case 'plugins/undo': {
+      const id = raw.id
+
+      return typeof id === 'string' && id.length > 0 ? { type: 'plugins/undo', id } : null
+    }
+    case 'notes/list':
+      return { type: 'notes/list' }
+    case 'notes/remove': {
+      const id = raw.id
+
+      return typeof id === 'string' && id.length > 0 ? { type: 'notes/remove', id } : null
+    }
+    case 'notes/clear':
+      return { type: 'notes/clear' }
+    // 撤销删除 / 撤销清空：回带的是一整批记录，逐条形状由 `normalizeNotes` 在后台收敛
+    // （协议层只保证「是一个数组」，不在这里复刻便签字段校验）。
+    case 'notes/restore': {
+      const records = raw.records
+
+      return Array.isArray(records) ? { type: 'notes/restore', records } : null
     }
     default:
       return null

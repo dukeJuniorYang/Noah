@@ -207,6 +207,25 @@ body {
   line-height: 1.4;
 }
 
+/* 卸载撤销按钮（M7-3）：同一行右侧的胶囊按钮，窗口过了就整枚消失。 */
+.hub__notice-undo {
+  margin-left: 8px;
+  height: var(--noah-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--noah-line);
+  border-radius: var(--noah-radius-control);
+  background: var(--noah-button-bg);
+  color: var(--noah-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.hub__notice-undo:hover {
+  background: var(--noah-button-bg-hover);
+}
+
 /* 胶囊：状态归因与计数共用一种形状（22px 高、10px 内距、999 圆角）。 */
 .hub__pill {
   display: inline-flex;

@@ -398,6 +398,40 @@
   "optionsPluginMarket": {
     "message": "Manage in market"
   },
+
+  "optionsNotes": {
+    "message": "Notes"
+  },
+  "optionsNotesHint": {
+    "message": "Notes written by plugins — delete one, or clear them all"
+  },
+  "optionsNotesEmpty": {
+    "message": "No notes yet — plugin notes will show up here"
+  },
+  "optionsNotesCount": {
+    "message": "{count} of {limit}"
+  },
+  "optionsNoteRemove": {
+    "message": "Delete"
+  },
+  "optionsNotesClear": {
+    "message": "Clear all"
+  },
+  "optionsNotesRemoved": {
+    "message": "Note deleted"
+  },
+  "optionsNotesCleared": {
+    "message": "Cleared {count} notes"
+  },
+  "optionsNotesRestored": {
+    "message": "Restored {count} notes"
+  },
+  "optionsPluginUninstallUndo": {
+    "message": "Uninstalled {name} — undo within 5 seconds"
+  },
+  "optionsUndoExpired": {
+    "message": "Undo window closed"
+  },
   "newtabClockWidget": {
     "message": "Clock"
   },

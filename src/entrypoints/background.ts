@@ -9,7 +9,7 @@ import { applySettingsPatch } from '@/core/settings'
 import { currentPluginLocale } from '@/utils/locale'
 import { installContextMenus, registerContextMenuHandlers } from '@/runtime/context-menu'
 import { onRequest } from '@/runtime/messaging'
-import { createNoteRepository } from '@/runtime/note-storage'
+import { createNoteRepository, normalizeNotes } from '@/runtime/note-storage'
 import { runHostService } from '@/runtime/plugin-host-services'
 import { syncPluginInjections } from '@/runtime/plugin-inject'
 import { createPluginRepository, pluginItem } from '@/runtime/plugin-storage'
@@ -122,6 +122,42 @@ export default defineBackground(() => {
 
         return okResponse({ plugin: result.view, applied: result.applied })
       }
+
+      // 撤销卸载（M7-3）：只有「5 秒内、且就是刚卸掉的那一个」能还回来，
+      // 记录与配置一起还；超时 / id 不匹配 / 已经装回来一律 bad_request。
+      case 'plugins/undo': {
+        const restored = await plugins.restore(message.id)
+
+        if (!restored) {
+          return errorResponse(
+            'bad_request',
+            `${message.id} 已超出撤销窗口，或不等同于刚卸载的那一个`,
+          )
+        }
+
+        return okResponse({ plugin: restored.view, applied: restored.applied })
+      }
+
+      // 便签管理面（M7-2）：列表给设置中心，删除 / 清空都回带被删的那几条，
+      // 页面据此做 5 秒撤销（撤销走 notes/restore 并回，位置按原始写入时间恢复）。
+      case 'notes/list':
+        return okResponse({ notes: await notes.list() })
+
+      case 'notes/remove': {
+        const result = await notes.remove(message.id)
+
+        if (!result.removed) {
+          return errorResponse('bad_request', `没有这条便签：${message.id}`)
+        }
+
+        return okResponse({ removed: result.removed, count: result.count })
+      }
+
+      case 'notes/clear':
+        return okResponse(await notes.clear())
+
+      case 'notes/restore':
+        return okResponse(await notes.restore(normalizeNotes(message.records)))
 
       // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的
       // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。
