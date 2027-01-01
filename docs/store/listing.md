@@ -1,6 +1,6 @@
 # Noah 商店文案（listing）
 
-> 版本：v0.1.0（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
+> 版本：v0.1.1（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
 > 两套文案：`zh-CN` 与 `en`。字段长度上限按 Chrome 商店表单：名称 ≤ 45 字符、短描述 ≤ 132 字符、详细描述 ≤ 16000 字符。
 > 截图脚本：`scripts/capture-store-shots.mjs`，产出 `docs/store/screenshots/<locale>/0*.png`；隐私说明见 [`privacy.md`](privacy.md)。
 
@@ -41,7 +41,7 @@ Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面
 默认不授予、随时可撤销。详见商店页的隐私说明。
 
 ■ 关于本版
-v0.1.0 是首发版：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
+v0.1.1 是首个上架版本：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
 ```
 
 ## 二、en
@@ -90,7 +90,7 @@ permissions (storage, context menus, bookmarks, tabs); site access for injecting
 optional, off by default and revocable at any time. See the privacy notice on this page.
 
 ■ About this release
-v0.1.0 is the first release: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
+v0.1.1 is the first published version: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
 one source tree.
 ```
 
