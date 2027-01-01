@@ -590,14 +590,20 @@ const CLICK_SETTING_RESET = `(() => {
   return true
 })()`
 
-/** 设置中心左栏 + 右面板的读点（M6-0）：选中态、分组、面板标题、插件面板与配置计数。 */
+/**
+ * 设置中心左栏 + 右面板的读点（M6-0 导航，M6-1 起扩到完整插件管理面）：
+ * 选中态、分组、面板标题、插件信息面（状态/版本/权限/注入/API）、配置段状态与动作条。
+ */
 const READ_HUB = `(() => {
   const items = [...document.querySelectorAll('.settings-nav__item')]
+  const textOfNode = (node) => node?.textContent?.trim() ?? null
   return {
     items: items.map((node) => ({
       id: node.getAttribute('data-nav-id'),
       kind: node.getAttribute('data-nav-kind'),
       selected: node.getAttribute('aria-selected') === 'true',
+      badge: node.querySelector('[data-nav-badge]')?.getAttribute('data-nav-badge') ?? null,
+      customizedBadge: node.querySelector('[data-nav-customized]')?.getAttribute('data-nav-customized') ?? null,
     })),
     groups: [...document.querySelectorAll('[data-nav-group]')].map((node) =>
       node.getAttribute('data-nav-group'),
@@ -615,6 +621,26 @@ const READ_HUB = `(() => {
       .filter((node) => node.offsetParent !== null)
       .map((node) => node.getAttribute('data-panel-section')),
     hash: location.hash,
+    panel: {
+      state: document.querySelector('[data-plugin-state]')?.getAttribute('data-plugin-state') ?? null,
+      version: textOfNode(document.querySelector('[data-plugin-version]')),
+      summary: textOfNode(document.querySelector('[data-plugin-summary]')),
+      update: textOfNode(document.querySelector('[data-plugin-update]')),
+      permissions: textOfNode(document.querySelector('[data-plugin-permissions]')),
+      inject: document.querySelector('[data-inject-state]')?.getAttribute('data-inject-state') ?? null,
+      provides: document.querySelectorAll('[data-plugin-provides] [data-api-role="provide"]').length,
+      consumes: document.querySelectorAll('[data-plugin-consumes] [data-api-role="consume"]').length,
+      apiBroken: document.querySelectorAll('[data-plugin-consumes] [data-api-reason]').length,
+      settingState:
+        document.querySelector('[data-setting-state]')?.getAttribute('data-setting-state') ?? null,
+      locked: Boolean(document.querySelector('[data-setting-locked]')),
+      primary: document.querySelector('[data-plugin-primary]')?.getAttribute('data-action') ?? null,
+      primaryLabel: textOfNode(document.querySelector('[data-plugin-primary]')),
+      toggle: document.querySelector('[data-plugin-toggle]')?.getAttribute('data-action') ?? null,
+      grant: Boolean(document.querySelector('[data-plugin-grant]')),
+      uninstall: Boolean(document.querySelector('[data-plugin-uninstall]')),
+      market: Boolean(document.querySelector('[data-plugin-market]')),
+    },
   }
 })()`
 
@@ -643,12 +669,30 @@ const CLICK_HUB_RESET = `(() => {
   return true
 })()`
 
-/** 点插件面板的停用按钮。 */
+/** 点插件面板的停用按钮（保留旧钩子：主按钮就是启停时它也带 data-plugin-toggle）。 */
 const CLICK_HUB_TOGGLE = `(() => {
   const el = document.querySelector('[data-plugin-toggle]')
   if (!el) throw new Error('未找到插件停用按钮')
   el.click()
   return true
+})()`
+
+/** 点动作条主按钮，返回它此刻的 data-action（更新 / 停用 / 启用三选一）。 */
+const CLICK_HUB_PRIMARY = `(() => {
+  const el = document.querySelector('[data-plugin-primary]')
+  if (!el || el.disabled) return null
+  const action = el.getAttribute('data-action')
+  el.click()
+  return action
+})()`
+
+/** 点动作条里的卸载。破坏性动作，但真机断言只验证「项消失 + 回落 + 提示」，不弹二次确认。 */
+const CLICK_HUB_UNINSTALL = `(() => {
+  const el = document.querySelector('[data-plugin-uninstall]')
+  if (!el || el.disabled) return null
+  const id = document.querySelector('[data-panel-plugin]')?.getAttribute('data-plugin-id') ?? null
+  el.click()
+  return id
 })()`
 
 /** 按 key 改一行配置：四种控件的提交方式与母版一致（开关/胶囊点击，文本/滑块走 change）。 */
@@ -1996,9 +2040,11 @@ async function main() {
       `note=${JSON.stringify(batchNote)} expect=${JSON.stringify(batchExpected)} child=${JSON.stringify(digestChildAtBatch)}`,
     )
 
-    // ⑧ 设置中心（M6-0）：左栏 = 项目四分区 + 已启用插件，选中即 hash，
-    //    搜索按当前语言过滤，插件项右面板复用同一份配置母版。
-    //    这一段用的是 ⑦ 已经装起来的三个插件（quick-note / read-later / digest），不额外改安装态。
+    // ⑧ 设置中心（M6-0 导航 → M6-1 完整插件管理面）：左栏 = 项目四分区 + 已安装插件
+    //    （已启用在前、已停用沉底），选中即 hash；右面板给出信息面（状态/版本/权限/注入/API）
+    //    与动作面（更新/启停/授权/卸载/外跳），配置仍复用同一份母版。
+    //    这一段用的是 ⑦ 已经装起来的插件（reader-pro / palette / quick-note / read-later / digest），
+    //    只改 digest 与 palette 的安装态，收尾统一由下面的 RESTORE 清存储。
     const hubPage = await openPage(client, loaded.id, 'options.html')
     const hub = await run(hubPage.sessionId, READ_HUB)
     const hubSections = hub.items.filter((item) => item.kind === 'section').map((item) => item.id)
@@ -2020,6 +2066,23 @@ async function main() {
         hub.visibleSections[0] === 'general' &&
         hub.pluginId === null,
       `sections=${JSON.stringify(hubSections)} plugins=${JSON.stringify(hubPlugins)} selected=${JSON.stringify(hubSelected)} title=${JSON.stringify(hub.title)} visible=${JSON.stringify(hub.visibleSections)}`,
+    )
+
+    // 左栏小字：一个位置只放最高优先的一条 —— 待授权、已自定义、已停用、无徽章四种同框出现。
+    // ⑦ 刚把 digest 的 batch-size 改成探针值，reader-pro 装而未授权，主题 aqua 在前面被停用，
+    // 三者的徽章因此都有真机证据；palette 装而未改配置，作为「无徽章」的对照。
+    const hubBadges = Object.fromEntries(hub.items.map((item) => [item.id, item.badge || null]))
+    const digestNavEntry = hub.items.find((item) => item.id === 'noah.ext.digest')
+
+    record(
+      '设置中心：左栏小字按优先级显示（待授权 / 已自定义 N / 已停用 / 无）',
+      hubBadges['noah.ext.reader-pro'] === 'pending' &&
+        hubBadges['noah.ext.digest'] === 'customized' &&
+        hubBadges['noah.theme.aqua'] === 'disabled' &&
+        hubBadges['noah.ext.palette'] === null &&
+        hubBadges['general'] === null &&
+        digestNavEntry?.customizedBadge === '1',
+      `badges=${JSON.stringify(hubBadges)} digest=${JSON.stringify(digestNavEntry)}`,
     )
 
     // 深链：`#section=<id>` 打开就落在该分区（刷新、分享、从别处跳进来都靠它）。
@@ -2050,16 +2113,42 @@ async function main() {
     )
     await run(hubPage.sessionId, SEARCH_NAV(''))
 
-    // 插件面板：选中已启用插件 → 右面板显示它自己的配置母版；改一项 → 「已自定义」跟着变；
+    // 插件面板：选中已启用插件 → 右面板给出完整信息面与动作条；改一项 → 「已自定义」跟着变；
     // 恢复默认 → 回到 0 且按钮禁用。
     const hubBatchSpec = (manifestOf('noah.ext.digest')?.settings ?? [])[0]
     const hubBatchProbe = hubBatchSpec ? probeValueOf(hubBatchSpec) : null
+    const digestManifest = manifestOf('noah.ext.digest')
     await run(hubPage.sessionId, CLICK_NAV('noah.ext.digest'))
     await sleep(300)
     // ⑦ 刚刚把 batch-size 改成了探针值，先恢复默认，让「改动 → 计数」这段从 0 起算。
     await run(hubPage.sessionId, CLICK_HUB_RESET)
     await sleep(400)
     const digestHub = await run(hubPage.sessionId, READ_HUB)
+
+    // 信息面：状态 / 版本 / 权限 / API / 注入行（非注入型不该有）/ 摘要；
+    // 动作面：主按钮=停用、卸载与市场入口都在，无新版时不给更新按钮、非注入型不给授权按钮。
+    record(
+      '设置中心：插件面板给出状态、版本、权限、API 与整组动作（无新版时不出现更新按钮）',
+      digestHub.pluginId === 'noah.ext.digest' &&
+        digestHub.panel.state === 'enabled' &&
+        digestHub.panel.version === digestManifest?.version &&
+        digestHub.panel.permissions === textOf(text, 'optionsPluginNoPermissions') &&
+        digestHub.panel.consumes === (digestManifest?.consumes ?? []).length &&
+        digestHub.panel.apiBroken === 0 &&
+        digestHub.panel.inject === null &&
+        digestHub.panel.update === null &&
+        digestHub.panel.settingState === 'enabled' &&
+        digestHub.panel.primary === 'disable' &&
+        digestHub.panel.toggle === 'disable' &&
+        digestHub.panel.uninstall === true &&
+        digestHub.panel.market === true &&
+        digestHub.panel.grant === false &&
+        digestHub.panel.locked === false &&
+        typeof digestHub.panel.summary === 'string' &&
+        digestHub.panel.summary.length > 0,
+      `panel=${JSON.stringify(digestHub.panel)}`,
+    )
+
     await run(hubPage.sessionId, SET_SETTING(hubBatchSpec?.key ?? '', hubBatchProbe))
     await sleep(400)
     const customizedHub = await run(hubPage.sessionId, READ_HUB)
@@ -2085,20 +2174,115 @@ async function main() {
       `panel=${JSON.stringify(digestHub.pluginId)} rows=${digestHub.settingRows} before=${JSON.stringify(digestHub.customized)} after=${JSON.stringify(customizedHub.customized)} reset=${JSON.stringify(resetHub.customized)} hash=${JSON.stringify(digestHub.hash)} disabled=${JSON.stringify(resetHubDisabled)}`,
     )
 
-    // 停用：左栏项消失、回落到首个分区，并留下一条「去哪重新启用」的说明。
-    await run(hubPage.sessionId, CLICK_HUB_TOGGLE)
-    await sleep(600)
+    // 停用：项**留在左栏**并标「已停用」，面板转只读、给启用入口（M6-1 改了 M6-0「项消失」的口径）。
+    const hubStopClicked = await run(hubPage.sessionId, CLICK_HUB_TOGGLE)
+    await sleep(700)
     const afterDisableHub = await run(hubPage.sessionId, READ_HUB)
+    const disabledDigestNav = afterDisableHub.items.find((item) => item.id === 'noah.ext.digest')
     record(
-      '设置中心：停用插件后导航项消失、回落到首个分区并给出提示',
-      !afterDisableHub.items.some((item) => item.id === 'noah.ext.digest') &&
-        afterDisableHub.items.find((item) => item.selected)?.id === 'general' &&
-        afterDisableHub.pluginId === null &&
-        afterDisableHub.visibleSections.join(',') === 'general' &&
+      '设置中心：停用后项留在左栏并标「已停用」，配置转只读且给出启用入口',
+      hubStopClicked === true &&
+        Boolean(disabledDigestNav) &&
+        disabledDigestNav?.badge === 'disabled' &&
+        afterDisableHub.items.find((item) => item.selected)?.id === 'noah.ext.digest' &&
+        afterDisableHub.pluginId === 'noah.ext.digest' &&
+        afterDisableHub.panel.state === 'disabled' &&
+        afterDisableHub.panel.settingState === 'disabled' &&
+        afterDisableHub.panel.locked === true &&
+        afterDisableHub.panel.primary === 'enable' &&
+        afterDisableHub.panel.uninstall === true &&
+        afterDisableHub.hash === '#plugin=noah.ext.digest' &&
         typeof afterDisableHub.notice === 'string' &&
-        afterDisableHub.notice.includes('Digest') &&
-        afterDisableHub.hash === '#section=general',
-      `plugins=${JSON.stringify(afterDisableHub.items.filter((item) => item.kind === 'plugin').map((item) => item.id))} selected=${JSON.stringify(afterDisableHub.items.find((item) => item.selected)?.id)} notice=${JSON.stringify(afterDisableHub.notice)} hash=${JSON.stringify(afterDisableHub.hash)}`,
+        afterDisableHub.notice.includes('Digest'),
+      `plugins=${JSON.stringify(afterDisableHub.items.filter((item) => item.kind === 'plugin').map((item) => item.id))} badge=${JSON.stringify(disabledDigestNav?.badge)} state=${JSON.stringify(afterDisableHub.panel.state)} locked=${afterDisableHub.panel.locked} primary=${JSON.stringify(afterDisableHub.panel.primary)} notice=${JSON.stringify(afterDisableHub.notice)} hash=${JSON.stringify(afterDisableHub.hash)}`,
+    )
+
+    // 就地重新启用：选中项不动，面板回到可编辑，提示与徽章一起清掉。
+    const hubEnableAction = await run(hubPage.sessionId, CLICK_HUB_PRIMARY)
+    await sleep(700)
+    const afterEnableHub = await run(hubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：就地重新启用后回到可编辑，徽章与提示一起清掉',
+      hubEnableAction === 'enable' &&
+        afterEnableHub.panel.state === 'enabled' &&
+        afterEnableHub.panel.settingState === 'enabled' &&
+        afterEnableHub.panel.locked === false &&
+        afterEnableHub.panel.primary === 'disable' &&
+        afterEnableHub.items.find((item) => item.id === 'noah.ext.digest')?.badge === null &&
+        afterEnableHub.notice === null,
+      `action=${JSON.stringify(hubEnableAction)} state=${JSON.stringify(afterEnableHub.panel.state)} locked=${afterEnableHub.panel.locked} badge=${JSON.stringify(afterEnableHub.items.find((item) => item.id === 'noah.ext.digest')?.badge)} notice=${JSON.stringify(afterEnableHub.notice)}`,
+    )
+
+    // 更新：把记录版本压回 0.0.1（模拟清单已升级、记录还停在老版本），刷新后左栏标「可更新」，
+    // 主按钮变成更新、启停退成次要按钮；点更新后版本抬回清单值、徽章消失。
+    await run(hubPage.sessionId, REWRITE_PLUGIN_VERSION('noah.ext.digest', '0.0.1'))
+    await run(hubPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, hubPage.sessionId, 'options.html')
+    await run(hubPage.sessionId, CLICK_NAV('noah.ext.digest'))
+    await sleep(400)
+    const staleHub = await run(hubPage.sessionId, READ_HUB)
+    const staleNav = staleHub.items.find((item) => item.id === 'noah.ext.digest')
+    const hubUpdateAction = await run(hubPage.sessionId, CLICK_HUB_PRIMARY)
+    await sleep(900)
+    const updatedHub = await run(hubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：记录版本落后时标「可更新」并出现更新按钮，更新后抬回清单版本',
+      staleNav?.badge === 'update' &&
+        staleHub.panel.version === '0.0.1' &&
+        staleHub.panel.update === textOf(text, 'marketBadgeUpdate') &&
+        staleHub.panel.primary === 'update' &&
+        staleHub.panel.toggle === 'disable' &&
+        hubUpdateAction === 'update' &&
+        updatedHub.panel.version === digestManifest?.version &&
+        updatedHub.panel.update === null &&
+        updatedHub.panel.primary === 'disable' &&
+        updatedHub.items.find((item) => item.id === 'noah.ext.digest')?.badge === null,
+      `stale=${JSON.stringify(staleHub.panel)} badge=${JSON.stringify(staleNav?.badge)} action=${JSON.stringify(hubUpdateAction)} updated=${JSON.stringify(updatedHub.panel)}`,
+    )
+
+    // 授权面：注入型插件「已启用但没授 host 权限」→ 左栏标「待授权」+ 面板给授权按钮。
+    // CDP 点不了浏览器的权限弹窗，所以真机只覆盖「未授权挂起」这一支；
+    // 点允许之后注册真的生效由 tests/plugin-inject.test.ts 的 fake registry 覆盖。
+    await run(hubPage.sessionId, CLICK_NAV('noah.ext.reader-pro'))
+    await sleep(400)
+    const readerHub = await run(hubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：注入型插件未授权时标「待授权」，面板给出授权按钮与注入状态',
+      readerHub.pluginId === 'noah.ext.reader-pro' &&
+        readerHub.items.find((item) => item.id === 'noah.ext.reader-pro')?.badge === 'pending' &&
+        readerHub.panel.inject === 'pending' &&
+        readerHub.panel.permissions === textOf(text, 'marketPermissionHostAll') &&
+        readerHub.panel.grant === true &&
+        readerHub.panel.primary === 'disable' &&
+        readerHub.panel.uninstall === true &&
+        readerHub.settingRows === 0,
+      `panel=${JSON.stringify(readerHub.panel)} rows=${readerHub.settingRows} badge=${JSON.stringify(readerHub.items.find((item) => item.id === 'noah.ext.reader-pro')?.badge)}`,
+    )
+
+    // 卸载：项从「已安装」掉回「可安装」，左栏消失、回落到首个分区，并说明去哪重装。
+    const paletteManifest = manifestOf('noah.ext.palette')
+    await run(hubPage.sessionId, CLICK_NAV('noah.ext.palette'))
+    await sleep(400)
+    const paletteHub = await run(hubPage.sessionId, READ_HUB)
+    const hubUninstallId = await run(hubPage.sessionId, CLICK_HUB_UNINSTALL)
+    await sleep(900)
+    const afterUninstallHub = await run(hubPage.sessionId, READ_HUB)
+    const uninstallNotice = textOf(text, 'optionsPluginUninstalled').replace(
+      '{name}',
+      paletteManifest?.name ?? '',
+    )
+    record(
+      '设置中心：卸载后项消失、回落到首个分区并提示去市场重装',
+      paletteHub.pluginId === 'noah.ext.palette' &&
+        paletteHub.panel.uninstall === true &&
+        hubUninstallId === 'noah.ext.palette' &&
+        !afterUninstallHub.items.some((item) => item.id === 'noah.ext.palette') &&
+        afterUninstallHub.items.find((item) => item.selected)?.id === 'general' &&
+        afterUninstallHub.pluginId === null &&
+        afterUninstallHub.visibleSections.join(',') === 'general' &&
+        afterUninstallHub.hash === '#section=general' &&
+        afterUninstallHub.notice === uninstallNotice,
+      `panel=${JSON.stringify(paletteHub.pluginId)} clicked=${JSON.stringify(hubUninstallId)} selected=${JSON.stringify(afterUninstallHub.items.find((item) => item.selected)?.id)} notice=${JSON.stringify(afterUninstallHub.notice)} expect=${JSON.stringify(uninstallNotice)} hash=${JSON.stringify(afterUninstallHub.hash)}`,
     )
     await client.send('Target.closeTarget', { targetId: hubPage.targetId })
 

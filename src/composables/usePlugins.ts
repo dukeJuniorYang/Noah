@@ -71,6 +71,8 @@ export interface UsePlugins {
   /** 注入能力当前状态：`pending` 表示「已启用但授权没到位，能力挂起」。 */
   injectState(view: PluginView): InjectState
   needsHostPermission(view: PluginView): boolean
+  /** 单独补授权：给「已启用但能力挂起」的插件一个不用先停再启的入口。 */
+  grantHostPermission(view: PluginView): Promise<void>
 }
 
 const CAPABILITY_LABELS: Record<CapabilityKind, keyof typeof copy.market.capabilities> = {
@@ -120,6 +122,20 @@ export function usePlugins(): UsePlugins {
 
   function injectState(view: PluginView): InjectState {
     return injectStateOf(view, grantedOrigins.value, SUPPORTS_INJECT)
+  }
+
+  /**
+   * 补授权：与 `apply()` 同一要求——这条 `await` 必须是点击处理里的第一条，
+   * 否则丢用户手势、弹窗被浏览器静默拒绝。授权后不重新装插件，只刷新授权快照，
+   * 注册表由 background 监听 `permissions.onAdded` 重建（见 plugin-system §8.3）。
+   */
+  async function grantHostPermission(view: PluginView): Promise<void> {
+    if (!hasInjectCapability(view)) {
+      return
+    }
+
+    await requestHostPermission(injectOriginsOf(view))
+    await refreshGrantedOrigins()
   }
 
   const visible = computed(() =>
@@ -346,5 +362,6 @@ export function usePlugins(): UsePlugins {
     capabilityLabel,
     injectState,
     needsHostPermission,
+    grantHostPermission,
   }
 }

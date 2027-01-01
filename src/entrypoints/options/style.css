@@ -230,6 +230,33 @@ body {
   color: var(--noah-accent);
 }
 
+/* 已停用：与「启用」同形状，只降浓度，不换成红色——停用是正常状态，不是错误。 */
+.hub__pill--off {
+  border-color: var(--md-line);
+  color: var(--md-ink-muted);
+}
+
+/* 待授权 / 可更新：沿用市场详情那一套琥珀色，两处「需要你动手」的信号必须长得一样。 */
+.hub__pill--warn {
+  border-color: rgba(255, 176, 92, 0.42);
+  background: rgba(255, 176, 92, 0.16);
+  color: #ffc178;
+}
+
+:root[data-theme='light'] .hub__pill--warn {
+  border-color: rgba(197, 106, 12, 0.36);
+  background: rgba(255, 176, 92, 0.22);
+  color: #a35b06;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .hub__pill--warn {
+    border-color: rgba(197, 106, 12, 0.36);
+    background: rgba(255, 176, 92, 0.22);
+    color: #a35b06;
+  }
+}
+
 /* 可点击胶囊：与只读胶囊同尺寸，靠 hover 说明它是按钮。 */
 .hub__pill--action {
   cursor: pointer;
@@ -271,6 +298,147 @@ body {
   padding: 6px 0 2px;
   color: var(--md-ink-muted);
   font-size: var(--noah-font-caption);
+}
+
+/* 插件简介：卡片顶部一行清单原文 + 用户数；设置页不自造摘要，也不截断成两行三点。 */
+.hub__summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--noah-space-3);
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--noah-line);
+  color: var(--md-ink-dim);
+  font-size: var(--noah-font-caption);
+  line-height: 1.45;
+}
+
+.hub__summary-meta {
+  flex: 0 0 auto;
+  color: var(--md-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* API 区块：与市场详情同一结构（名字在左、说明在右），行距收一档以适配设置页密度。 */
+.hub__api {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub__api-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--noah-space-3);
+  min-height: 24px;
+  padding: 3px 0;
+  border-top: 1px solid var(--noah-line);
+  font-size: var(--noah-font-caption);
+}
+
+.hub__api-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* 断链项（提供方停用 / 不存在）用虚线，和「已解析」区分开；不给它标红，它不是错误。 */
+.hub__api-row--pending {
+  border-top-style: dashed;
+  color: var(--md-ink-muted);
+}
+
+.hub__api-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-ink);
+}
+
+.hub__api-tag {
+  padding: 0 6px;
+  border-radius: var(--noah-radius-pill);
+  background: var(--noah-accent-soft);
+  color: var(--noah-accent);
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.02em;
+}
+
+.hub__api-meta {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--md-ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 动作条：先做事、再破坏、最后外跳；主按钮沿用市场详情的「白底深字」口径。 */
+.hub__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--noah-space-2);
+  margin-top: 12px;
+}
+
+.options__button--primary {
+  border-color: transparent;
+  background: #fff;
+  color: #1b1b1d;
+  font-weight: 600;
+}
+
+.options__button--primary:hover {
+  background: #f2f2f4;
+}
+
+.options__button--ghost {
+  border-color: var(--md-line);
+  background: transparent;
+}
+
+.options__button--danger {
+  border-color: rgba(255, 90, 80, 0.42);
+  background: transparent;
+  color: #ff8a80;
+}
+
+:root[data-theme='light'] .options__button--danger {
+  border-color: rgba(197, 32, 24, 0.32);
+  color: #c0281c;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .options__button--danger {
+    border-color: rgba(197, 32, 24, 0.32);
+    color: #c0281c;
+  }
+}
+
+.options__button--danger:hover {
+  background: rgba(255, 90, 80, 0.16);
+}
+
+.options__button--warn {
+  border-color: rgba(255, 176, 92, 0.42);
+  background: rgba(255, 176, 92, 0.16);
+  color: #ffc178;
+}
+
+:root[data-theme='light'] .options__button--warn {
+  border-color: rgba(197, 106, 12, 0.36);
+  background: rgba(255, 176, 92, 0.22);
+  color: #a35b06;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .options__button--warn {
+    border-color: rgba(197, 106, 12, 0.36);
+    background: rgba(255, 176, 92, 0.22);
+    color: #a35b06;
+  }
 }
 
 /* 撤销条落在面板底部：设置项的反馈与设置页同一处，不跟内容一起滚走。 */

@@ -360,7 +360,7 @@
     "message": "项目"
   },
   "optionsNavPlugins": {
-    "message": "已启用插件"
+    "message": "已安装插件"
   },
   "optionsNavSearch": {
     "message": "搜索设置"
@@ -384,7 +384,16 @@
     "message": "这个插件没有可配置项"
   },
   "optionsPluginDisabledNotice": {
-    "message": "已停用 {name}，可在插件市场中重新启用"
+    "message": "已停用 {name}，配置已保留，可随时重新启用"
+  },
+  "optionsPluginUninstalled": {
+    "message": "已卸载 {name}，可在插件市场中重新安装"
+  },
+  "optionsPluginGrant": {
+    "message": "允许访问网页"
+  },
+  "optionsPluginNoPermissions": {
+    "message": "不需要额外权限"
   },
   "optionsPluginMarket": {
     "message": "在市场中管理"
