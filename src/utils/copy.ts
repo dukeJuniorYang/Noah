@@ -143,6 +143,8 @@ export const MESSAGE_KEYS = [
   'newtabFocusReset',
   'newtabClose',
   'newtabClockWidget',
+  'newtabNoteCount',
+  'newtabNoteEmpty',
 ] as const
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number]
@@ -287,6 +289,8 @@ const FALLBACK: Record<MessageKey, string> = {
   newtabFocusReset: '重置',
   newtabClose: '关闭',
   newtabClockWidget: '时钟',
+  newtabNoteCount: '{count} 条便签',
+  newtabNoteEmpty: '还没有便签',
 }
 
 /** 浏览器 i18n 的词条读取（插件类型对 `@@ui_locale` 等内建键另有重载，这里统一成单签名）。 */
@@ -454,5 +458,7 @@ export const copy = {
     focusReset: t('newtabFocusReset'),
     close: t('newtabClose'),
     clockWidget: t('newtabClockWidget'),
+    noteCount: t('newtabNoteCount'),
+    noteEmpty: t('newtabNoteEmpty'),
   },
 } as const

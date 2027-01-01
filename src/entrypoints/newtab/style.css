@@ -378,6 +378,83 @@ body {
   box-shadow: var(--noah-focus-ring);
 }
 
+/* —— 插件小组件（M5-7）：同一张玻璃卡，多一行「谁的小组件」—— */
+.newtab__widget--plugin {
+  padding: 12px 14px;
+}
+
+.newtab__widget-plugin-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.newtab__widget-plugin-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 五种 tone 与清单 `PLUGIN_TONES` 同一套语义色，与设置中心左栏的方块同源。 */
+.newtab__widget-plugin-mark.is-blue {
+  background: linear-gradient(180deg, #4a9bff, #0a84ff);
+}
+
+.newtab__widget-plugin-mark.is-green {
+  background: linear-gradient(180deg, #4ed07a, #30b356);
+}
+
+.newtab__widget-plugin-mark.is-violet {
+  background: linear-gradient(180deg, #b28cff, #8b5cf6);
+}
+
+.newtab__widget-plugin-mark.is-amber {
+  background: linear-gradient(180deg, #ffc056, #f59e0b);
+}
+
+.newtab__widget-plugin-mark.is-ink {
+  background: linear-gradient(180deg, #8e8e93, #5a5a5f);
+}
+
+.newtab__widget-plugin-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.newtab__widget-plugin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.newtab__widget-plugin-value {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.newtab__widget-plugin-meta {
+  overflow: hidden;
+  color: var(--nt-ink-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* —— 程序坞（底托 18 圆角、玻璃 0.22、blur 30、图标 48、间距 8） —— */
 .newtab__dock-area {
   position: fixed;

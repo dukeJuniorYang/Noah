@@ -1,27 +1,27 @@
 import { storage } from 'wxt/utils/storage'
 
+import {
+  NOTE_LIMIT,
+  NOTE_STORAGE_KEY,
+  NOTE_TEXT_LIMIT,
+  normalizeNotes,
+  type NoteRecord,
+} from '@/core/notes'
+
 /**
- * 宿主便签存储（`local:noahNotes`）：`notes.append` 服务的落点，也是下一轮 note 小组件的数据源。
+ * 宿主便签存储（`local:noahNotes`）：`notes.append` 服务的落点，也是 note 小组件的数据源。
  *
- * 与其他仓储同构：键名与上限约束在 core（`NOTE_STORAGE_KEY` / `NOTE_LIMIT` / `NOTE_TEXT_LIMIT`），
- * 这里只做读写与裁剪。裁剪策略是「留最新 N 条」，避免无限增长把存储写满。
+ * 键名、上限与「脏数据过滤」这些纯判定都在 `core/notes.ts`（页面侧要独立引用它们，
+ * 不能因此把 WXT 存储实现拖进新标签页 chunk）；这里只保留真正的读写与裁剪。
+ * 裁剪策略是「留最新 N 条」，避免无限增长把存储写满。
  */
-
-export const NOTE_STORAGE_KEY = 'local:noahNotes'
-
-/** 最多保留的便签条数；超出的丢掉最旧的。 */
-export const NOTE_LIMIT = 20
-
-/** 单条便签正文上限，与 `PLUGIN_API_INPUT_LIMIT` 对齐（入参直接落成正文）。 */
-export const NOTE_TEXT_LIMIT = 200
-
-export interface NoteRecord {
-  readonly id: string
-  readonly text: string
-  /** 写入来源（通常是被调用的那侧 providerId），便于日后在界面上标出处。 */
-  readonly source: string
-  readonly createdAt: number
-}
+export {
+  NOTE_LIMIT,
+  NOTE_STORAGE_KEY,
+  NOTE_TEXT_LIMIT,
+  normalizeNotes,
+  type NoteRecord,
+} from '@/core/notes'
 
 const EMPTY_NOTES: NoteRecord[] = []
 
@@ -29,23 +29,7 @@ export const noteItem = storage.defineItem<NoteRecord[]>(NOTE_STORAGE_KEY, {
   fallback: EMPTY_NOTES,
 })
 
-/** 存储里的东西可能是旧版本写的，读出来先过滤，别让一条脏数据带崩整个列表。 */
-export function normalizeNotes(raw: unknown): NoteRecord[] {
-  if (!Array.isArray(raw)) {
-    return []
-  }
-
-  return raw.filter(
-    (item): item is NoteRecord =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof (item as NoteRecord).id === 'string' &&
-      typeof (item as NoteRecord).text === 'string' &&
-      typeof (item as NoteRecord).source === 'string' &&
-      typeof (item as NoteRecord).createdAt === 'number',
-  )
-}
-
+/** 服务端点用的仓储：列表按「最新 N 条」裁剪后落盘，读出先过一遍 `normalizeNotes`。 */
 export interface NoteRepository {
   list(): Promise<NoteRecord[]>
   append(text: string, source: string): Promise<{ count: number; id: string }>

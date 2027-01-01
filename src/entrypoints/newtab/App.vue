@@ -13,6 +13,7 @@ import MacMenuBar from '@/components/newtab/MacMenuBar.vue'
 import MacSpotlight from '@/components/newtab/MacSpotlight.vue'
 import MacWidgetClock from '@/components/newtab/MacWidgetClock.vue'
 import MacWidgetFocus from '@/components/newtab/MacWidgetFocus.vue'
+import MacWidgetPlugin from '@/components/newtab/MacWidgetPlugin.vue'
 import { useDock } from '@/composables/useDock'
 import { useSettings } from '@/composables/useSettings'
 import { useThemeMode } from '@/composables/useThemeMode'
@@ -24,7 +25,17 @@ import {
   type ActionItem,
   type DockItem,
 } from '@/core/newtab'
+import { isPluginStoreChange } from '@/core/plugin-keys'
+import { normalizeNotes, NOTE_STORAGE_KEY_ALIASES, type NoteRecord } from '@/core/notes'
+import {
+  noteWidgetFacts,
+  resolvePluginWidgets,
+  type PluginWidgetEntry,
+} from '@/core/plugin-widgets'
+import type { PluginView } from '@/core/plugins'
+import { request } from '@/runtime/messaging'
 import { copy } from '@/utils/copy'
+import { prefersChinese } from '@/utils/locale'
 
 const { settings, load } = useSettings()
 
@@ -45,6 +56,62 @@ const totalSeconds = ref(POMODORO_MINUTES * 60)
 const remaining = ref(totalSeconds.value)
 const running = ref(false)
 const focusRemaining = computed(() => formatRemaining(remaining.value))
+
+/**
+ * 插件小组件（M5-7）：只收「已启用」插件声明的 widget 能力。
+ *
+ * 判定全在 core（`resolvePluginWidgets`），本页只渲染；安装态变化走原生
+ * `storage.onChanged` 重算，不订阅仓储（仓储会把随包清单拖进这个 chunk）。
+ */
+const pluginWidgets = ref<PluginWidgetEntry[]>([])
+
+/** 便签存储：note 小组件的数据源（`notes.append` 的落点，见 `runtime/note-storage.ts`）。 */
+const notes = ref<NoteRecord[]>([])
+const noteFacts = computed(() => noteWidgetFacts(notes.value))
+
+async function syncPluginWidgets(): Promise<void> {
+  const response = await request<{ plugins: PluginView[] }>({ type: 'plugins/get' })
+
+  if (!response.ok) {
+    return
+  }
+
+  pluginWidgets.value = resolvePluginWidgets(response.data.plugins, prefersChinese() ? 'zh' : 'en')
+}
+
+/**
+ * 读便签：直接用 `storage.local.get` + core 的 `normalizeNotes`。
+ *
+ * 走仓储（`createNoteRepository`）会把 WXT 存储实现拖进这个 chunk，而这里只需要「读一次」；
+ * 写入仍然只发生在后台的 `notes.append` 服务端点。
+ */
+async function syncNotes(): Promise<void> {
+  try {
+    const raw = await browser.storage.local.get([...NOTE_STORAGE_KEY_ALIASES])
+    const stored = NOTE_STORAGE_KEY_ALIASES.map((key) => raw[key]).find(
+      (value) => value !== undefined,
+    )
+
+    notes.value = normalizeNotes(stored)
+  } catch {
+    // 读便签失败不该拖垮整页，note 小组件按「还没有便签」渲染
+    notes.value = []
+  }
+}
+
+function onStorageChanged(changes: Record<string, unknown>, areaName: string): void {
+  if (areaName !== 'local') {
+    return
+  }
+
+  if (isPluginStoreChange(changes)) {
+    void syncPluginWidgets()
+  }
+
+  if (NOTE_STORAGE_KEY_ALIASES.some((key) => key in changes)) {
+    void syncNotes()
+  }
+}
 
 let tickTimer: ReturnType<typeof setInterval> | undefined
 
@@ -141,6 +208,8 @@ function onKeydown(event: KeyboardEvent): void {
 
 onMounted(async () => {
   await load()
+  await syncPluginWidgets()
+  await syncNotes()
 
   tickTimer = setInterval(() => {
     now.value = new Date()
@@ -153,6 +222,7 @@ onMounted(async () => {
   }, 1000)
 
   window.addEventListener('keydown', onKeydown)
+  browser.storage.onChanged.addListener(onStorageChanged)
 
   // 供真机脚本判断首屏数据已就绪（scripts/verify-extension.mjs 轮询该标记）
   document.documentElement.dataset.noahReady = '1'
@@ -162,6 +232,7 @@ onUnmounted(() => {
   if (tickTimer !== undefined) clearInterval(tickTimer)
 
   window.removeEventListener('keydown', onKeydown)
+  browser.storage.onChanged.removeListener(onStorageChanged)
 })
 </script>
 
@@ -213,6 +284,15 @@ onUnmounted(() => {
         @toggle="toggleFocus"
         @reset="resetFocus"
         @add-minute="addMinute"
+      />
+      <MacWidgetPlugin
+        v-for="entry in pluginWidgets"
+        :key="entry.key"
+        :entry="entry"
+        :clock="clock"
+        :remaining="remaining"
+        :running="running"
+        :note="noteFacts"
       />
     </aside>
 
