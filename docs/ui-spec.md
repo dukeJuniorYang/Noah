@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v2.4，2027-01-01 页面注入的授权与状态（M5-8，见 §18）：第四类能力「页面注入」落执行层，权限门由布尔改三态 `'mv3'`（MV3 目标才有 `scripting` 与 `optional_host_permissions`，MV2 一直门关——Firefox 目标没有 `scripting` API）。授权只在用户点「安装 / 启用」的手势里申请一次，拒绝不阻断安装；未授权时能力挂起，详情「页面注入」行显示橙「待授权」胶囊（`data-inject-state="pending"`），且注册表里没有任何 `noah:plugin:` 项。真机 47 → 50 项，zh/en 各两轮全绿；单测 163 → 180 例；包体 chrome 255.97 / firefox 255.52 kB。v2.3 为 2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v2.5，2027-01-01 设置中心（M6-0，见 §4.2）：options 从「单列 640 + 四张卡」改造成两栏设置中心——跨栏 hero + 左栏（搜索 + 「项目四分区 / 已启用插件」竖向导航，22px 彩色方块图标，「已自定义 N」小字）+ 右面板（居中标题 + 关闭 × + 分组小标签 + 白底圆角卡片）；插件项复用 M5-13 的配置母版，带「插件信息」与「插件设置」两张卡。导航模型下沉到 `src/core/settings-nav.ts` 纯函数（建导航 / 按当前语言搜索 / `#section=` 与 `#plugin=` 互转 / 键盘次序），单测 215 → 227 例（新增 12）。旧断言零改动（分区面板 `v-show` 保 DOM，行图标仍 10 枚）。真机 67 → 72 项，zh/en 各一轮全绿；包体 chrome 301.25 / firefox 300.79 kB。v2.4 为 2027-01-01 页面注入的授权与状态（M5-8，见 §18）：第四类能力「页面注入」落执行层，权限门由布尔改三态 `'mv3'`（MV3 目标才有 `scripting` 与 `optional_host_permissions`，MV2 一直门关——Firefox 目标没有 `scripting` API）。授权只在用户点「安装 / 启用」的手势里申请一次，拒绝不阻断安装；未授权时能力挂起，详情「页面注入」行显示橙「待授权」胶囊（`data-inject-state="pending"`），且注册表里没有任何 `noah:plugin:` 项。真机 47 → 50 项，zh/en 各两轮全绿；单测 163 → 180 例；包体 chrome 255.97 / firefox 255.52 kB。v2.3 为 2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -22,7 +22,7 @@
 | 入口 | 心智定位 | 内容 | 打开方式 |
 | --- | --- | --- | --- |
 | popup | 一眼看清状态、两步改最常用项 | 居中徽标 + 品牌 + 问候 + 「更多设置 · Noah 市场」双入口（头部卡）、启用开关与主题分段（图标行）、撤销条 | 点击工具栏图标 |
-| options | 完整设置 | 沉入层 hero（图标 + 标题 + 副标题 + 「Noah 市场」按钮）、通用 / 个性化 / 撤销窗口 / 关于（含「打开插件市场」）四组卡，每行 18px 线性图标 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
+| options | 完整设置 | 两栏设置中心：跨栏 hero（图标 + 标题 + 副标题 + 「Noah 市场」按钮）+ 左栏搜索与竖向导航（项目四分区 + 已启用插件）+ 右面板（居中标题 + 关闭 × + 分组小标签 + 白底圆角卡片），每行 18px 线性图标 + 22px 方块图标 | popup「更多设置」、右键菜单「打开设置」、扩展详情页 |
 | market | 插件橱窗 | 顶栏导航（可切分组）+ 搜索（实时过滤）、轮播 hero、三张入口卡、精选扩展 / 精选主题两组卡片网格、无结果空态 | popup「Noah 市场」、options hero 按钮与「关于 › 打开插件市场」、右键菜单「打开插件市场」（均 `browser.tabs.create` 打开 `market.html`） |
 | newtab | 打开新标签就"进桌面" | 山湖壁纸 + 菜单栏（品牌 / 聚焦 / 启动台 / 市场 / 设置 / 状态图标 / 日期时间）、右上两枚小组件（时钟表盘、专注番茄钟）、底部玻璃程序坞（启动台 → 书签 → 专注宽卡 ‖ 市场 → 设置）、聚焦面板（动作 + 书签搜索）、启动台网格 | 浏览器新建标签、`chrome_url_overrides.newtab` |
 | 右键菜单 | 不打开界面也能改 | 启用（勾选）、主题（子菜单单选）、打开设置、打开插件市场 | 工具栏图标右键、页面任意处右键 |
@@ -111,7 +111,17 @@
 
 ### 4.2 options（`src/entrypoints/options/`）
 
-单列 640px 居中。头部是 `.options__hero`（沉入层 `--noah-surface-sunken` + 0.5px 描边，10px 圆角）：48px 圆角应用图标（`--noah-radius-card`）+ 竖排「Noah 设置（22px/700）」与副标题（13px，secondary）+ 右侧 `.options__button`「Noah 市场」（开 `market.html`）。下方四张 10px 圆角分组卡片，卡内水平内边距 12px，每行左侧一枚 18px 线性图标（1.4 描边、`--noah-text-dim`，经 `SettingRow` 的 `icon` 插槽注入）：
+**两栏设置中心**（M6-0）：整页最大宽度 1000px、高 `100vh`，`244px minmax(0,1fr)` 两列。
+
+跨栏的头部仍是 `.options__hero`（沉入层 `--noah-surface-sunken` + 0.5px 描边，10px 圆角）：48px 圆角应用图标（`--noah-radius-card`）+ 竖排「Noah 设置（22px/700）」与副标题（13px，secondary）+ 右侧 `.options__button`「Noah 市场」（开 `market.html`）。头部留在页顶而不是并进左栏——它是设置页的身份与对外出口，不随选中项变化。
+
+左栏 `SettingsNav`：顶部是带放大镜的搜索框（`data-nav-search`，`::-webkit-search-cancel-button` 隐藏），下方两组竖向导航——「项目」四分区（通用 / 个性化 / 撤销窗口 / 关于）与「已启用插件」（只收 `state === 'enabled'` 的插件，顺序沿用清单顺序，停用即消失）。每项一枚 22px 圆角方块图标（`SettingsIconChip`，白线描图标或插件首字母，五色渐变按分区/插件 tone 分配）、名称、`role="tab"` + `aria-selected`；插件项右侧多一串 10px 小字「已自定义 N」（仅 N > 0 时出现）。搜索按**当前语言**匹配分区标题与插件名/插件 id（大小写不敏感），无结果时出空态（`data-nav-empty`）。键盘 `ArrowDown/ArrowUp/Home/End` 在可见项间循环，搜索框 `Escape` 清空。
+
+右面板：顶栏居中标题（`data-panel-title`）+ 右上圆形关闭 ×（`data-panel-close`，`window.close()`），主体 `hub__panel-body` 可滚动，底部 `UndoBar`。项目四分区在右面板是一组「分组小标签 + 白底圆角卡片」，行内左侧 22px 方块图标 + 标题 + 说明，右侧控件；插件则复用同一份 `PluginSettings` 母版（见 §14/§15 的 M5-13）。分区面板用 `v-show`（DOM 恒在），插件面板用 `v-if`（未选中不渲染）。
+
+选中状态全部落在 hash：`#section=<id>` / `#plugin=<pluginId>`，用 `history.replaceState` 写、`hashchange` 读，深链、刷新、前进后退都走同一条路。当前项被搜索过滤掉或插件被停用后，自动回落到首个可见项，不会把界面挂在一个左栏看不见的页上；停用插件时另在面板顶部留一条「已停用 X，可在插件市场中重新启用」的说明（`data-panel-notice`）。
+
+项目四分区字段（卡片分组同理，仅列表形态从纵向卡片变为分区切换）：
 
 | 分组 | 字段 | 控件 | 说明 |
 | --- | --- | --- | --- |
@@ -122,7 +132,11 @@
 | 撤销窗口 | 可撤销时长 | 三个 radio（3/5/10 秒） | 改动后立即生效（下一次改动按新时长计时） |
 | 关于 | 版本 / 权限 | 只读 | 版本取 `browser.runtime.getManifest().version`；权限说明与 `wxt.config.ts` 同步 |
 
-底部同样有 `UndoBar`。整页以**独立标签页**打开（`<meta name="manifest.open_in_tab" content="true">`，WXT 从 entrypoint HTML 的 meta 生成 `options_ui`；在 `wxt.config.ts` 里写 `options_ui` 会被 entrypoint 生成逻辑覆盖，勿用）。
+底部同样有 `UndoBar`。整页以**独立标签页**打开（`<meta name="manifest.open_in_tab" content="true">`，WXT 从 entrypoint HTML 的 meta 生成 `options_ui`；在 `wxt.config.ts` 里写 `options_ui` 会被 entrypoint 生成逻辑覆盖，勿用）。窄窗（≤860px）退化为单栏：左栏变顶部横向滚动的导航条，右面板占满宽度。
+
+插件面板（`data-panel-plugin` + `data-plugin-id`）两张卡：
+- 「插件信息」：状态行（`data-plugin-state="enabled"` 绿胶囊 + 「停用」按钮 `data-plugin-toggle`）、版本 `data-plugin-version`、能力 `data-plugin-capabilities`、「在市场中管理」`data-plugin-market`（开 `market.html?plugin=<id>`，装/删/更新仍只在市场完成）。
+- 「插件设置」：卡头三枚小胶囊——状态 `data-setting-state`、「已自定义 N」`data-setting-customized`、「恢复默认」`data-setting-reset`（无自定义时禁用而非隐藏，位置不跳）；卡体是 `PluginSettings` 母版，插件未声明 `settings` 时出空态 `data-setting-empty`。
 
 ### 4.3 右键菜单（`src/runtime/context-menu.ts`）
 
@@ -240,8 +254,11 @@
 | `#undo-seconds` | options | 时长 radio 容器，内部 `input[value="3|5|10"]` | 读选中值、点击切换 |
 | `#version` | options | 版本文本 | 非空且等于 `package.json` 版本 |
 | `#open-market` | options | 「打开插件市场」按钮 | 可点，开新标签加载 `market.html` |
-| `.options__hero` / `.options__hero .options__button` / `.setting-row__icon svg` | options | 沉入层头部 / 头部「Noah 市场」按钮 / 每行 18px 图标（9 个，含「已安装」行） | hero 存在 + 按钮文案 = `marketName` + 图标数 9 |
+| `.options__hero` / `.options__hero .options__button` / `.setting-row__icon svg` | options | 跨栏头部 / 头部「Noah 市场」按钮 / 每行 18px 图标（10 个，含「已安装」行；M6-0 后排图标包在 `SettingsIconChip` 里，但计数口径不变） | hero 存在 + 按钮文案 = `marketName` + 图标数 10 |
 | `#installed-count` | options | 「关于 → 已安装」右侧按钮，文案 = `已安装插件 {count} 个` | 计数与 `plugins/get` 的同源记录数一致；点击开 `market.html?installed=1` |
+| `.settings-nav__item`（`data-nav-id` / `data-nav-kind` / `aria-selected`）、`[data-nav-group]`、`[data-nav-search]`、`[data-nav-empty]`、`[data-nav-customized]` | options | 左栏导航项 / 分组（`project` 或 `plugin`）/ 搜索框 / 空态 / 插件项「已自定义 N」小字 | 项数 = 四分区 + 已启用插件；当前项 `aria-selected="true"`；搜索后项集与空态如实变化 |
+| `[data-panel-title]` / `[data-panel-close]` / `[data-panel-section]` / `[data-panel-notice]` | options | 面板标题 / 关闭 × / 四个分区面板（`v-show`）/ 停用后的去向说明 | 标题与当前项同源；可见面板恰好一个；说明只在停用后出现 |
+| `[data-panel-plugin]`（`data-plugin-id`）、`[data-plugin-state]`、`[data-plugin-toggle]`、`[data-plugin-version]`、`[data-plugin-capabilities]`、`[data-plugin-market]`、`[data-plugin-settings]`、`[data-setting-state]`、`[data-setting-customized]`、`[data-setting-reset]`、`[data-setting-empty]` | options | 插件面板及其状态行 / 停用按钮 / 版本 / 能力 / 「在市场中管理」/ 配置卡与卡头胶囊 / 空态 | 面板 id = 当前插件、配置行数 = 清单 `settings` 长度、「已自定义」随改值变化、无自定义时「恢复默认」为 disabled |
 | `.market__brand-name` | market | 品牌字（`Noah 市场` / `Noah Market`） | 页面已渲染 + 文案取自当前 locale（与 `marketName` 比对） |
 | `.market__tab` | market | 导航三项（顺序：发现 → 扩展 → 主题），当前项带 `.market__tab--active` | 文案取自当前 locale + 点击后分组切换 |
 | `.market__search-input` | market | 搜索框（`v-model`） | 读 `placeholder`（`marketSearchPlaceholder`）+ 输入后过滤生效 |

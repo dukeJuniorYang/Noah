@@ -590,9 +590,72 @@ const CLICK_SETTING_RESET = `(() => {
   return true
 })()`
 
+/** 设置中心左栏 + 右面板的读点（M6-0）：选中态、分组、面板标题、插件面板与配置计数。 */
+const READ_HUB = `(() => {
+  const items = [...document.querySelectorAll('.settings-nav__item')]
+  return {
+    items: items.map((node) => ({
+      id: node.getAttribute('data-nav-id'),
+      kind: node.getAttribute('data-nav-kind'),
+      selected: node.getAttribute('aria-selected') === 'true',
+    })),
+    groups: [...document.querySelectorAll('[data-nav-group]')].map((node) =>
+      node.getAttribute('data-nav-group'),
+    ),
+    title: document.querySelector('[data-panel-title]')?.textContent?.trim() ?? null,
+    close: Boolean(document.querySelector('[data-panel-close]')),
+    pluginId: document.querySelector('[data-panel-plugin]')?.getAttribute('data-plugin-id') ?? null,
+    settingRows: document.querySelectorAll('.setting-row[data-setting-key]').length,
+    customized: document
+      .querySelector('[data-setting-customized]')
+      ?.getAttribute('data-setting-customized') ?? null,
+    notice: document.querySelector('[data-panel-notice]')?.textContent?.trim() ?? null,
+    emptyNav: Boolean(document.querySelector('[data-nav-empty]')),
+    visibleSections: [...document.querySelectorAll('[data-panel-section]')]
+      .filter((node) => node.offsetParent !== null)
+      .map((node) => node.getAttribute('data-panel-section')),
+    hash: location.hash,
+  }
+})()`
+
+/** 点左栏某一项。按 data-nav-id 定位，插件的 id 与分区名不会撞。 */
+const CLICK_NAV = (id) => `(() => {
+  const el = document.querySelector('.settings-nav__item[data-nav-id="${id}"]')
+  if (!el) throw new Error('未找到导航项：${id}')
+  el.click()
+  return true
+})()`
+
+/** 在左栏搜索框里输入：与用户打字同一条 input 事件链路。 */
+const SEARCH_NAV = (value) => `(() => {
+  const el = document.querySelector('[data-nav-search]')
+  if (!el) throw new Error('未找到设置搜索框')
+  el.value = ${JSON.stringify(value)}
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+  return el.value
+})()`
+
+/** 点插件面板的「恢复默认」：无自定义项时它是禁用态，点不动要如实返回 false。 */
+const CLICK_HUB_RESET = `(() => {
+  const el = document.querySelector('[data-setting-reset]')
+  if (!el || el.disabled) return false
+  el.click()
+  return true
+})()`
+
+/** 点插件面板的停用按钮。 */
+const CLICK_HUB_TOGGLE = `(() => {
+  const el = document.querySelector('[data-plugin-toggle]')
+  if (!el) throw new Error('未找到插件停用按钮')
+  el.click()
+  return true
+})()`
+
 /** 按 key 改一行配置：四种控件的提交方式与母版一致（开关/胶囊点击，文本/滑块走 change）。 */
-const SET_SETTING = (key, value) => `(() => {
-  const row = document.querySelector('.setting-row[data-setting-key="${key}"]')
+const SET_SETTING = (
+  key,
+  value,
+) => `(() => {  const row = document.querySelector('.setting-row[data-setting-key="${key}"]')
   if (!row) throw new Error('未找到配置行：${key}')
   const kind = row.getAttribute('data-setting-kind')
   if (kind === 'switch') {
@@ -1932,6 +1995,112 @@ async function main() {
         digestChildAtBatch?.input === batchExpected,
       `note=${JSON.stringify(batchNote)} expect=${JSON.stringify(batchExpected)} child=${JSON.stringify(digestChildAtBatch)}`,
     )
+
+    // ⑧ 设置中心（M6-0）：左栏 = 项目四分区 + 已启用插件，选中即 hash，
+    //    搜索按当前语言过滤，插件项右面板复用同一份配置母版。
+    //    这一段用的是 ⑦ 已经装起来的三个插件（quick-note / read-later / digest），不额外改安装态。
+    const hubPage = await openPage(client, loaded.id, 'options.html')
+    const hub = await run(hubPage.sessionId, READ_HUB)
+    const hubSections = hub.items.filter((item) => item.kind === 'section').map((item) => item.id)
+    const hubPlugins = hub.items.filter((item) => item.kind === 'plugin').map((item) => item.id)
+    const hubSelected = hub.items.find((item) => item.selected)?.id ?? null
+
+    record(
+      '设置中心：左栏 = 项目四分区 + 已启用插件，默认落在「通用」',
+      hubSections.length === 4 &&
+        hubSections[0] === 'general' &&
+        hub.groups.includes('project') &&
+        hub.groups.includes('plugin') &&
+        hubPlugins.includes('noah.ext.digest') &&
+        hubPlugins.includes('noah.ext.read-later') &&
+        hubSelected === 'general' &&
+        hub.title === textOf(text, 'sectionGeneral') &&
+        hub.close === true &&
+        hub.visibleSections.length === 1 &&
+        hub.visibleSections[0] === 'general' &&
+        hub.pluginId === null,
+      `sections=${JSON.stringify(hubSections)} plugins=${JSON.stringify(hubPlugins)} selected=${JSON.stringify(hubSelected)} title=${JSON.stringify(hub.title)} visible=${JSON.stringify(hub.visibleSections)}`,
+    )
+
+    // 深链：`#section=<id>` 打开就落在该分区（刷新、分享、从别处跳进来都靠它）。
+    const aboutHubPage = await openPage(client, loaded.id, 'options.html#section=about')
+    const aboutHub = await run(aboutHubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：#section= 深链直达该分区，标题与选中态同源',
+      aboutHub.items.find((item) => item.selected)?.id === 'about' &&
+        aboutHub.title === textOf(text, 'sectionAbout') &&
+        aboutHub.visibleSections.join(',') === 'about' &&
+        aboutHub.hash === '#section=about',
+      `selected=${JSON.stringify(aboutHub.items.find((item) => item.selected)?.id)} title=${JSON.stringify(aboutHub.title)} visible=${JSON.stringify(aboutHub.visibleSections)} hash=${JSON.stringify(aboutHub.hash)}`,
+    )
+    await client.send('Target.closeTarget', { targetId: aboutHubPage.targetId })
+
+    // 搜索：匹配当前语言的分区名；当前项被过滤掉时回落到首个可见项，右面板不会停在看不见的页。
+    await run(hubPage.sessionId, SEARCH_NAV(textOf(text, 'sectionAbout')))
+    await sleep(250)
+    const filteredHub = await run(hubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：搜索按当前语言过滤左栏，当前项被过滤时回落到首项',
+      filteredHub.items.length === 1 &&
+        filteredHub.items[0]?.id === 'about' &&
+        filteredHub.items[0]?.selected === true &&
+        filteredHub.title === textOf(text, 'sectionAbout') &&
+        filteredHub.emptyNav === false,
+      `items=${JSON.stringify(filteredHub.items)} title=${JSON.stringify(filteredHub.title)}`,
+    )
+    await run(hubPage.sessionId, SEARCH_NAV(''))
+
+    // 插件面板：选中已启用插件 → 右面板显示它自己的配置母版；改一项 → 「已自定义」跟着变；
+    // 恢复默认 → 回到 0 且按钮禁用。
+    const hubBatchSpec = (manifestOf('noah.ext.digest')?.settings ?? [])[0]
+    const hubBatchProbe = hubBatchSpec ? probeValueOf(hubBatchSpec) : null
+    await run(hubPage.sessionId, CLICK_NAV('noah.ext.digest'))
+    await sleep(300)
+    // ⑦ 刚刚把 batch-size 改成了探针值，先恢复默认，让「改动 → 计数」这段从 0 起算。
+    await run(hubPage.sessionId, CLICK_HUB_RESET)
+    await sleep(400)
+    const digestHub = await run(hubPage.sessionId, READ_HUB)
+    await run(hubPage.sessionId, SET_SETTING(hubBatchSpec?.key ?? '', hubBatchProbe))
+    await sleep(400)
+    const customizedHub = await run(hubPage.sessionId, READ_HUB)
+    const hubResetClicked = await run(hubPage.sessionId, CLICK_HUB_RESET)
+    await sleep(400)
+    const resetHub = await run(hubPage.sessionId, READ_HUB)
+    const resetHubDisabled = await run(
+      hubPage.sessionId,
+      `(() => { const el = document.querySelector('[data-setting-reset]'); return el ? el.disabled : null })()`,
+    )
+
+    record(
+      '设置中心：插件面板复用同一份配置母版，改值后「已自定义」随之变化',
+      digestHub.pluginId === 'noah.ext.digest' &&
+        digestHub.title === 'Digest' &&
+        digestHub.hash === '#plugin=noah.ext.digest' &&
+        digestHub.settingRows === (manifestOf('noah.ext.digest')?.settings ?? []).length &&
+        digestHub.customized === '0' &&
+        customizedHub.customized === '1' &&
+        hubResetClicked === true &&
+        resetHub.customized === '0' &&
+        resetHubDisabled === true,
+      `panel=${JSON.stringify(digestHub.pluginId)} rows=${digestHub.settingRows} before=${JSON.stringify(digestHub.customized)} after=${JSON.stringify(customizedHub.customized)} reset=${JSON.stringify(resetHub.customized)} hash=${JSON.stringify(digestHub.hash)} disabled=${JSON.stringify(resetHubDisabled)}`,
+    )
+
+    // 停用：左栏项消失、回落到首个分区，并留下一条「去哪重新启用」的说明。
+    await run(hubPage.sessionId, CLICK_HUB_TOGGLE)
+    await sleep(600)
+    const afterDisableHub = await run(hubPage.sessionId, READ_HUB)
+    record(
+      '设置中心：停用插件后导航项消失、回落到首个分区并给出提示',
+      !afterDisableHub.items.some((item) => item.id === 'noah.ext.digest') &&
+        afterDisableHub.items.find((item) => item.selected)?.id === 'general' &&
+        afterDisableHub.pluginId === null &&
+        afterDisableHub.visibleSections.join(',') === 'general' &&
+        typeof afterDisableHub.notice === 'string' &&
+        afterDisableHub.notice.includes('Digest') &&
+        afterDisableHub.hash === '#section=general',
+      `plugins=${JSON.stringify(afterDisableHub.items.filter((item) => item.kind === 'plugin').map((item) => item.id))} selected=${JSON.stringify(afterDisableHub.items.find((item) => item.selected)?.id)} notice=${JSON.stringify(afterDisableHub.notice)} hash=${JSON.stringify(afterDisableHub.hash)}`,
+    )
+    await client.send('Target.closeTarget', { targetId: hubPage.targetId })
 
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 
