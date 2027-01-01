@@ -273,6 +273,29 @@
     ]
   },
   {
+    "id": "noah.ext.digest",
+    "name": "Digest",
+    "author": "Noah Labs",
+    "version": "1.2.0",
+    "category": "extension",
+    "summary": {
+      "zh": "把稍后读攒下的条目汇成一条便签，攒到周末一次读完。",
+      "en": "Rolls the read-later backlog into one note for a weekend sitting."
+    },
+    "users": 7600,
+    "tone": "is-ink",
+    "mark": "D",
+    "apiVersion": 1,
+    "consumes": [{ "api": "read-later.push", "input": "本周攒了 5 篇，挑一篇先读" }],
+    "capabilities": [
+      {
+        "kind": "command",
+        "action": "open-options",
+        "title": { "zh": "摘要设置", "en": "Digest settings" }
+      }
+    ]
+  },
+  {
     "id": "noah.theme.aqua",
     "name": "Aqua",
     "author": "Noah Labs",

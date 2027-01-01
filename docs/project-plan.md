@@ -346,6 +346,7 @@ export default defineWebExtConfig({
 | M5-7 | 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件 | M5-6 | 待做 |
 | M5-8 | 能力：注入 | 权限门由布尔改三态 `'mv3'`（`gateOpen(gate, target)` 按 `manifestVersion === 3` 开门）+ `wxt.config.ts` 按目标分化 manifest + `core/plugin-inject.ts`（四态判定与注册项构建）+ `runtime/plugin-inject.ts`（`ContentScriptRegistry` + 先删后建幂等重建）+ `usePlugins` 手势内授权（拒绝不阻断安装）+ background 四处重建（启动 / `pluginItem.watch` / `permissions.onAdded` / `onRemoved`）+ 市场详情「待授权」胶囊 | 单测 163 → 180（`tests/plugin-inject.test.ts` 17 例）；真机 47 → 50 项（未授权标「待授权」且 `permissions.contains` 为 false / 已启用未授权不注册 content script / 非注入型插件不出现该行），zh/en 各两轮全绿；`check-artifacts` 两端权限断言按目标分化全绿 | M5-6 | 完成 |
 | M5-9 | 内置插件端到端验证 + 断言派生 | 清单新增第 13 条 `noah.ext.read-later`（消费 `quick-note.capture` + `quick-note.append`（带 `input`）、提供 `read-later.push`，无 inject 故无 `permissions`）；把单测、`check-artifacts`、真机的条数与 id 硬编码改成从 `src/data/plugins.json` / `plugins/get` 派生（`REGISTRY_COUNT` / `countOfCategory` / `pluginTotal` / `PLUGIN_INJECT_ASSETS`） | 加插件零改断言：单测仍 180 例全绿；`check-artifacts` 报「13 条全部命中」「注入资源 2 份全部落包」；真机 50 → 53 项（新插件装完即启用且菜单两条子项 / 服务端点调通且正文取自己的 `input` / 详情一条 provide 与两条已解析 consume），zh 53/53、en 53/53；包体 256.6 / 256.15 kB（+0.62 kB） | M5-8 | 完成 |
+| M5-10 | 提供方被真实消费 | 清单新增第 14 条 `noah.ext.digest`，`consumes` 指向 M5-9 提供的 `read-later.push`（带 `input`），形成 `Digest → read-later.push → notes.append` 两级链路；不动任何断言（继续验证派生口径） | 单测 180 例零改全绿（14 条）；真机 53 → 56 项（Digest 菜单挂子项 / 正文取消费者 `input` 而 `source` 记提供方 / 停用中间提供方后子项消失且回 `provider_disabled`），zh 56/56、en 56/56；包体 257.72 / 257.26 kB（+1.12 kB） | M5-9 | 完成 |
 
 ---
 
