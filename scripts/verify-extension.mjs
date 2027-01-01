@@ -1277,6 +1277,64 @@ async function main() {
       `provide=${JSON.stringify(provideRows)} consume=${JSON.stringify(consumeRows)}`,
     )
 
+    // ⑤ 提供方被真实消费：Digest → read-later.push → notes.append 的两级链路。
+    // 上一段的 read-later.push 只验了「提供了没人调」，这里补上「有人调」的那一侧。
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.digest', 'install'))
+    await sleep(500)
+    const digestCommands = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const digestMenu = (digestCommands?.data?.commands ?? []).find(
+      (item) => item.pluginId === 'noah.ext.digest',
+    )
+    const digestChildren = digestMenu?.children ?? []
+
+    record(
+      '提供方被消费：Digest 菜单挂出 read-later.push 子项',
+      digestChildren.length === 1 &&
+        digestChildren[0].api === 'read-later.push' &&
+        digestChildren[0].providerId === 'noah.ext.read-later' &&
+        digestChildren[0].menuId === 'noah:plugin:noah.ext.digest:api:read-later.push',
+      `menu=${digestMenu?.menuId} children=${JSON.stringify(digestChildren)}`,
+    )
+
+    const digestPush = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.digest', 'read-later.push'),
+    )
+    await sleep(300)
+    const notesAfterDigest = await run(marketPage.sessionId, READ_NOTES)
+    const digestNote = notesAfterDigest[notesAfterDigest.length - 1] ?? null
+
+    record(
+      '提供方被消费：正文取消费者的 input、source 记提供方',
+      digestPush?.ok === true &&
+        digestPush?.data?.providerId === 'noah.ext.read-later' &&
+        notesAfterDigest.length === notesAfterPush.length + 1 &&
+        digestNote?.text === '本周攒了 5 篇，挑一篇先读' &&
+        digestNote?.source === 'noah.ext.read-later',
+      `api=${JSON.stringify(digestPush?.data)} last=${JSON.stringify(digestNote)} notes=${notesAfterDigest.length}`,
+    )
+
+    // 停掉中间提供方：消费方子项立刻摘掉，再调一次回 provider_disabled（链路是两级的，断在中间）
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.read-later', 'disable'))
+    await sleep(400)
+    const digestAfterStop = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const digestMenuAfterStop = (digestAfterStop?.data?.commands ?? []).find(
+      (item) => item.pluginId === 'noah.ext.digest',
+    )
+    const digestPushAfterStop = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.digest', 'read-later.push'),
+    )
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.read-later', 'enable'))
+    await sleep(300)
+
+    record(
+      '提供方被消费：停用中间提供方后子项消失且调用回 provider_disabled',
+      (digestMenuAfterStop?.children ?? []).length === 0 &&
+        digestPushAfterStop?.code === 'provider_disabled',
+      `children=${JSON.stringify(digestMenuAfterStop?.children ?? [])} call=${JSON.stringify(digestPushAfterStop)}`,
+    )
+
     // 注入能力（M5-8）：注册只发生在「已启用 + 已授权」，未授权时能力挂起而不是静默注入。
     // 注意 CDP 点不了浏览器的权限弹窗，所以真机只覆盖「未授权挂起」这一支；
     // 「点允许之后注册真的生效」由 tests/plugin-inject.test.ts 的 fake registry 覆盖。
