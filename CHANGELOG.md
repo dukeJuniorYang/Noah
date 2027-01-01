@@ -15,6 +15,8 @@
 
 ### Changed
 
+- 断言派生守卫补到插件管理面（M6-1）：`mutation-check` 从 6 条扩到 8 条，新增 `plugin-users`（Digest 用户数 7600 → 43210，管「面板摘要里的用量文案」）与 `plugin-name`（Digest 改名 Weekly Recap，管「面板标题与停用提示里的插件名」）。① **为什么补**：M6-1 在设置中心新开了两处「清单说了算」的文案——摘要尾部的用户数、停用提示里的插件名，但它们当时只被断言成「非空字符串」和「含 Digest」，等于没断言：清单改数字、改名字，脚本照样绿。② **同时把断言改成派生**：`summaryOf()` 用清单 `summary[locale]` + `marketCardUsers` 词条（`{count}` 取 `toLocaleString('en-US')`，避免跑脚本这台机器的 locale 影响千分位）严格比对整段摘要；`permissionTextOf()` 按「空 → 不需要额外权限，否则逐条映射 `host:*` 后以 ` · ` 连接」拼出期望；`digestHub.title` 与停用提示分别改比对 `manifestOf(id).name` 与 `optionsPluginDisabledNotice` 模板展开值。③ **踩坑**：第二条变异一开始写成「给 Digest 加 `host:all`」，重建没问题但真机在开头就崩（`初始渲染与已有存储一致` 红、无结果行）——清单校验里「没有 inject 就不能声明 host 权限」是硬规则（`permissionScopeError`），这份清单直接不合法，页面回落到默认主题。改名的变异则完全合法且只打在两处硬编码上。验收：`node scripts/mutation-check.mjs --only plugin-users,plugin-name --port 9335` 两条均「哨兵进包 + 真机 78/78」判定 `ok`；未变异时 en 78/78、zh 不变；脚本仍不进包，包体与 zip 数值不变。
+
 - 断言派生收尾（M5-11）：真机脚本里剩下的「数量 / 条目 / 文案」硬编码也改成从清单派生，断言从此只认 `src/data/plugins.json` 与运行期视图。① 新增读取助手 `manifestOf` / `capabilitiesOf` / `consumesOf` / `providesOf` / `consumedApisOf` / `inputOf` / `permissionsOf` / `menuIdOf` / `apiMenuIdOf` / `themeTokensOf`，以及按「提供方此刻启用」过滤的 `resolvedConsumesOf()` 快照函数。② 被替换掉的写死项：详情能力种类（原 `'command,widget,inject'`）与权限条数（原 `1`）、命令菜单 id（原字面量）、消费方子项数与 API 名（原 `1` + `'tab-tidy.sweep'`、`'quick-note.append,quick-note.capture'`、`'read-later.push'`）、详情 provide/consume 行数（原 `1` / `2`）、主题 token 色值（原 `#2aa8a0` 等三个字面量）、服务端点落库正文（原两段中文文案）。③ 两处与便签 20 条上限相关的断言从「长度 +1」改成「按服务返回的 `id` 认领这一条」——满上限后存储会裁剪最旧一条，长度不再增长，但本次写入的那条仍可按 id 唯一确认，这条在连续多轮真机跑满 20 条时救回了一次假失败。④ 做了两次**变异验证**证明断言真跟随清单：临时把 `aqua` 的三个 token 换成别的色值、临时给 `digest` 多加一条 `consumes`，两次都无需改脚本即全绿；第一次变异还暴露了一处漏派生（「停用提供方后子项数写死 0」），已改成按剩余可解析集合比对。基线 zh 56/56、en 56/56 不变。
 
 ### Added

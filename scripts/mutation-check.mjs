@@ -41,7 +41,7 @@ const BUNDLE_PATH = join(OUTPUT_DIR, 'background.js')
 const WXT_BIN = resolve(ROOT, 'node_modules/wxt/bin/wxt.mjs')
 const VERIFY_SCRIPT = resolve(ROOT, 'scripts/verify-extension.mjs')
 const DEFAULT_PORT = 9333
-/** 真机一轮的上限：56 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
+/** 真机一轮的上限：78 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
 const VERIFY_TIMEOUT_MS = 8 * 60 * 1000
 const BUILD_TIMEOUT_MS = 5 * 60 * 1000
 /** 哨兵号：既一定随清单进产物，又不会被任何断言写死，是最省事的「变异已生效」凭据。 */
@@ -59,7 +59,7 @@ function editPlugin(registry, pluginId, apply) {
 
 /**
  * 变异表：每条只动一处「界面上看得见」的清单事实，覆盖最容易又被写死的几类派生：
- * 条数、主题 token、消费关系集合、命令标题、服务入参。
+ * 条数、主题 token、消费关系集合、命令标题、服务入参、配置默认值、用量文案、插件名。
  */
 const MUTATIONS = [
   {
@@ -145,6 +145,26 @@ const MUTATIONS = [
       editPlugin(registry, 'noah.ext.tab-suspender', (item) => {
         const setting = item.settings.find((entry) => entry.key === 'idle-minutes')
         setting.default = 20
+      })
+    },
+  },
+  {
+    id: 'plugin-users',
+    title: 'Digest 的用户数 7600 → 43210（设置中心面板摘要里的用量文案，M6-1）',
+    target: 'noah.ext.digest',
+    patch(registry) {
+      editPlugin(registry, 'noah.ext.digest', (item) => {
+        item.users = 43210
+      })
+    },
+  },
+  {
+    id: 'plugin-name',
+    title: 'Digest 改名成 Weekly Recap（设置中心面板标题与停用提示里的插件名，M6-1）',
+    target: 'noah.ext.digest',
+    patch(registry) {
+      editPlugin(registry, 'noah.ext.digest', (item) => {
+        item.name = 'Weekly Recap'
       })
     },
   },
