@@ -73,9 +73,12 @@
 | 提供方 | 端点 | kind | 消费方 |
 | --- | --- | --- | --- |
 | `noah.ext.tab-tidy` | `tab-tidy.sweep` | `command`（open-options） | `noah.ext.session-saver` |
-| `noah.ext.quick-note` | `quick-note.capture` | `command`（open-options） | `noah.ext.reader-pro` |
+| `noah.ext.quick-note` | `quick-note.capture` | `command`（open-options） | `noah.ext.reader-pro`、`noah.ext.read-later` |
 | `noah.ext.palette` | `palette.theme` | `service`（theme.read） | `noah.ext.session-saver` |
 | `noah.ext.quick-note` | `quick-note.append` | `service`（notes.append） | `noah.ext.reader-pro`，带 `input` |
+| `noah.ext.read-later` | `read-later.push` | `service`（notes.append） | 暂无消费方（用于验证「提供了但没人调」也是合法状态） |
+
+最后一行是 M5-9 新增的第 13 条内置插件 `noah.ext.read-later`：它同时**消费**两条 `quick-note` 端点、**提供**一条 `read-later.push`。一条插件覆盖了「消费 command 端点（菜单子项）」「消费 service 端点（带 input 的入参）」「对外提供 service 端点」三种形态，用来验证清单能表达任意组合，也验证界面在「有 provide 无 consumer」时不会误报。
 
 #### 3.1.1 宿主服务与「入参只能声明」
 
@@ -325,7 +328,7 @@ buildInjectRegistrations(views, grantedOrigins, supportsInject)             // �
 
 | 页 | 变化 | 稳定选择器 |
 | --- | --- | --- |
-| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 8 + 主题 4 共 12 张，发现页按清单原序分两组）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」。**M5-8 追加**：能力行的「页面注入」在已启用时按授权状态显示胶囊（`data-inject-state` + `data-inject-flag`，待授权 / 已授权 / 此浏览器不支持）；授权弹窗只在点「安装 / 启用」的那次手势里弹一次，拒绝后按钮不会卡住，插件照常安装、能力以「待授权」挂起 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__detail-capability-state`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind`，注入能力行加 `data-inject-state` / `data-inject-flag` |
+| market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 9 + 主题 4 共 13 张，发现页按清单原序分两组；M5-9 起条数由清单派生，界面与断言都不写死）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」。**M5-8 追加**：能力行的「页面注入」在已启用时按授权状态显示胶囊（`data-inject-state` + `data-inject-flag`，待授权 / 已授权 / 此浏览器不支持）；授权弹窗只在点「安装 / 启用」的那次手势里弹一次，拒绝后按钮不会卡住，插件照常安装、能力以「待授权」挂起 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__detail-capability-state`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind`，注入能力行加 `data-inject-state` / `data-inject-flag` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | **已落地（M5-4）**：右键菜单「打开插件市场」之后多一段分隔符 + 每个已启用命令插件一项，标题取自清单双语 `title`，点击执行预定义动作 | — |
 | options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选） | `#open-market` 不变，新增 `#installed-count` |
 | newtab | 一期不动（二期小组件落在这里） | — |
@@ -344,6 +347,8 @@ buildInjectRegistrations(views, grantedOrigins, supportsInject)             // �
 | ✅ M5-6 宿主服务端点 | **端点扩出 `kind: 'service'`**：`HOST_SERVICES`（`settings.read` / `theme.read` / `notes.append`）白名单、`parseEndpoint` 按 kind 分支、`PluginApiReference.input`（≤200 字符，消费方预先声明）、`planApiCall` 七种准入判定、`plugins/api` 协议（新增 `forbidden` / `provider_disabled` 两个错误码）、`core/plugin-host-services.ts`（纯投影）+ `runtime/plugin-host-services.ts`（拼 I/O）+ `runtime/note-storage.ts`（`local:noahNotes`，20 条上限）、右键菜单子项按 kind 分流、市场详情 service 胶囊 | 单测 147 → 163 例（服务端点解析 / `planApiCall` 六态 / 便签落库与裁剪 / `settingsSnapshot` / `themeSnapshot` 空应用）；真机 44 → 47 项（`provider_disabled` → 启用后返回 `--noah-accent`、未声明引用即 `forbidden`、写便签正文等于声明的 `input`）；zh / en 各两轮全绿；包体 +11.38 kB（切片预算 12 kB 内） | M5-5 |
 | M5-7 能力：小组件 | newtab 渲染声明式小组件 | 启用后新标签页出现对应小组件；超出列宽时按现有溢出规则收起 | M5-6 |
 | ✅ M5-8 能力：注入 | **门从布尔改三态**：`PLUGIN_ABILITY_GATES.inject = 'mv3'` + `gateOpen(gate, target)`，权限断言按 `target.manifestVersion === 3` 分化；`src/core/plugin-inject.ts`（`injectRegistrationId` / `pluginIdOfRegistration` / `hasInjectCapability` / `injectOriginsOf` / `originsGranted` / `injectStateOf` / `pendingInjectPluginIds` / `buildInjectRegistrations`）；`src/runtime/plugin-inject.ts`（`ContentScriptRegistry` 三动作接口 + `createScriptingRegistry()` + `syncPluginInjections()` 先删后建幂等重建 + `readGrantedOrigins` / `requestHostPermission`）；`wxt.config.ts` 按目标分化 manifest；`usePlugins` 加 `grantedOrigins` / `injectState` / `needsHostPermission` 并把授权请求放在 `apply()` 最前；background 在启动、`pluginItem.watch`、`permissions.onAdded` / `onRemoved` 四处重建注册；market 详情注入行状态胶囊 | 单测 163 → 180 例（`tests/plugin-inject.test.ts` 17 例：注册项 id 反解 2 / 清单侧读取 2 / 授权判定 4 / 四态 4 / 注册构建 5）；真机 47 → 50 项（未授权时详情标「待授权」且 `permissions.contains(<all_urls>)` 为 false、已启用但未授权不注册 content script、非注入型插件不出现注入状态行）；zh / en 各两轮全绿；`check-artifacts` 两端权限断言按目标分化全部通过 | M5-6 |
+
+| ✅ M5-9 内置插件端到端验证 + 断言派生 | **新增第 13 条内置插件 `noah.ext.read-later`**（消费 `quick-note.capture`（command）与 `quick-note.append`（service，带 `input`），并提供 `read-later.push`（service，暂无消费方）），用于一次走通「清单 → 市场卡 → 安装启用 → 命令菜单子项 → 服务端点调用 → 详情 API 区块」；同时把 `tests/plugin-storage.test.ts`、`tests/plugins.test.ts`、`scripts/check-artifacts.mjs`、`scripts/verify-extension.mjs` 里按条数/按 id 写死的断言改成从源数据派生 | 加插件零改断言：`REGISTRY_COUNT` / `countOfCategory()` 派生条数；`check-artifacts` 改为「清单全部 id 都要在产物里命中」+「清单每份注入资源都落包（含 zip）」；真机期望 `9,4` / 13 张卡从 `plugins/get` 派生；真机 50 → 53 项（新插件装完即启用且菜单两条子项、服务端点调通且正文取自己的 `input`、详情一条 provide + 两条已解析 consume）；zh 53/53、en 53/53；单测仍 180 例全绿 | M5-8 |
 
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
 
@@ -383,13 +388,13 @@ buildInjectRegistrations(views, grantedOrigins, supportsInject)             // �
 
 **决策：不压文案，改为「总上限留余量 + 相对基线增长守卫 + 切片预算表」。**
 
-压 `summary` 的理由本来就不成立：12 条双语简介源码里共 1236 B（中文 606 + 英文 630），压缩一半也只省 0.6 kB，而详情页恰恰靠它承载插件说明——省小钱伤体验。真正会吃包体的是 M5-4 / M5-5 / M5-6 的执行层代码。
+压 `summary` 的理由本来就不成立：13 条双语简介源码里共约 1.3 kB，压缩一半也只省 0.6 kB，而详情页恰恰靠它承载插件说明——省小钱伤体验。真正会吃包体的是 M5-4 / M5-5 / M5-6 的执行层代码。
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 当前包体 | chrome 255.97 kB / firefox 255.52 kB（27 文件） | 含随包清单约 9 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式 |
-| 总上限 `TOTAL_SIZE_LIMIT_KB` | 272 → **284 kB** | 余量 28.03 / 28.48 kB（留给 M5-7 小组件） |
-| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 30 kB` 即失败；当前 +22.37 / +21.92 kB |
+| 当前包体 | chrome 256.6 kB / firefox 256.15 kB（27 文件） | 含随包清单约 9.6 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式、M5-9 新增第 13 条清单 +0.62 kB |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 272 → **284 kB** | 余量 27.4 / 27.85 kB（留给 M5-7 小组件） |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB = 30 kB` 即失败；当前 +23 / +22.55 kB |
 | 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB | 合计 40 kB ≥ 增长上限 30 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的）。M5-8 实际增量远低于 4 kB：`core/plugin-inject.ts` 与 `runtime/plugin-inject.ts` 都是薄翻译与薄封装，没有链入新依赖 |
 | zip 上限 `ZIP_LIMIT_KB` | 100 → **120 kB** | 当前两端 zip 99.89 / 99.74 kB；M5-7 若再涨需先看这条线 |
 

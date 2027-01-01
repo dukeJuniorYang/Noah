@@ -13,7 +13,7 @@
  * 包体单文件与总体积阈值、zip 体积阈值。不覆盖：运行时行为（由 verify-extension.mjs 负责）。
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const DEFAULT_OUTPUT = '.output'
@@ -38,6 +38,37 @@ function gateOpen(gate, target) {
 }
 /** 基础权限：与 `wxt.config.ts` 一致，与插件能力无关，加减都要单独说明。 */
 const BASE_PERMISSIONS = ['storage', 'contextMenus', 'bookmarks']
+
+/**
+ * 随包插件清单：直接读源数据，断言全部从它派生。
+ *
+ * 上一版这里写死 `PLUGIN_REGISTRY_PROBES = ['noah.ext.reader-pro', 'noah.theme.aqua']`
+ * 与 `plugins/reader-pro/reader.css`，等于「每加一条注入插件都要改脚本」，新插件的资源
+ * 落不了包也没人拦。现在改成：清单里每个 id 都要在产物里出现、每份注入资源都要落包，
+ * 加插件零改断言。读失败时返回空清单，下面的断言会自然报「清单为空」而不是静默通过。
+ */
+function loadPluginRegistry() {
+  const file = join(ROOT, 'src', 'data', 'plugins.json')
+  if (!existsSync(file)) return []
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+const PLUGIN_REGISTRY = loadPluginRegistry()
+
+/** 清单声明的注入资源，转成产物内相对路径（清单里是 `/plugins/...` 包内绝对路径）。 */
+const PLUGIN_INJECT_ASSETS = PLUGIN_REGISTRY.flatMap((plugin) =>
+  (plugin.capabilities ?? [])
+    .filter((capability) => capability.kind === 'inject')
+    .flatMap((capability) => [...(capability.scripts ?? []), ...(capability.styles ?? [])]),
+)
+  .filter((path) => typeof path === 'string' && path.startsWith('/'))
+  .map((path) => path.slice(1).split('/').join(sep))
+
 /** 受门控的 manifest 权限 → 开启它的能力。 */
 const GATED_PERMISSIONS = { scripting: 'inject' }
 /**
@@ -47,11 +78,6 @@ const GATED_PERMISSIONS = { scripting: 'inject' }
 const FORBIDDEN_MANIFEST_KEYS = ['host_permissions', 'content_scripts']
 /** inject 门打开时，optional host 只允许这一个值：更细的域名声明要等真的有多站点分发场景。 */
 const OPTIONAL_HOST_ALLOWLIST = ['<all_urls>']
-/**
- * 插件清单随包内联进 `background.js`（产物里没有独立 JSON 文件），所以按内容探测：
- * 命中这些 id 说明清单确实进了产物，而不是只存在于源码。
- */
-const PLUGIN_REGISTRY_PROBES = ['noah.ext.reader-pro', 'noah.theme.aqua']
 const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128']
 const EXPECTED_LOCALES = ['en', 'zh_CN']
 const LOCALE_DEFAULT = 'zh_CN'
@@ -378,18 +404,27 @@ function checkManifest(bundleDir, target, pkg, report) {
 function checkPlugins(bundleDir, scope, report) {
   const sources = listFiles(bundleDir).filter((file) => file.relative.endsWith('.js'))
   const haystack = sources.map((file) => readFileSync(file.path, 'utf8')).join('\n')
-  const missing = PLUGIN_REGISTRY_PROBES.filter((id) => !haystack.includes(id))
+  const pluginIds = PLUGIN_REGISTRY.map((plugin) => plugin.id).filter(
+    (id) => typeof id === 'string',
+  )
+  const missing = pluginIds.filter((id) => !haystack.includes(id))
 
   report.expect(
     scope,
-    missing.length === 0,
-    `内置插件清单已内联（探测 ${PLUGIN_REGISTRY_PROBES.length} 个 id）`,
-    `缺 ${missing.join(', ')}`,
+    pluginIds.length > 0 && missing.length === 0,
+    `内置插件清单已内联（${pluginIds.length} 条全部命中）`,
+    pluginIds.length === 0 ? '清单为空或读取失败' : `缺 ${missing.join(', ')}`,
   )
 
-  const resource = join(bundleDir, 'plugins', 'reader-pro', 'reader.css')
+  // 注入资源必须随包：清单声明了却不在产物里，装上去只会静默失效
+  const missingAssets = PLUGIN_INJECT_ASSETS.filter((asset) => !existsSync(join(bundleDir, asset)))
 
-  report.expect(scope, existsSync(resource), '注入样式资源 plugins/reader-pro/reader.css 落包')
+  report.expect(
+    scope,
+    PLUGIN_INJECT_ASSETS.length > 0 && missingAssets.length === 0,
+    `注入资源全部落包（${PLUGIN_INJECT_ASSETS.length} 份）`,
+    missingAssets.length > 0 ? `缺 ${missingAssets.join(', ')}` : '清单未声明注入资源',
+  )
 }
 
 function checkSize(bundleDir, scope, report) {
@@ -476,11 +511,16 @@ function checkZip(outputDir, target, pkg, report) {
     names.every((entry) => !entry.startsWith('node_modules/') && !entry.startsWith('.git/')),
     'zip 不含 node_modules 与 .git',
   )
-  // 注入能力二期才执行，但资源必须一期就随包，否则清单声明与实际产物不一致
+  // 注入资源必须随包：清单声明了却不在 zip 里，装上去只会静默失效
+  const missingAssets = PLUGIN_INJECT_ASSETS.filter(
+    (asset) => !names.includes(asset.split(sep).join('/')),
+  )
+
   report.expect(
     scope,
-    names.some((entry) => entry === 'plugins/reader-pro/reader.css'),
-    'zip 内含插件注入资源',
+    PLUGIN_INJECT_ASSETS.length > 0 && missingAssets.length === 0,
+    `zip 内含插件注入资源（${PLUGIN_INJECT_ASSETS.length} 份）`,
+    missingAssets.length > 0 ? `缺 ${missingAssets.join(', ')}` : '清单未声明注入资源',
   )
 }
 

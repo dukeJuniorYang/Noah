@@ -37,6 +37,19 @@ function loadRegistry(): PluginManifest[] {
   return parsed.plugins
 }
 
+/**
+ * 清单规模一律从源数据派生，不写死条数。
+ *
+ * 加一条内置插件不该牵动测试——但「解析结果与源数据同长」这一条仍然守着回归：
+ * 只要有条目被 `parseRegistry` 丢掉或整体拒绝，长度就会对不上，`loadRegistry` 还会直接抛。
+ */
+const REGISTRY_SOURCE = REGISTRY_RAW as unknown[]
+const REGISTRY_COUNT = REGISTRY_SOURCE.length
+
+function countOfCategory(plugins: PluginManifest[], category: 'extension' | 'theme'): number {
+  return plugins.filter((plugin) => plugin.category === category).length
+}
+
 function demoManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
   const parsed = parseManifest({
     id: 'noah.ext.demo',
@@ -60,12 +73,16 @@ function demoManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
 }
 
 describe('内置清单', () => {
-  it('12 条全部合法，8 个扩展 + 4 个主题', () => {
+  it('源数据每条都被解析出来，两组都非空且合计等于总数', () => {
     const plugins = loadRegistry()
+    const extensions = countOfCategory(plugins, 'extension')
+    const themes = countOfCategory(plugins, 'theme')
 
-    expect(plugins).toHaveLength(12)
-    expect(plugins.filter((plugin) => plugin.category === 'extension')).toHaveLength(8)
-    expect(plugins.filter((plugin) => plugin.category === 'theme')).toHaveLength(4)
+    expect(plugins).toHaveLength(REGISTRY_COUNT)
+    expect(extensions).toBeGreaterThan(0)
+    expect(themes).toBeGreaterThan(0)
+    // 每条 category 只可能是这两类之一，所以两者之和必须等于总数（有第三类就会出现缺口）
+    expect(extensions + themes).toBe(plugins.length)
   })
 
   it('四类能力都至少被声明过一次', () => {
@@ -432,7 +449,7 @@ describe('视图投影', () => {
     const store = applyPluginAction(EMPTY_PLUGIN_STORE, readerPro, 'install', 777)
     const views = toPluginViews(plugins, store)
 
-    expect(views).toHaveLength(12)
+    expect(views).toHaveLength(REGISTRY_COUNT)
 
     const view = views.find((item) => item.id === 'noah.ext.reader-pro')
 
@@ -454,19 +471,21 @@ describe('filterPlugins', () => {
   const views = toPluginViews(plugins, baseStore)
 
   it('discover 返回全部', () => {
-    expect(filterPlugins(views)).toHaveLength(12)
+    expect(filterPlugins(views)).toHaveLength(REGISTRY_COUNT)
   })
 
   it('extensions / themes 按分类过滤', () => {
-    expect(filterPlugins(views, { tab: 'extensions' })).toHaveLength(8)
-    expect(filterPlugins(views, { tab: 'themes' })).toHaveLength(4)
+    expect(filterPlugins(views, { tab: 'extensions' })).toHaveLength(
+      countOfCategory(plugins, 'extension'),
+    )
+    expect(filterPlugins(views, { tab: 'themes' })).toHaveLength(countOfCategory(plugins, 'theme'))
   })
 
   it('搜索命中名称、作者与双语简介', () => {
     expect(filterPlugins(views, { query: 'reader' }).map((view) => view.name)).toEqual([
       'Reader Pro',
     ])
-    expect(filterPlugins(views, { query: 'noah labs' })).toHaveLength(12)
+    expect(filterPlugins(views, { query: 'noah labs' })).toHaveLength(REGISTRY_COUNT)
     expect(filterPlugins(views, { query: '水蓝' }).map((view) => view.name)).toEqual(['Aqua'])
     expect(filterPlugins(views, { query: 'aqua palette' }).map((view) => view.name)).toEqual([
       'Aqua',
