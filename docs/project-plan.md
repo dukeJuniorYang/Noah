@@ -1,10 +1,11 @@
-# Noah 项目方案（v2.0 · 2026-12-31）
+# Noah 项目方案（v2.1 · 2027-01-01）
 
 > **文件定位**：本文件是 Noah 的唯一主方案，按 WXT 官方文档推荐的框架用法重制，覆盖需求梳理、目标架构、任务台账、门禁与验收。
 > `docs/local-dev-general-plan.md` 退为「通用方法论基线」（跨项目模板，不描述 Noah 具体落点）；
-> `docs/checklists/roadmap.md` 的任务台账按本文第 7 节重排，历史 M0 记录保留不改。
+> `docs/checklists/roadmap.md` 的任务台账按本文第 7 节重排，历史 M0 记录保留不改；
+> M7 起的剩余功能与切片编排见 `docs/plan-2027-01.md`。
 >
-> **代码基线**：三端一致 `a6d7f40`（GitHub `dukeJuniorYang/Noah` / Gitee `futbyte/Noah`）。
+> **代码基线**：三端一致 `cd0e34a`（GitHub `dukeJuniorYang/Noah` / Gitee `futbyte/Noah`）。
 > **官方依据**：wxt.dev 12 个页面（project-structure、entrypoints、frontend-frameworks、config/manifest、config/browser-startup、config/auto-imports、storage、messaging、unit-testing、i18n、target-different-browsers、publishing），结论已与本地 `node_modules/wxt` 0.21.5 类型声明交叉核对。
 
 ---
@@ -149,9 +150,9 @@ Noah/
 
 ### 5.3 明确不做（本方案边界）
 
-- 不引入 content script / sidepanel / newtab 覆盖：无匹配业务需求，加了只是增加攻击面与审核成本。
+- 不引入 content script / sidepanel：无匹配业务需求，加了只是增加攻击面与审核成本（`newtab` 覆盖已在 N-24 引入，不再属于范围外；插件注入走 `scripting` + 可选 host 授权，见 M5-8）。
 - options 与右键菜单已按 2026-12-31 界面决策引入（见 `docs/ui-spec.md`），不再视为范围外。
-- 不引入 router / Pinia / UI 组件库：popup / options / market 三页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 154 kB，含图标 13 kB）。
+- 不引入 router / Pinia / UI 组件库：popup / options / market / newtab 四页 + 右键菜单，Vue 原生 + CSS 变量足够，多余依赖会推高包体（当前 316.30 kB，含图标 13 kB 与随包插件清单）。
 - 不替换自研 messaging：三型协议已测，换库收益不抵迁移成本；触发条件见 §6.4。
 - 不做 `wxt submit` 真实提交：需 Chrome/Edge/Firefox 开发者账号与密钥，先只做 zip 与 dry-run 骨架。
 - 不改 `enforce_admins`、不启用 required reviews（单人仓无法自审），维持现网保护口径。
@@ -370,10 +371,10 @@ format:check → lint → compile(vue-tsc) → test(vitest+WxtVitest)
 
 ### 8.2 真机验证（每任务必跑，不可只看单测）
 
-- 命令：`npm run verify:extension`（CDP 装载 + 26 项断言 + 存储快照复原）。
-- 覆盖：双语文案表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态。
-- 双语实测：`node scripts/verify-extension.mjs --port 9335` 指向带 `--lang=en-US` 的第二实例（profile `%TEMP%\noah-verify-en`），同样的 26 项在英文词条下全绿。
-- 环境前提：Edge 路径、调试端口 9333（en 用 9335）、临时 profile；跑完清理后台 Edge（`noah-verify-profile` / `noah-verify-en`）。
+- 命令：`node scripts/verify-extension.mjs --port <端口>`（CDP 装载 + **82 项**断言 + 存储快照复原；单测 241 例在此之前已跑）。
+- 覆盖：双语词条表一致（静态）、popup 结构与文案、popup 市场入口、初始值与存储一致、ping、改主题即存、不清空其他字段、撤销入口与回滚、撤销文案、改开关即存、重开回读、options 渲染与标题 locale、options hero 与行图标、options 同源、options 改撤销时长、旧键清理、market 页结构与文案、market 导航切换、market 搜索与空态、market 卡片与详情（能力 / 权限 / API / 配置 / 更新 / 卸载）、设置中心左栏与插件面板（四态徽章 / 停用保留 / 就地启用 / 待授权 / 卸载回落）、newtab（菜单栏 / 时钟 / 聚焦 / 启动台 / Dock 与空态 / 插件小组件）。
+- 双语实测：`--port 9333`（zh-CN）与 `--port 9335`（en-US，另加 `--lang=en-US`）各跑一轮，两轮各自 82/82。
+- 环境前提：Edge 路径、调试端口 9333（en 用 9335）、**每次都用带时间戳的全新 profile**（同一 profile 二次侧载会被 Edge 判 `ERR_BLOCKED_BY_CLIENT`，页面变 `chrome-error://chromewebdata/`、`chrome.i18n` 为 undefined）。启动形态：`--remote-debugging-port=9333 --user-data-dir=%TEMP%\noah-verify-<时间戳> --load-extension=<绝对路径>\.output\chrome-mv3 --disable-extensions-except=<同路径>`；跑完清理后台 Edge。
 
 ### 8.3 每任务 DoD
 

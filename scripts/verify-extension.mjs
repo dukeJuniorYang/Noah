@@ -4,9 +4,13 @@
  *
  * 前置条件：
  *   1. 已 `npm run build`，产物在 .output/chrome-mv3；
- *   2. 浏览器已带 `--remote-debugging-port` 启动；
- *   3. Edge 需额外加 `--enable-unsafe-extension-debugging`，否则本脚本的
- *      Extensions.loadUnpacked 会被拒绝（Edge 159 起已忽略 --load-extension 侧载）。
+ *   2. 浏览器已带 `--remote-debugging-port` **且用带时间戳的全新 profile** 启动；
+ *   3. 侧载与 `Extensions.loadUnpacked` 都要求干净 profile：同一个 profile 二次侧载会被
+ *      Edge 判成 `ERR_BLOCKED_BY_CLIENT`（页面变 `chrome-error://chromewebdata/`、
+ *      `chrome.i18n` 为 undefined）。启动形态：
+ *      `--remote-debugging-port=9333 --user-data-dir=%TEMP%\noah-verify-<时间戳>
+ *       --load-extension=<绝对路径>\.output\chrome-mv3 --disable-extensions-except=<同路径>`；
+ *      脚本在首条断言前会探 `chrome.i18n`，缺失即报 `EXTENSION_BLOCKED` 而不是崩在 undefined 上。
  *
  * 用法：node scripts/verify-extension.mjs [--port 9333] [--extension .output/chrome-mv3]
  * 退出码 0 表示全部断言通过；1 表示有失败项。
@@ -349,6 +353,22 @@ const SEARCH_NEWTAB = (value) => `(() => {
   el.value = ${JSON.stringify(value)}
   el.dispatchEvent(new Event('input', { bubbles: true }))
   return el.value
+})()`
+
+/**
+ * 存活探针：真实扩展页面里 `chrome.i18n` 一定可用；它不在，说明这一页不是扩展页
+ * 而是 `chrome-error://chromewebdata/`（扩展被浏览器判为「已阻止」）。
+ * 放在首条断言之前，把「Cannot read properties of undefined」换成可执行的结论。
+ */
+const PROBE_EXTENSION_ALIVE = `(() => {
+  try {
+    return {
+      alive: typeof chrome.i18n?.getUILanguage === 'function',
+      href: location.href,
+    }
+  } catch {
+    return { alive: false, href: location.href }
+  }
 })()`
 
 const READ_UI_LANGUAGE = `(() => ({
@@ -942,6 +962,16 @@ async function main() {
     console.log(`扩展 ID：${loaded.id}（${loaded.mode}）`)
 
     page = await openPage(client, loaded.id, 'popup.html')
+
+    const probe = await run(page.sessionId, PROBE_EXTENSION_ALIVE)
+    if (!probe.alive) {
+      throw new Error(
+        `EXTENSION_BLOCKED：${probe.href} 里 chrome.i18n 不可用——扩展被浏览器判为已阻止（常见于复用旧 profile：同一 profile 二次侧载会触发 ERR_BLOCKED_BY_CLIENT）。` +
+          ' 请用带时间戳的全新 profile 重启浏览器后重跑：' +
+          '--remote-debugging-port=9333 --user-data-dir=%TEMP%\\noah-verify-<时间戳> ' +
+          '--load-extension=<绝对路径>\\.output\\chrome-mv3 --disable-extensions-except=<同路径>',
+      )
+    }
 
     const ui = await run(page.sessionId, READ_UI_LANGUAGE)
     const locale = resolveLocale(ui.uiLanguage)
