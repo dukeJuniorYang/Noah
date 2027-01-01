@@ -1,9 +1,15 @@
 import {
+  PLUGIN_API_INPUT_LIMIT,
   type CommandAction,
   type HostServiceId,
   type PluginApiKind,
   type PluginView,
 } from './plugins'
+import {
+  missingTemplateKeys,
+  PLUGIN_SETTING_PLACEHOLDER_PATTERN,
+  type PluginSettingView,
+} from './plugin-settings'
 import { buildPluginCommands, localizedText, type PluginLocale } from './plugin-abilities'
 
 /**
@@ -13,6 +19,48 @@ import { buildPluginCommands, localizedText, type PluginLocale } from './plugin-
  * **宿主替消费方执行提供方声明的端点**——`command` 触发宿主动作，`service` 执行宿主服务。
  * 这里只做纯函数解析，绝不碰 I/O。
  */
+
+/**
+ * 入参模板展开的结果。
+ *
+ * `value` 为 `null` 有两种来源，调用方不必区分：本来就没声明 `input`，或者模板展开后
+ * 只剩空白（`{review-note}` 被清空）——后者交给需要入参的服务回 `input-required`。
+ */
+export type ExpandedApiInput =
+  | { readonly ok: true; readonly value: string | null }
+  | { readonly ok: false; readonly missing: readonly string[] }
+
+/**
+ * 把 `consumes[].input` 里的 `{<配置键>}` 换成**调用方自己**的配置值。
+ *
+ * 这是「配置从能改变成有用」的执行点（M5-15）：入参不再只能是清单里写死的一句话，
+ * 也可以由用户改过的配置决定。三种取值一律 `String()`：`text`/`select` 原样、
+ * `range` 出数字、`switch` 出 `true`/`false`——母版只有四种 kind，展开规则也只有一条。
+ *
+ * 缺失键返回 `missing` 而不是静默用空串：清单校验已经拦过一次，走到这里说明运行时
+ * 与清单不同源，该报错而不是产出半截文案。
+ */
+export function expandApiInput(
+  template: string | null | undefined,
+  settings: readonly PluginSettingView[],
+): ExpandedApiInput {
+  if (template === undefined || template === null) {
+    return { ok: true, value: null }
+  }
+
+  const missing = missingTemplateKeys(template, settings)
+
+  if (missing.length > 0) {
+    return { ok: false, missing }
+  }
+
+  const values = new Map(settings.map((setting) => [setting.key, setting.value]))
+  const text = template
+    .replace(PLUGIN_SETTING_PLACEHOLDER_PATTERN, (_match, key: string) => String(values.get(key)))
+    .trim()
+
+  return { ok: true, value: text.length === 0 ? null : text.slice(0, PLUGIN_API_INPUT_LIMIT) }
+}
 
 export interface PluginApiResolution {
   readonly api: string
@@ -92,13 +140,17 @@ export function resolvePluginApis(
         continue
       }
 
+      // 界面与菜单看到的是**展开后**的入参：写 `{review-note}` 却显示花括号，
+      // 会让人以为模板没生效。展开用消费方自己的配置，与真实执行口径一致。
+      const expanded = expandApiInput(reference.input, view.settings)
+
       resolved.push({
         api: reference.api,
         providerId: provider.id,
         kind: endpoint.kind,
         action: endpoint.kind === 'command' ? endpoint.action : null,
         service: endpoint.kind === 'service' ? endpoint.service : null,
-        input: reference.input ?? null,
+        input: expanded.ok ? expanded.value : null,
         title: localizedText(endpoint.title, locale),
       })
     }
@@ -216,6 +268,7 @@ export type ApiCallRejection =
   | 'unknown-provider'
   | 'provider-disabled'
   | 'not-service'
+  | 'missing-setting'
 
 export type ApiCallPlan =
   | {
@@ -267,12 +320,20 @@ export function planApiCall(
     return { ok: false, reason: 'not-service' }
   }
 
+  // 入参在这里就展开：调用链下游（服务层、协议层）只看到「这次调用真正要用的文案」，
+  // 不必知道模板语法。展开用的是**消费方自己**的配置值。
+  const expanded = expandApiInput(reference.input, consumer.settings)
+
+  if (!expanded.ok) {
+    return { ok: false, reason: 'missing-setting' }
+  }
+
   return {
     ok: true,
     consumerId,
     providerId: provider.id,
     api,
     service: endpoint.service,
-    input: reference.input ?? null,
+    input: expanded.value,
   }
 }

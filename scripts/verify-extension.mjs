@@ -62,9 +62,25 @@ const consumedApisOf = (pluginId) =>
   consumesOf(pluginId)
     .map((item) => item.api)
     .sort()
-/** 清单里为该消费关系声明的入参（服务端点的正文就取它）。 */
-const inputOf = (pluginId, api) =>
-  consumesOf(pluginId).find((item) => item.api === api)?.input ?? null
+/**
+ * 清单里为该消费关系声明的入参，按占位规则展开后的文案。
+ *
+ * M5-15 起 `input` 可以是模板（`本周攒了 {batch-size} 篇…`）：宿主执行前用该消费方
+ * **自己的配置值**替换占位。这里按同一口径从清单的默认值展开——配置没改过时，
+ * 服务收到的就是它；`overrides` 用来算「把某一项改成探针值之后」的期望文案。
+ */
+const inputOf = (pluginId, api, overrides = {}) => {
+  const template = consumesOf(pluginId).find((item) => item.api === api)?.input
+  if (template === undefined) return null
+  const values = Object.fromEntries(
+    (manifestOf(pluginId)?.settings ?? []).map((spec) => [spec.key, spec.default]),
+  )
+  const merged = { ...values, ...overrides }
+  const text = template
+    .replace(/\{([a-z0-9]+(?:-[a-z0-9]+)*)\}/g, (_match, key) => String(merged[key]))
+    .trim()
+  return text.length === 0 ? null : text
+}
 const permissionsOf = (pluginId) => manifestOf(pluginId)?.permissions ?? []
 /** 菜单 id 的拼法：`noah:plugin:<id>` 与 `noah:plugin:<消费方>:api:<api>`。 */
 const menuIdOf = (pluginId) => `noah:plugin:${pluginId}`
@@ -1620,6 +1636,16 @@ async function main() {
     // 期望全部派生：行的 key/kind、探针值、锁定态都与清单对齐，加一个配置项不该改断言。
     await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
 
+    // 前提清理：这一段验证「未安装 = 显示默认值」，而配置存储是跨轮次持久的（停用保留、
+    // 上次运行也可能留下值）。不清就没有确定前提，第一条断言会读到历史探针值而假红。
+    await run(
+      marketPage.sessionId,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify(PLUGIN_SETTINGS_STORAGE_CANDIDATES)}); return true })()`,
+    )
+    await sleep(200)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+
     // 每种 kind 各取第一个声明它的配置项，这样四种控件都有真机证据，
     // 又不把断言绑死在某一个插件上。
     const probeCases = []
@@ -1802,6 +1828,110 @@ async function main() {
       `id=${deep.id} rows=${deep.rows} expect=${retained?.plugin}/${retainedSpecs.length}`,
     )
     await client.send('Target.closeTarget', { targetId: deepPage.targetId })
+
+    // ⑦ 配置消费通道（M5-15）：配置值进入插件间 API 的入参——改配置就改行为，不再是「存了没人读」。
+    // 期望全部派生：探针值来自 probeValueOf，期望文案由清单模板按同一占位规则展开。
+    for (const id of ['noah.ext.quick-note', 'noah.ext.read-later', 'noah.ext.digest']) {
+      await run(marketPage.sessionId, SEND_PLUGIN_ACTION(id, 'install'))
+    }
+    await sleep(500)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+
+    const consumeChain = 'quick-note.append'
+    const reviewSpec = (manifestOf('noah.ext.read-later')?.settings ?? []).find(
+      (spec) => spec.kind === 'text',
+    )
+    const reviewProbe = reviewSpec ? probeValueOf(reviewSpec) : null
+
+    // a) 没改过配置时行为与本轮之前完全一致：正文 = 模板按默认值展开。
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.read-later'))
+    await sleep(300)
+    await run(marketPage.sessionId, CLICK_SETTING_RESET)
+    await sleep(400)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    const defaultPush = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.read-later', consumeChain),
+    )
+    await sleep(300)
+    const notesAtDefault = await run(marketPage.sessionId, READ_NOTES)
+    const defaultNote = notesAtDefault[notesAtDefault.length - 1] ?? null
+
+    record(
+      '配置消费：未改配置时入参按默认值展开，行为与模板化之前一致',
+      reviewSpec !== undefined &&
+        defaultPush?.ok === true &&
+        defaultNote?.id === defaultPush?.data?.value?.id &&
+        defaultNote?.text === inputOf('noah.ext.read-later', consumeChain),
+      `note=${JSON.stringify(defaultNote)} expect=${JSON.stringify(inputOf('noah.ext.read-later', consumeChain))}`,
+    )
+
+    // b) 改掉这一项 → 同一条调用链路的正文立刻跟着变。
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.read-later'))
+    await sleep(300)
+    await run(marketPage.sessionId, SET_SETTING(reviewSpec?.key ?? '', reviewProbe))
+    await sleep(400)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    const probePush = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.read-later', consumeChain),
+    )
+    await sleep(300)
+    const notesAtProbe = await run(marketPage.sessionId, READ_NOTES)
+    const probeNote = notesAtProbe[notesAtProbe.length - 1] ?? null
+
+    record(
+      '配置消费：改配置后同一链路正文随之变化（配置真的驱动入参）',
+      probePush?.ok === true &&
+        probeNote?.id === probePush?.data?.value?.id &&
+        probeNote?.text ===
+          inputOf('noah.ext.read-later', consumeChain, {
+            [reviewSpec?.key ?? '']: reviewProbe,
+          }) &&
+        probeNote?.text !== defaultNote?.text,
+      `note=${JSON.stringify(probeNote)} expect=${JSON.stringify(
+        inputOf('noah.ext.read-later', consumeChain, { [reviewSpec?.key ?? '']: reviewProbe }),
+      )}`,
+    )
+
+    // c) 另一个消费方、另一条链路：Digest 的 select 决定它推给 read-later 的入参，
+    //    顺带验证菜单子项显示的是展开后的文案而不是模板原文。
+    const batchSpec = (manifestOf('noah.ext.digest')?.settings ?? []).find(
+      (spec) => spec.kind === 'select',
+    )
+    const batchProbe = batchSpec ? probeValueOf(batchSpec) : null
+
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID('noah.ext.digest'))
+    await sleep(300)
+    await run(marketPage.sessionId, SET_SETTING(batchSpec?.key ?? '', batchProbe))
+    await sleep(400)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    const batchPush = await run(
+      marketPage.sessionId,
+      CALL_PLUGIN_API('noah.ext.digest', 'read-later.push'),
+    )
+    await sleep(300)
+    const notesAtBatch = await run(marketPage.sessionId, READ_NOTES)
+    const batchNote = notesAtBatch[notesAtBatch.length - 1] ?? null
+    const commandsAtBatch = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const digestChildAtBatch = (commandsAtBatch?.data?.commands ?? [])
+      .find((item) => item.pluginId === 'noah.ext.digest')
+      ?.children?.find((child) => child.api === 'read-later.push')
+    const batchExpected = inputOf('noah.ext.digest', 'read-later.push', {
+      [batchSpec?.key ?? '']: batchProbe,
+    })
+
+    record(
+      '配置消费：另一条链路同样被配置驱动，菜单子项展示展开后的文案',
+      batchSpec !== undefined &&
+        batchPush?.ok === true &&
+        batchNote?.id === batchPush?.data?.value?.id &&
+        batchNote?.text === batchExpected &&
+        batchExpected !== inputOf('noah.ext.digest', 'read-later.push') &&
+        digestChildAtBatch?.input === batchExpected,
+      `note=${JSON.stringify(batchNote)} expect=${JSON.stringify(batchExpected)} child=${JSON.stringify(digestChildAtBatch)}`,
+    )
 
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 

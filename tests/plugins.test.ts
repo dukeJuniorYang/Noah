@@ -735,4 +735,48 @@ describe('插件间 API 声明', () => {
 
     expect(parsed.ok).toBe(true)
   })
+
+  it('入参模板只能引用自己声明的配置项，写错即拒', () => {
+    const settings = [
+      { key: 'review-note', kind: 'text', title: { zh: '文案', en: 'Note' }, default: '读完' },
+    ]
+
+    const accepted = parseManifest({
+      ...demoManifest(),
+      settings,
+      consumes: [{ api: 'other.ping', input: '{review-note}' }],
+    })
+
+    expect(accepted.ok).toBe(true)
+
+    // 没有声明却写占位：运行时只能展开成空串，等于「配了却没生效」，必须构建期就拒
+    const noSettings = parseManifest({
+      ...demoManifest(),
+      consumes: [{ api: 'other.ping', input: '{review-note}' }],
+    })
+
+    expect(noSettings.ok).toBe(false)
+    if (!noSettings.ok) {
+      expect(noSettings.error).toContain('review-note')
+    }
+
+    const typo = parseManifest({
+      ...demoManifest(),
+      settings,
+      consumes: [{ api: 'other.ping', input: '读完了：{review-notes}' }],
+    })
+
+    expect(typo.ok).toBe(false)
+    if (!typo.ok) {
+      expect(typo.error).toContain('review-notes')
+    }
+
+    // 不是配置键的花括号（含大写、空格、点）不算占位，只是文案，不该被拒
+    const plain = parseManifest({
+      ...demoManifest(),
+      consumes: [{ api: 'other.ping', input: '用 {Review Note} 记一条 {a.b}' }],
+    })
+
+    expect(plain.ok).toBe(true)
+  })
 })

@@ -1,5 +1,6 @@
 import { isRecord } from './guards'
 import {
+  missingTemplateKeys,
   parseSettingSpecs,
   toSettingViews,
   type PluginSettingSpec,
@@ -642,6 +643,23 @@ export function parseManifest(raw: unknown): ManifestResult {
 
   if (!parsedSettings.ok) {
     return { ok: false, error: parsedSettings.error }
+  }
+
+  // 入参模板只能引用**自己声明的**配置项（M5-15）。错位即拒：写了一个不存在的键，
+  // 运行时展开只能回落成空串，等于把「配了却没生效」带上线。
+  for (const reference of consumes) {
+    if (reference.input === undefined) {
+      continue
+    }
+
+    const missing = missingTemplateKeys(reference.input, parsedSettings.specs)
+
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        error: `${id} 对 ${reference.api} 的 input 引用了未声明的配置项：${missing.join(', ')}`,
+      }
+    }
   }
 
   return {

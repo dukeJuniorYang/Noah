@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildPluginApiCommandChains,
+  expandApiInput,
   planApiCall,
   pluginApiMenuId,
   resolvePluginApiMenuTarget,
@@ -17,6 +18,7 @@ import {
   type PluginManifest,
   type PluginStore,
 } from '../src/core/plugins'
+import type { PluginSettingView } from '../src/core/plugin-settings'
 
 /** 真实清单：跨插件链条取自数据文件，保证测试与发布内容同源。 */
 const REGISTRY_RAW = JSON.parse(
@@ -314,5 +316,136 @@ describe('服务端点的准入判定', () => {
     )
 
     expect(plan).toEqual({ ok: false, reason: 'not-service' })
+  })
+})
+
+describe('入参模板：配置值进入 API 入参', () => {
+  const registry = loadRegistry()
+  const READ_LATER = 'noah.ext.read-later'
+  const DIGEST = 'noah.ext.digest'
+
+  /** 一个 kind 各一支的最小视图，展开规则只依赖 key / kind / value 三件事。 */
+  function settingsOf(
+    entries: ReadonlyArray<[string, PluginSettingView['kind'], PluginSettingView['value']]>,
+  ): PluginSettingView[] {
+    return entries.map(([key, kind, value]) => ({
+      key,
+      kind,
+      title: { zh: key, en: key },
+      default: value,
+      value,
+    }))
+  }
+
+  it('没有模板时原样返回 null（无参服务的常规形态）', () => {
+    expect(expandApiInput(undefined, [])).toEqual({ ok: true, value: null })
+    expect(expandApiInput(null, [])).toEqual({ ok: true, value: null })
+  })
+
+  it('四种 kind 一律按 String() 展开，模板里的其它文字原样保留', () => {
+    const settings = settingsOf([
+      ['review-note', 'text', '读完了，记一条回顾'],
+      ['batch-size', 'select', '10'],
+      ['idle-minutes', 'range', 45],
+      ['notify', 'switch', true],
+    ])
+
+    expect(expandApiInput('本周攒了 {batch-size} 篇', settings)).toEqual({
+      ok: true,
+      value: '本周攒了 10 篇',
+    })
+    expect(expandApiInput('{review-note}', settings)).toEqual({
+      ok: true,
+      value: '读完了，记一条回顾',
+    })
+    expect(expandApiInput('闲置 {idle-minutes} 分钟，提醒 {notify}', settings)).toEqual({
+      ok: true,
+      value: '闲置 45 分钟，提醒 true',
+    })
+  })
+
+  it('引用了没声明的键 → 报缺失而不是塞空串（半截文案比报错更难查）', () => {
+    const settings = settingsOf([['review-note', 'text', '读完']])
+
+    expect(expandApiInput('攒了 {batch-size} 篇', settings)).toEqual({
+      ok: false,
+      missing: ['batch-size'],
+    })
+  })
+
+  it('展开后只剩空白 → 视为无入参（交给需要入参的服务回 input-required）', () => {
+    const settings = settingsOf([['review-note', 'text', '']])
+
+    expect(expandApiInput('  {review-note}  ', settings)).toEqual({ ok: true, value: null })
+  })
+
+  it('展开结果受 PLUGIN_API_INPUT_LIMIT 截断，不把超长文案漏进存储', () => {
+    const settings = settingsOf([['review-note', 'text', 'x'.repeat(400)]])
+    const expanded = expandApiInput('前 {review-note}', settings)
+
+    expect(expanded.ok).toBe(true)
+    expect(expanded.ok && expanded.value?.length).toBe(200)
+  })
+
+  it('内置清单：read-later 的回顾文案与 digest 的篇数都出自各自配置', () => {
+    const readLater = registry.find((plugin) => plugin.id === READ_LATER)
+    const digest = registry.find((plugin) => plugin.id === DIGEST)
+
+    expect(readLater?.consumes.find((item) => item.api === 'quick-note.append')?.input).toBe(
+      '{review-note}',
+    )
+    expect(readLater?.settings.map((spec) => spec.key)).toEqual(['review-note'])
+    expect(digest?.consumes.find((item) => item.api === 'read-later.push')?.input).toContain(
+      '{batch-size}',
+    )
+  })
+
+  it('planApiCall 返回的是展开后的入参，改配置即改调用内容', () => {
+    const views = toPluginViews(
+      registry,
+      storeWith(registry, {
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READ_LATER]: { enabled: true, installedAt: 2 },
+      }),
+    )
+    const defaults = planApiCall(views, READ_LATER, 'quick-note.append')
+    const custom = planApiCall(
+      views.map((view) =>
+        view.id === READ_LATER
+          ? {
+              ...view,
+              settings: view.settings.map((setting) => ({
+                ...setting,
+                value: setting.key === 'review-note' ? '换一句回顾' : setting.value,
+              })),
+            }
+          : view,
+      ),
+      READ_LATER,
+      'quick-note.append',
+    )
+
+    expect(defaults).toMatchObject({ ok: true, input: '读完了，记一条稍后读回顾' })
+    expect(custom).toMatchObject({ ok: true, input: '换一句回顾' })
+  })
+
+  it('详情与菜单解析出的 input 也是展开值（不把模板花括号给用户看）', () => {
+    const views = toPluginViews(
+      registry,
+      storeWith(registry, {
+        [NOTE]: { enabled: true, installedAt: 1 },
+        [READ_LATER]: { enabled: true, installedAt: 2 },
+      }),
+    )
+    const binding = resolvePluginApis(views, 'zh').find((item) => item.consumerId === READ_LATER)
+    const chain = buildPluginApiCommandChains(views, 'zh').find(
+      (item) => item.pluginId === READ_LATER,
+    )
+    const child = chain?.children.find((item) => item.api === 'quick-note.append')
+
+    expect(binding?.resolved.find((item) => item.api === 'quick-note.append')?.input).toBe(
+      '读完了，记一条稍后读回顾',
+    )
+    expect(child?.input).toBe('读完了，记一条稍后读回顾')
   })
 })

@@ -272,7 +272,7 @@
     "apiVersion": 1,
     "consumes": [
       { "api": "quick-note.capture" },
-      { "api": "quick-note.append", "input": "读完了，记一条稍后读回顾" }
+      { "api": "quick-note.append", "input": "{review-note}" }
     ],
     "provides": [
       {
@@ -283,17 +283,6 @@
       }
     ],
     "settings": [
-      {
-        "key": "batch-size",
-        "kind": "select",
-        "title": { "zh": "每次打开几条", "en": "Items per open" },
-        "default": "5",
-        "options": [
-          { "value": "3", "label": { "zh": "3 篇", "en": "3 items" } },
-          { "value": "5", "label": { "zh": "5 篇", "en": "5 items" } },
-          { "value": "10", "label": { "zh": "10 篇", "en": "10 items" } }
-        ]
-      },
       {
         "key": "review-note",
         "kind": "text",
@@ -328,7 +317,24 @@
     "tone": "is-ink",
     "mark": "D",
     "apiVersion": 1,
-    "consumes": [{ "api": "read-later.push", "input": "本周攒了 5 篇，挑一篇先读" }],
+    "consumes": [{ "api": "read-later.push", "input": "本周攒了 {batch-size} 篇，挑一篇先读" }],
+    "settings": [
+      {
+        "key": "batch-size",
+        "kind": "select",
+        "title": { "zh": "每次汇总几条", "en": "Items per digest" },
+        "hint": {
+          "zh": "汇总便签里写几条，改完下次推送就是新数字",
+          "en": "How many items the digest note mentions"
+        },
+        "default": "5",
+        "options": [
+          { "value": "3", "label": { "zh": "3 篇", "en": "3 items" } },
+          { "value": "5", "label": { "zh": "5 篇", "en": "5 items" } },
+          { "value": "10", "label": { "zh": "10 篇", "en": "10 items" } }
+        ]
+      }
+    ],
     "capabilities": [
       {
         "kind": "command",
