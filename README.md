@@ -92,7 +92,7 @@ npm run build
 ```
 
 ```powershell
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9333 --user-data-dir="$env:TEMP\noah-verify-profile" --enable-unsafe-extension-debugging about:blank
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9333 --user-data-dir="$env:TEMP\noah-verify-zh-$(Get-Date -Format 'HHmmss')" --load-extension="$PWD\.output\chrome-mv3" --disable-extensions-except="$PWD\.output\chrome-mv3" about:blank
 ```
 
 ```powershell
@@ -100,10 +100,10 @@ npm run verify:extension
 ```
 
 - 脚本经 CDP `Extensions.loadUnpacked` 装载 `.output/chrome-mv3`，不依赖手动点“加载已解压的扩展”。
-- Edge 159 起不再接受 `--load-extension` 侧载，必须带 `--enable-unsafe-extension-debugging`，否则装载会被拒。
-- 断言链（31 项）：双语文案表 key/占位符/译文一致（静态）→ popup 新结构与文案 → popup 有插件市场入口 → 初始值与存储一致 → background 有响应 → 点主题段落库 → 不清空其他字段 → 出现撤销入口 → 撤销回滚 → 撤销文案 → 切换开关落库 → 开关界面一致 → 重开回读 → 无读取失败 → options 渲染完整与标题 → options 头部 hero 与行图标齐备 → popup/options 同源 → options 改撤销时长落库 → 旧键 `noah:settings` 已清理 → 插件市场页渲染完整（5 轮播卡 + 5 圆点 + 3 入口卡 + 4×2 网格）→ 市场页文案取自当前 locale → 市场导航切换分组生效 → 市场搜索过滤与空态 → 新标签页渲染完整（菜单栏 4 项 + 时钟 + 4 格固定项 + 2 枚小组件）→ 空态只跟书签数量走 → 聚焦面板可打开 → 聚焦搜索无匹配提示 → 启动台可打开。
-- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：31/31 项通过`、退出码 0。
-- 文案不硬编码：脚本按 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json` 断言，因此英文界面可直接复验 —— 另起一个带 `--lang=en-US` 的实例（端口 9335、profile `%TEMP%\noah-verify-en`）后跑 `node scripts/verify-extension.mjs --port 9335`。
+- **每次跑换一个全新的 profile 目录**（上面用时间戳后缀）：Edge 159 上同一个 profile 二次启动会把这个侧载扩展判成「已阻止」（页面变 `chrome-error://chromewebdata/` + `ERR_BLOCKED_BY_CLIENT`，`chrome.i18n` 为 `undefined`，脚本第一条就崩在 `getUILanguage`）。旧文档写的「必须带 `--enable-unsafe-extension-debugging`」不再成立——带不带都拦不住这种二次启动，换干净 profile 才是解法。
+- 断言链（82 项）：双语文案表 key/占位符/译文一致（静态）→ popup 结构、文案与市场入口 → 初始值与存储一致 → background 有响应 → 主题段落库与撤销 → 开关落库与重开回读 → options 渲染、hero 与行图标 → 撤销时长落库与旧键清理 → 市场页渲染、文案、导航、搜索与空态 → 市场详情能力与权限 → 安装/停用/卸载与「只看已安装」→ 主题启用生效与撤销 → 命令项随启停出现消失 → 插件 API 子项与 `provider_disabled`/`forbidden` → 服务端点写便签 → 新增插件端到端与提供方被消费 → 注入授权四态 → 可更新与更新只抬版本 → 配置母版四种控件 → 配置状态/计数/恢复默认/深链 → 设置中心左栏构成、深链、搜索、四态徽章、信息面与动作面、停用保留、卸载回落 → 新标签页渲染、空态、**插件小组件（出现/空态/便签就地更新/停用消失）** → 聚焦面板与启动台。
+- 跑完会把设置还原成运行前的快照（含删除旧键），可反复执行；全部通过时输出 `结果：82/82 项通过`、退出码 0。
+- 文案不硬编码：脚本按 `chrome.i18n.getUILanguage()` 选 `public/_locales/<locale>/messages.json` 断言，因此英文界面可直接复验 —— 另起一个带 `--lang=en-US` 的全新 profile 实例（端口 9335）后跑 `node scripts/verify-extension.mjs --port 9335`。
 - 默认值口径（`DEFAULT_SETTINGS`）仍由 `tests/settings.test.ts` 负责，脚本不重复断言常量；界面 id 契约见 `docs/ui-spec.md` §7。
 - 右键菜单项无法经 CDP 列举，靠 background 启动无异常 + 人工目视（登记在 `docs/ui-spec.md` §11）。
 

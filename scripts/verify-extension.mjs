@@ -55,6 +55,19 @@ function pluginCommandTitle(pluginId, locale) {
 const manifestOf = (pluginId) => PLUGIN_REGISTRY.find((item) => item.id === pluginId)
 const capabilitiesOf = (pluginId, kind) =>
   (manifestOf(pluginId)?.capabilities ?? []).filter((capability) => capability.kind === kind)
+/** 新标签页小组件的标题取自清单里该 widget 能力的 `title`（与命令标题同源）。 */
+function widgetTitleOf(pluginId, locale) {
+  const widget = capabilitiesOf(pluginId, 'widget')[0]
+  if (!widget) return null
+  return locale === 'en' ? widget.title.en : widget.title.zh
+}
+/**
+ * 新标签页自带的常驻小组件数（时钟 + 专注）。
+ *
+ * 插件小组件是叠加在这两枚之外的：断言里用「内置 + 已启用插件 widget 数」派生总数，
+ * 不写死一个数字——清单里多装一枚 widget 插件不该让这条断言变红。
+ */
+const BUILTIN_NEWTAB_WIDGETS = 2
 const consumesOf = (pluginId) => manifestOf(pluginId)?.consumes ?? []
 const providesOf = (pluginId) => manifestOf(pluginId)?.provides ?? []
 /** 某个插件消费的 API 名，排好序便于与菜单子项集合比对。 */
@@ -309,6 +322,16 @@ const READ_NEWTAB = `(() => ({
   hint: document.querySelector('.newtab__hint')?.textContent?.trim() ?? null,
   rows: document.querySelectorAll('.newtab__spotlight-row').length,
   widgets: document.querySelectorAll('.newtab__widget').length,
+  pluginWidgets: [...document.querySelectorAll('[data-plugin-widget]')].map((node) => ({
+    key: node.dataset.pluginWidget ?? null,
+    pluginId: node.dataset.pluginId ?? null,
+    kind: node.dataset.widgetKind ?? null,
+    title: node.querySelector('.newtab__widget-plugin-title')?.textContent?.trim() ?? null,
+    pluginName: node.querySelector('.newtab__widget-label')?.textContent?.trim() ?? null,
+    mark: node.querySelector('.newtab__widget-plugin-mark')?.textContent?.trim() ?? null,
+    noteCount: node.querySelector('[data-widget-note-count]')?.textContent?.trim() ?? null,
+    noteLatest: node.querySelector('[data-widget-note-latest]')?.textContent?.trim() ?? null,
+  })),
 }))()`
 
 /** 聚焦与启动台改为按需渲染：先从菜单栏点开「聚焦」，页面里才有 #newtab-search。 */
@@ -2316,10 +2339,10 @@ async function main() {
     await client.send('Target.closeTarget', { targetId: hubPage.targetId })
 
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
-
+    // 便签也一起清掉：note 小组件要验证「空态文案」与「写入后跟着变」两段，起点必须是空存储
     await run(
       marketPage.sessionId,
-      `(async () => { await chrome.storage.local.remove(${JSON.stringify([...PLUGIN_STORAGE_CANDIDATES, ...PLUGIN_SETTINGS_STORAGE_CANDIDATES])}); return true })()`,
+      `(async () => { await chrome.storage.local.remove(${JSON.stringify([...PLUGIN_STORAGE_CANDIDATES, ...PLUGIN_SETTINGS_STORAGE_CANDIDATES, ...NOTE_STORAGE_CANDIDATES])}); return true })()`,
     )
 
     // 新标签页（chrome_url_overrides.newtab → newtab.html）：菜单栏 + 小组件 + 程序坞 + 聚焦 / 启动台
@@ -2335,8 +2358,10 @@ async function main() {
         newtab.menuItems.includes(textOf(text, 'newtabSpotlight')) &&
         // 程序坞固定项：启动台 + 专注卡 + 市场 + 设置（书签可有可无）
         newtab.dockItems >= 4 &&
-        newtab.widgets === 2,
-      `brand=${JSON.stringify(newtab.brand)} clock=${JSON.stringify(newtab.clockTime)}+${JSON.stringify(newtab.clockDate)} menu=${JSON.stringify(newtab.menuItems)} dock=${newtab.dockItems} widgets=${newtab.widgets}`,
+        // 清空插件存储后只剩内置两枚（时钟 + 专注），插件小组件一枚都不该冒出来
+        newtab.pluginWidgets.length === 0 &&
+        newtab.widgets === BUILTIN_NEWTAB_WIDGETS,
+      `brand=${JSON.stringify(newtab.brand)} clock=${JSON.stringify(newtab.clockTime)}+${JSON.stringify(newtab.clockDate)} menu=${JSON.stringify(newtab.menuItems)} dock=${newtab.dockItems} widgets=${newtab.widgets} plugins=${JSON.stringify(newtab.pluginWidgets)}`,
     )
     // 程序坞固定项 4 个（启动台 / 专注 / 市场 / 设置），多出来的才是书签
     const bookmarkCount = newtab.dockItems - 4
@@ -2345,6 +2370,64 @@ async function main() {
       (bookmarkCount === 0 && newtab.emptyTitle === textOf(text, 'newtabEmpty')) ||
         (bookmarkCount > 0 && newtab.emptyTitle === null),
       `dock=${newtab.dockItems} bookmarks=${bookmarkCount} empty=${JSON.stringify(newtab.emptyTitle)}`,
+    )
+
+    // 插件小组件（M5-7）：装一枚 note 型 widget 插件后，新标签页应多出一枚清单声明的小组件
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.quick-note', 'install'))
+    await client.send('Target.closeTarget', { targetId: newtabPage.targetId })
+    newtabPage = await openPage(client, loaded.id, 'newtab.html')
+    let newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
+
+    const noteWidgetManifest = manifestOf('noah.ext.quick-note')
+    const noteWidget = newtabWidgets.pluginWidgets[0]
+
+    record(
+      'newtab 插件小组件：启用后出现，标题与出处都取自清单',
+      newtabWidgets.pluginWidgets.length === 1 &&
+        noteWidget?.key === 'noah.ext.quick-note:note' &&
+        noteWidget?.pluginId === 'noah.ext.quick-note' &&
+        noteWidget?.kind === 'note' &&
+        noteWidget?.title === widgetTitleOf('noah.ext.quick-note', locale) &&
+        noteWidget?.pluginName === noteWidgetManifest?.name &&
+        noteWidget?.mark === noteWidgetManifest?.mark &&
+        // 插件小组件叠加在内置时钟 + 专注之外，总数按「内置 + 已启用 widget 数」派生
+        newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS + newtabWidgets.pluginWidgets.length,
+      `widgets=${newtabWidgets.widgets} plugin=${JSON.stringify(noteWidget)} titleExpect=${JSON.stringify(widgetTitleOf('noah.ext.quick-note', locale))} markExpect=${JSON.stringify(noteWidgetManifest?.mark)}`,
+    )
+
+    // 内容由宿主给：便签为空时说「还没有便签」，写一条进存储后序号与正文就地跟着变
+    record(
+      'newtab note 小组件：便签为空时给空态文案',
+      noteWidget?.noteCount === textOf(text, 'newtabNoteCount').replace('{count}', '0') &&
+        noteWidget?.noteLatest === textOf(text, 'newtabNoteEmpty'),
+      `count=${JSON.stringify(noteWidget?.noteCount)} latest=${JSON.stringify(noteWidget?.noteLatest)}`,
+    )
+
+    const noteProbe = '真机探针便签：小组件应显示这一条'
+    await run(
+      newtabPage.sessionId,
+      `(async () => { await chrome.storage.local.set({ ${JSON.stringify(NOTE_STORAGE_CANDIDATES[0])}: [{ id: 'verify-note-1', text: ${JSON.stringify(noteProbe)}, source: 'noah.ext.quick-note', createdAt: Date.now() }] }); return true })()`,
+    )
+    await sleep(350)
+    newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
+    const noteWidgetAfter = newtabWidgets.pluginWidgets[0]
+
+    record(
+      'newtab note 小组件：条数与最新一条跟着存储走（storage.onChanged 就地更新）',
+      noteWidgetAfter?.noteCount === textOf(text, 'newtabNoteCount').replace('{count}', '1') &&
+        noteWidgetAfter?.noteLatest === noteProbe,
+      `count=${JSON.stringify(noteWidgetAfter?.noteCount)} latest=${JSON.stringify(noteWidgetAfter?.noteLatest)} expectCount=${JSON.stringify(textOf(text, 'newtabNoteCount').replace('{count}', '1'))}`,
+    )
+
+    // 停用：小组件应随安装态消失，页面不必刷新
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.quick-note', 'disable'))
+    await sleep(400)
+    newtabWidgets = await run(newtabPage.sessionId, READ_NEWTAB)
+
+    record(
+      'newtab 插件小组件：停用后不再渲染，总数回到内置两枚',
+      newtabWidgets.pluginWidgets.length === 0 && newtabWidgets.widgets === BUILTIN_NEWTAB_WIDGETS,
+      `widgets=${newtabWidgets.widgets} plugins=${JSON.stringify(newtabWidgets.pluginWidgets)}`,
     )
 
     // 聚焦面板：菜单栏第一项「聚焦」→ 面板里才有搜索框

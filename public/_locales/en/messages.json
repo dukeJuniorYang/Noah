@@ -400,5 +400,11 @@
   },
   "newtabClockWidget": {
     "message": "Clock"
+  },
+  "newtabNoteCount": {
+    "message": "Notes: {count}"
+  },
+  "newtabNoteEmpty": {
+    "message": "No notes yet"
   }
 }

@@ -400,5 +400,11 @@
   },
   "newtabClockWidget": {
     "message": "时钟"
+  },
+  "newtabNoteCount": {
+    "message": "{count} 条便签"
+  },
+  "newtabNoteEmpty": {
+    "message": "还没有便签"
   }
 }
