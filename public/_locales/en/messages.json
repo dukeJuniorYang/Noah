@@ -326,6 +326,12 @@
   "newtabClose": {
     "message": "Close"
   },
+  "marketDetailSettings": {
+    "message": "Plugin settings"
+  },
+  "marketDetailSettingsLocked": {
+    "message": "Enable to edit"
+  },
   "newtabClockWidget": {
     "message": "Clock"
   }

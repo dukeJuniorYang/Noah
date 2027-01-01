@@ -326,6 +326,12 @@
   "newtabClose": {
     "message": "关闭"
   },
+  "marketDetailSettings": {
+    "message": "插件设置"
+  },
+  "marketDetailSettingsLocked": {
+    "message": "启用后可修改"
+  },
   "newtabClockWidget": {
     "message": "时钟"
   }

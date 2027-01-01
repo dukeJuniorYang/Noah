@@ -96,6 +96,21 @@ export default defineBackground(() => {
         return okResponse({ plugin: result.view, applied: result.applied })
       }
 
+      // 插件配置写入：值的合规性由 core 判定，仓储只把「不合规」翻成 bad_request。
+      // 界面拿到的是「写完之后」的完整视图，不用再发一次 plugins/get。
+      case 'plugins/settings/set': {
+        const result = await plugins.setSetting(message.id, message.key, message.value)
+
+        if (!result) {
+          return errorResponse(
+            'bad_request',
+            `${message.id} 未声明配置项 ${message.key}，或值不符合该项的类型与范围`,
+          )
+        }
+
+        return okResponse({ plugin: result.view, applied: result.applied })
+      }
+
       // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的
       // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。
       case 'plugins/commands':

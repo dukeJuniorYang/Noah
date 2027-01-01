@@ -1,4 +1,12 @@
 import { isRecord } from './guards'
+import {
+  parseSettingSpecs,
+  toSettingViews,
+  type PluginSettingSpec,
+  type PluginSettingView,
+  type PluginSettingsStore,
+  EMPTY_PLUGIN_SETTINGS_STORE,
+} from './plugin-settings'
 
 /**
  * 插件模型：清单校验 + 安装状态机 + 视图投影，纯函数层。
@@ -187,6 +195,8 @@ export interface PluginManifest {
   readonly apiVersion: number
   readonly provides: readonly PluginApiEndpoint[]
   readonly consumes: readonly PluginApiReference[]
+  /** 配置项声明：可选，声明了就由宿主按统一母版渲染与存值（见 `plugin-settings.ts`）。 */
+  readonly settings: readonly PluginSettingSpec[]
 }
 
 export interface PluginRecord {
@@ -201,15 +211,19 @@ export interface PluginStore {
 }
 
 /**
- * 给界面的合并视图：清单字段 + 安装态。
+ * 给界面的合并视图：清单字段 + 安装态 + 配置当前值。
  *
  * `version` 是**包内清单版本**，`installedVersion` 是**用户实际装下的版本**——两者不等
  * 就说明扩展升级带来了新版本，界面据此显示「可更新」（见 `isUpdateAvailable`）。
+ *
+ * `settings` 在这里从「声明」升格为「声明 + 值」：界面只读视图，不再自己去存储里拼默认值，
+ * 也不判断该不该可编辑（可编辑性只看 `state`）。
  */
-export interface PluginView extends PluginManifest {
+export interface PluginView extends Omit<PluginManifest, 'settings'> {
   readonly state: PluginState
   readonly installedAt: number | null
   readonly installedVersion: string | null
+  readonly settings: readonly PluginSettingView[]
 }
 
 export const EMPTY_PLUGIN_STORE: PluginStore = { schemaVersion: PLUGIN_STORE_VERSION, records: {} }
@@ -624,6 +638,12 @@ export function parseManifest(raw: unknown): ManifestResult {
     consumes.push(parsedReference.reference)
   }
 
+  const parsedSettings = parseSettingSpecs(raw.settings, id)
+
+  if (!parsedSettings.ok) {
+    return { ok: false, error: parsedSettings.error }
+  }
+
   return {
     ok: true,
     manifest: {
@@ -641,6 +661,7 @@ export function parseManifest(raw: unknown): ManifestResult {
       apiVersion,
       provides,
       consumes,
+      settings: parsedSettings.specs,
     },
   }
 }
@@ -822,8 +843,12 @@ export function isUpdateAvailable(view: PluginView): boolean {
   return comparePluginVersion(view.version, view.installedVersion) > 0
 }
 
-/** 清单 + 记录 → 界面视图；`installedAt` 只在装有记录时有值。 */
-export function toPluginView(manifest: PluginManifest, store: PluginStore): PluginView {
+/** 清单 + 记录 + 配置值 → 界面视图；`installedAt` 只在装有记录时有值。 */
+export function toPluginView(
+  manifest: PluginManifest,
+  store: PluginStore,
+  settingsStore: PluginSettingsStore = EMPTY_PLUGIN_SETTINGS_STORE,
+): PluginView {
   const record = store.records[manifest.id]
 
   return {
@@ -831,14 +856,16 @@ export function toPluginView(manifest: PluginManifest, store: PluginStore): Plug
     state: pluginStateOf(manifest, store.records),
     installedAt: record?.installedAt ?? null,
     installedVersion: record?.version ?? null,
+    settings: toSettingViews(manifest.settings, settingsStore.values[manifest.id]),
   }
 }
 
 export function toPluginViews(
   plugins: readonly PluginManifest[],
   store: PluginStore,
+  settingsStore: PluginSettingsStore = EMPTY_PLUGIN_SETTINGS_STORE,
 ): PluginView[] {
-  return plugins.map((manifest) => toPluginView(manifest, store))
+  return plugins.map((manifest) => toPluginView(manifest, store, settingsStore))
 }
 
 /**

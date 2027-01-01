@@ -229,6 +229,24 @@
     "users": 9800,
     "tone": "is-blue",
     "mark": "B",
+    "settings": [
+      {
+        "key": "idle-minutes",
+        "kind": "range",
+        "title": { "zh": "闲置多久后休眠", "en": "Sleep after" },
+        "hint": { "zh": "单位：分钟", "en": "In minutes" },
+        "default": 30,
+        "min": 5,
+        "max": 60,
+        "step": 5
+      },
+      {
+        "key": "notify",
+        "kind": "switch",
+        "title": { "zh": "休眠时提醒", "en": "Notify on sleep" },
+        "default": false
+      }
+    ],
     "capabilities": [
       { "kind": "widget", "widget": "focus", "title": { "zh": "休眠数量", "en": "Sleeping tabs" } },
       {
@@ -262,6 +280,30 @@
         "kind": "service",
         "service": "notes.append",
         "title": { "zh": "推一条稍后读", "en": "Push a read-later entry" }
+      }
+    ],
+    "settings": [
+      {
+        "key": "batch-size",
+        "kind": "select",
+        "title": { "zh": "每次打开几条", "en": "Items per open" },
+        "default": "5",
+        "options": [
+          { "value": "3", "label": { "zh": "3 篇", "en": "3 items" } },
+          { "value": "5", "label": { "zh": "5 篇", "en": "5 items" } },
+          { "value": "10", "label": { "zh": "10 篇", "en": "10 items" } }
+        ]
+      },
+      {
+        "key": "review-note",
+        "kind": "text",
+        "title": { "zh": "回顾便签文案", "en": "Review note" },
+        "hint": {
+          "zh": "读完一篇后写进便签的那句话",
+          "en": "Written to your notes after finishing"
+        },
+        "default": "读完了，记一条稍后读回顾",
+        "maxLength": 40
       }
     ],
     "capabilities": [

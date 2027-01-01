@@ -137,6 +137,17 @@ const MUTATIONS = [
       })
     },
   },
+  {
+    id: 'setting-default',
+    title: 'Tab Suspender 的 idle-minutes 默认值 30 → 20（配置行数与默认值）',
+    target: 'noah.ext.tab-suspender',
+    patch(registry) {
+      editPlugin(registry, 'noah.ext.tab-suspender', (item) => {
+        const setting = item.settings.find((entry) => entry.key === 'idle-minutes')
+        setting.default = 20
+      })
+    },
+  },
 ]
 
 function parseArgs(argv) {

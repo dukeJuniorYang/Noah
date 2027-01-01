@@ -9,6 +9,7 @@ import {
   type PluginView,
 } from '@/core/plugins'
 import { resolvePluginApis, type PluginApiBinding } from '@/core/plugin-api'
+import type { PluginSettingValue } from '@/core/plugin-settings'
 import {
   hasInjectCapability,
   injectOriginsOf,
@@ -54,6 +55,7 @@ export interface UsePlugins {
   open(view: PluginView): void
   close(): void
   apply(view: PluginView, action: PluginAction): Promise<void>
+  setSetting(view: PluginView, key: string, value: PluginSettingValue): Promise<void>
   primaryActionOf(view: PluginView): PluginActionChoice
   canUninstall(view: PluginView): boolean
   canUpdate(view: PluginView): boolean
@@ -211,6 +213,35 @@ export function usePlugins(): UsePlugins {
   }
 
   /**
+   * 改一条插件配置：不占 `busyId`（配置是轻操作，不该让主按钮整段变灰），
+   * 成功后用后台回带的完整视图替换本地项——值以存储为准，界面不做乐观更新。
+   */
+  async function setSetting(
+    view: PluginView,
+    key: string,
+    value: PluginSettingValue,
+  ): Promise<void> {
+    notice.value = ''
+
+    const response = await request<{ plugin: PluginView; applied: boolean }>({
+      type: 'plugins/settings/set',
+      id: view.id,
+      key,
+      value,
+    })
+
+    if (!response.ok) {
+      failed.value = true
+      notice.value = response.message
+
+      return
+    }
+
+    failed.value = false
+    syncView(response.data.plugin)
+  }
+
+  /**
    * 主按钮：**可更新优先于启用/停用**——包内清单版本比用户装下的新时，最该做的事是更新。
    * 其余按安装态给装/停/启。
    */
@@ -274,6 +305,7 @@ export function usePlugins(): UsePlugins {
     open,
     close,
     apply,
+    setSetting,
     primaryActionOf,
     canUninstall,
     canUpdate,
