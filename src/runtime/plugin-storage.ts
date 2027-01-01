@@ -5,6 +5,7 @@ import {
   EMPTY_PLUGIN_SETTINGS_STORE,
   normalizePluginSettingsStore,
   PLUGIN_SETTINGS_STORAGE_KEY,
+  resetPluginSettings,
   writePluginSetting,
   type PluginSettingsStore,
 } from '@/core/plugin-settings'
@@ -73,6 +74,8 @@ export interface PluginRepository {
   apply(id: string, action: PluginAction): Promise<PluginApplyResult | null>
   /** 未知 id / 未知键 / 值不合规都返回 null，同样翻成 `bad_request`。 */
   setSetting(id: string, key: string, value: unknown): Promise<PluginSettingResult | null>
+  /** 整段配置回默认；`applied=false` 表示本来就没改过（不写盘）。 */
+  resetSettings(id: string): Promise<PluginSettingResult | null>
 }
 
 export function createPluginRepository(): PluginRepository {
@@ -141,6 +144,24 @@ export function createPluginRepository(): PluginRepository {
       await pluginSettingsItem.setValue(next)
 
       return { view: toPluginView(manifest, await readStore(), next), applied: true }
+    },
+
+    async resetSettings(id) {
+      const manifest = plugins.find((plugin) => plugin.id === id)
+
+      if (!manifest) {
+        return null
+      }
+
+      const settings = await readSettings()
+      const next = resetPluginSettings(settings, id)
+      const applied = next !== settings
+
+      if (applied) {
+        await pluginSettingsItem.setValue(next)
+      }
+
+      return { view: toPluginView(manifest, await readStore(), next), applied }
     },
   }
 }

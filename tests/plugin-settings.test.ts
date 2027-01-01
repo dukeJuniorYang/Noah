@@ -4,7 +4,9 @@ import { storage } from 'wxt/utils/storage'
 
 import {
   clearPluginSettings,
+  countCustomizedSettings,
   EMPTY_PLUGIN_SETTINGS_STORE,
+  isSettingCustomized,
   normalizePluginSettingsStore,
   parseSettingSpecs,
   PLUGIN_SETTINGS_STORAGE_KEY,
@@ -12,6 +14,8 @@ import {
   toSettingViews,
   writePluginSetting,
   type PluginSettingSpec,
+  type PluginSettingValue,
+  type PluginSettingView,
 } from '@/core/plugin-settings'
 import { parseManifest, parseRegistry, toPluginView, EMPTY_PLUGIN_STORE } from '@/core/plugins'
 import type { PluginManifest } from '@/core/plugins'
@@ -485,5 +489,99 @@ describe('插件仓储的配置读写', () => {
     )
 
     expect(stored?.values?.[id]).toBeUndefined()
+  })
+})
+
+describe('已自定义计数与恢复默认', () => {
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  /** 取一个「一定不等于当前值」的合规值：四种 kind 各一条规则，避免写死具体取值。 */
+  function otherValueOf(setting: PluginSettingView): PluginSettingValue {
+    if (setting.kind === 'switch') {
+      return setting.value !== true
+    }
+
+    if (setting.kind === 'select') {
+      const options = setting.options ?? []
+      const candidate = options.find((option) => option.value !== setting.value)
+
+      return candidate?.value ?? setting.value
+    }
+
+    if (setting.kind === 'text') {
+      return `${String(setting.value)}!`
+    }
+
+    const min = setting.min ?? 0
+    const step = setting.step ?? 1
+    const next = Number(setting.value) + step
+
+    return next <= (setting.max ?? next) ? next : min
+  }
+
+  const withSettings = loadPluginRegistry().find((plugin) => plugin.settings.length > 0)
+
+  it('默认值不算自定义，改动一项就算一条', () => {
+    const views = toSettingViews(withSettings?.settings ?? [], undefined)
+
+    expect(countCustomizedSettings(views)).toBe(0)
+
+    const touched = views.map((view, index) =>
+      index === 0 ? { ...view, value: otherValueOf(view) } : view,
+    )
+
+    expect(countCustomizedSettings(touched)).toBe(1)
+    expect(isSettingCustomized(touched[0] as PluginSettingView)).toBe(true)
+  })
+
+  it('全部改掉时计数等于声明条数', () => {
+    const views = toSettingViews(withSettings?.settings ?? [], undefined).map((view) => ({
+      ...view,
+      value: otherValueOf(view),
+    }))
+
+    expect(countCustomizedSettings(views)).toBe(withSettings?.settings.length ?? 0)
+  })
+
+  it('恢复默认后计数归零且值回默认', async () => {
+    const repo = createPluginRepository()
+    const id = withSettings?.id ?? ''
+    const spec = withSettings?.settings[0]
+
+    await repo.apply(id, 'install')
+    await repo.setSetting(id, spec?.key ?? '', otherValueOf(toSettingViews([spec!], undefined)[0]!))
+
+    const before = await repo.list()
+    const changed = before.find((view) => view.id === id)
+
+    expect(countCustomizedSettings(changed!.settings)).toBeGreaterThan(0)
+
+    const reset = await repo.resetSettings(id)
+
+    expect(reset?.applied).toBe(true)
+    expect(countCustomizedSettings(reset!.view.settings)).toBe(0)
+    expect(reset?.view.settings.map((item) => item.value)).toEqual(
+      withSettings?.settings.map((item) => item.default),
+    )
+  })
+
+  it('没有自定义值时恢复默认是 no-op，不写盘', async () => {
+    const repo = createPluginRepository()
+    const id = withSettings?.id ?? ''
+
+    await repo.apply(id, 'install')
+
+    const reset = await repo.resetSettings(id)
+
+    expect(reset?.applied).toBe(false)
+
+    const stored = await storage.getItem<{ values: Record<string, unknown> }>(
+      PLUGIN_SETTINGS_STORAGE_KEY,
+    )
+
+    expect(stored?.values?.[id]).toBeUndefined()
+    expect(await repo.resetSettings('noah.ext.not-in-registry')).toBeNull()
   })
 })

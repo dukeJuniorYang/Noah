@@ -111,6 +111,18 @@ export default defineBackground(() => {
         return okResponse({ plugin: result.view, applied: result.applied })
       }
 
+      // 插件配置恢复默认：整段清掉、值回到清单声明的 default，语义等同「用户从没改过」。
+      // `applied=false` 表示本来就没有自定义值，界面据此不必提示「已恢复」。
+      case 'plugins/settings/reset': {
+        const result = await plugins.resetSettings(message.id)
+
+        if (!result) {
+          return errorResponse('bad_request', `未找到插件 ${message.id}`)
+        }
+
+        return okResponse({ plugin: result.view, applied: result.applied })
+      }
+
       // 已启用插件当前应出现在右键菜单里的命令项：菜单本身不可枚举，这里给出宿主侧的
       // 权威清单，既是给未来界面用的只读接口，也让真机断言能验证「停用即消失」。
       case 'plugins/commands':

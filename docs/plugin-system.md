@@ -174,6 +174,21 @@
 ]
 ```
 
+### 3.3 市场 ↔ 配置的交互骨架（M5-14）
+
+母版只解决了「同一个插件怎么配」，剩下的问题是「用户怎么知道该去配什么、配过什么、配错了怎么退回去」。这一层的四个交互点都落在已有的两个页面上，**没有再开一个新页面**：
+
+| 交互 | 落点 | 口径 |
+| --- | --- | --- |
+| 状态归因 | 配置段标题行右侧胶囊 | `data-setting-state` 取 `available` / `disabled` / `enabled`，文案分别是「安装后可配置」/「已停用 · 配置已保留」/「可修改」。只读不再是一句笼统的「启用后可修改」——未安装与已停用对用户是两件事 |
+| 改过什么 | 同上，标题行右侧 | `data-setting-customized="N"` 是**当前值 ≠ 声明默认值**的条数；`N > 0` 才额外渲染「已自定义 N 项」文字。计数、设置页统计、真机断言共用 `countCustomizedSettings()`，不各写一份比较 |
+| 退回默认 | 配置列表下方胶囊 | 「恢复默认」只在「可编辑且 N > 0」时出现；走 `plugins/settings/reset`，整段清掉、值回 `default`、`applied=false` 表示本来没改过（不写盘）。它在语义上是重置而非卸载清段，因此单独命名 `resetPluginSettings()` 复用同一实现 |
+| 直达 | `market.html?plugin=<id>` | 设置页「插件配置」行 → 深链直接打开该插件详情并落在配置段。有且只有一条插件被改过时带 id，否则退回「只看已安装」列表——省一步，但不替用户猜该配哪一个 |
+
+两个聚合信号让「配置」在市场侧可见：详情标题行的 `data-setting-customized`，以及设置页「关于」组里新增的「插件配置」行（hint 形如「可配置的插件 1 个 · 已自定义 2 项」，全部从 `plugins/get` 的视图派生，设置页不自己读配置存储）。市场**列表卡片不发配置角标**：角标位已经被「已安装 / 已停用 / 可更新」占住，再塞一个计数会让卡片状态语义混淆，改过配置的信号留在详情与设置页两处。
+
+状态机联动在这一层是恒等式：`install → available 变 disabled（段可读不可写）`、`enable → 可写`、`disable → 值保留 + 回只读`、`uninstall → 段随配置整段消失`。界面不维护自己的「是否改过」标志位，全部由后台回带的 `PluginView` 重算——所以卸载后重装，计数自然回到 0，不需要额外清理钩子。
+
 ## 4. 能力面（四类）
 
 能力是插件的**全部**影响力。宿主按 `kind` 分派，插件无法声明第五种行为。
@@ -271,6 +286,7 @@ type PluginSettingsStore = {
 - 分开的理由是写频不同：装 / 启 / 停是低频状态迁移，改配置是高频交互；分开写让卸载清理不必碰状态机。
 - `normalizePluginSettingsStore(raw, plugins)` 读时收敛：丢弃不在注册表内的插件段、丢弃该插件已不再声明的键、类型或范围不符回落 `default`。
 - 卸载清该插件整段配置；停用保留；两者都由 `runtime/plugin-storage.ts` 的 `apply()` 一处落地。
+- 「恢复默认」（M5-14）走 `resetSettings(id)`：同一份 `resetPluginSettings()` 清段实现，但回 `applied=false` 表示本来就没有自定义值、不写盘——界面据此不提示「已恢复」。
 
 ## 7. API 契约
 
@@ -285,6 +301,7 @@ type PluginSettingsStore = {
 | `plugins/commands` | `{}` | `{ commands: PluginApiCommandChain[] }` | 已启用插件当前应出现在右键菜单里的项（`menuId` / `pluginId` / `action` / `title` / `children`）。菜单本身不可枚举，这型消息是它的可观测代理；`children` 就是跨插件 API 子项 |
 | `plugins/api` | `{ consumerId: string; api: string }` | `{ providerId: string; value: unknown }` | **服务端点专用**：由消费方名义调用某条 `service`。校验顺序见下表；`command` 类请走 `plugins/action`（回 `forbidden`）。入参不来自请求，只来自消费方清单里的 `consumes.input` |
 | `plugins/settings/set` | `{ id: string; key: string; value: boolean \| string \| number }` | `{ plugin: PluginView; applied: boolean }` | 插件配置写入（M5-13）。协议层只收敛形状（`key` 正则、`string` ≤120、`number` 必须整数），「键是否被该插件声明」「值是否符合该项类型与范围」由仓储用清单判定；不合法一律 `bad_request`，合法则回带写后的完整视图 |
+| `plugins/settings/reset` | `{ id: string }` | `{ plugin: PluginView; applied: boolean }` | 整段配置回默认（M5-14）。`applied=false` 表示本来就没有自定义值（不写盘）；未知 id 回 `bad_request`。入站只校验 `id` 非空，键不需要——重置的是整段 |
 
 `plugins/api` 的准入判定（`planApiCall`，纯函数）与错误码映射：
 
@@ -335,6 +352,9 @@ resolvePluginSettings(specs, stored) / toSettingViews(specs, stored)         // 
 normalizePluginSettingsStore(raw, plugins): PluginSettingsStore              // 整份存储收敛
 writePluginSetting(store, pluginId, specs, key, value): PluginSettingsStore | null  // 写侧收敛
 clearPluginSettings(store, pluginId): PluginSettingsStore                    // 卸载清段（无该段返回原对象）
+// §3.3 的配置交互（M5-14）
+isSettingCustomized(setting) / countCustomizedSettings(settings)             // 当前值 ≠ 默认值 / 计条数（详情、设置页、断言共用）
+resetPluginSettings(store, pluginId): PluginSettingsStore                    // 「恢复默认」：与清段同实现、不同语义
 ```
 
 这套函数的约束：**不读存储、不发消息、不碰 DOM**。runtime/entrypoints 只做转接，因此全部可单测，也与 `src/core` 边界规则一致。
@@ -397,10 +417,12 @@ clearPluginSettings(store, pluginId): PluginSettingsStore                    // 
 | --- | --- | --- |
 | market | **已落地（M5-3）**：卡片由静态常量改为读 `plugins/get`（扩展 10 + 主题 4 共 14 张，发现页按清单原序分两组；M5-9 起条数由清单派生，界面与断言都不写死）；卡片右上角状态徽章（已安装 / 已停用，停用态降浓度）；顶栏搜索框右侧「只看已安装」胶囊带计数，激活态实心白底；点卡片开同页详情抽屉（封面 / 名称 / 作者与用户数 / 双语简介 / 版本与作者两格 / 四类能力各一行 / 权限提示 / 主按钮随状态在安装·启用·停用间切换 + 卸载 ghost），`Esc` / 遮罩 / 关闭按钮三条退出路径；无结果时按「是否开了已安装筛选」分两句空态。**M5-5 追加**：可更新时角标改强调色「可更新」（`data-update="1"`）、「只看已安装」胶囊后跟 `↑N`、详情多一行「v新 · 已装 v旧」、主按钮优先变「更新」（启用/停用退成 ghost）、详情新增「对外提供的 API」与「调用的其他插件」两段（断链项虚线 + `data-api-role` / `data-api-reason`）。**M5-6 追加**：`service` 端点与 `command` 端点在同一列表里靠胶囊标签区分（`data-api-kind` + 「服务」/「Service」），让用户看得出「这个 API 会回值」而不只是「会触发一个动作」。**M5-8 追加**：能力行的「页面注入」在已启用时按授权状态显示胶囊（`data-inject-state` + `data-inject-flag`，待授权 / 已授权 / 此浏览器不支持）；授权弹窗只在点「安装 / 启用」的那次手势里弹一次，拒绝后按钮不会卡住，插件照常安装、能力以「待授权」挂起 | 既有 `.market__*` / `.ext-card__*` 契约不变；新增 `.market__badge`、`.market__filter-installed`、`.market__filter-count`、`.market__detail*`、`.market__detail-apis`、`.market__detail-api-kind`、`.market__detail-capability-state`、`.market__notice`；卡片加 `data-plugin` / `data-state` / `data-update`，API 行加 `data-api-kind`，注入能力行加 `data-inject-state` / `data-inject-flag` |
 | popup | 不加入口（避免 popup 变重）；仅当有已启用插件且它声明了 command 时，右键菜单多出对应项 | **已落地（M5-4）**：右键菜单「打开插件市场」之后多一段分隔符 + 每个已启用命令插件一项，标题取自清单双语 `title`，点击执行预定义动作 | — |
-| options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选） | `#open-market` 不变，新增 `#installed-count` |
+| options | **已落地（M5-3）**：「关于」组内一行「已安装插件 N 个」，计数与 `plugins/get` 同源，点击打开 `market.html?installed=1`（落进已安装筛选）。**M5-14 追加**：同一组内再加一行「插件配置」，hint 形如「可配置的插件 1 个 · 已自定义 2 项」（两个数都从视图派生），按钮打开 `market.html?installed=1&plugin=<id>`——只有一条插件被改过配置时才带 id 直达，否则退回已安装列表 | `#open-market` 不变，新增 `#installed-count` / `#open-plugin-settings` |
 | newtab | 一期不动（二期小组件落在这里） | — |
 
 **M5-13 追加（配置母版）**：详情抽屉在「调用的其他插件」之后、动作按钮之前多一段「插件设置」（`PLUGIN SETTINGS`），由 `components/PluginSettings.vue` 统一渲染——四种控件（开关 / 胶囊组 / 文本框 / 滑块+数值）按清单 `kind` 出，行结构复用设置页的 `SettingRow`（同 13px 正文 / 11px 辅助 / 分隔线），所以插件配置与宿主设置是同一套视觉。**不加新页面**：没有独立「插件配置页」，入口就是详情抽屉，用户不必先跳一次再找配置。锁定规则只有一条：`state !== 'enabled'` 时整段只读（值仍显示 + 顶部一行「启用后可修改」），未安装与已停用走同一条路径。稳定选择器：`setting-row[data-setting-key]` / `[data-setting-kind]` / `[data-setting-locked]` / `[data-setting-value]` / `[data-setting-option]` / `[data-setting-input]`。
+
+**M5-14 追加（配置交互）**：配置段标题行变成「标题 + 状态胶囊 + 已自定义计数」的一行（`data-setting-state` / `data-setting-customized`），列表下方在「可编辑且改过值」时多一个「恢复默认」胶囊（`data-setting-reset`）；详情面板容器带 `data-plugin-id`，让 `market.html?plugin=<id>` 深链有可断言的落点。状态胶囊三态配色沿用能力胶囊那一套（启用实心、停用琥珀、未安装中性），不引入第四种视觉。
 
 ## 10. 分期台账
 
@@ -425,6 +447,8 @@ clearPluginSettings(store, pluginId): PluginSettingsStore                    // 
 | ✅ M5-12 断言派生守卫（变异验证脚本） | 把 M5-11 手做的变异验证固化成脚本 `scripts/mutation-check.mjs`（`npm run mutation:check`）：每条变异只改一处清单事实 → 重建 → 跑整轮真机，期望**零改断言仍全绿**。内置五条覆盖最容易回退的派生：`add-plugin`（条数与分组计数，顺便证明「加插件零改断言」这条目标真的守得住）、`theme-tokens`（Aqua 三个 token 色值）、`extra-consume`（Digest 多一条 `consumes`）、`command-title`（Tab Tidy 命令标题双语）、`service-input`（Read Later 的 `quick-note.append` 入参），M5-13 追加第 6 条 `setting-default`（把 Tab Suspender 的 `idle-minutes` 默认值从 30 改成 20，验证配置行数与默认值也是清单派生） | **判定分两个维度**：变异时把目标插件版本改成哨兵号 `9.9.<n>`，重建后产物里必须找得到（否则记 `stale`，结论不可信）；哨兵在而真机红才记 `brittle`（真·硬编码），并直接列出失败项。**关键口径**：变异必须改源清单再重建——真机期望值一半来自 `src/data/plugins.json`，只改产物里内联的清单会让两边不同源，红的就不是「断言写死」而是「期望与运行时不一致」（先写的产物级版本五条变异全部假红，已废弃）。验收：五条变异在 en（9335）全部 `ok`、各轮 56/56（M5-13 追加的 `setting-default` 亦 `ok`、60/60）；脚本不入包，包体 257.72 / 257.26 kB 与 zip 数值不变 | M5-11 |
 
 | ✅ M5-13 插件配置母版 | 新增清单可选字段 `settings[]` 与 `src/core/plugin-settings.ts`（`parseSettingSpecs` / `isValidSettingValue` / `normalizeSettingValue` / `resolvePluginSettings` / `toSettingViews` / `normalizePluginSettingsStore` / `writePluginSetting` / `clearPluginSettings`），四种 `kind` 封闭为 `switch` / `select` / `text` / `range`；新存储键 `local:noahPluginSettings`（`runtime/plugin-storage.ts` 的 `pluginSettingsItem` + `pluginRepository.setSetting`，卸载清段、停用保留）；新协议 `plugins/settings/set`；`PluginView.settings` 从声明升格为「声明 + 值」；**新增共享组件 `src/components/PluginSettings.vue`** 复用 `SettingRow` / `ToggleSwitch`，市场详情加「插件设置」段（`state !== 'enabled'` 整段只读）；清单给 `noah.ext.tab-suspender`（`range` + `switch`）与 `noah.ext.read-later`（`select` + `text`）各加两项——四种控件都有真实数据 | 单测 180 → 202 例（`tests/plugin-settings.test.ts` 22 例：四类声明正例 / 缺省 / 键非法与重复 / select 候选与 default / range 区间与步长 / text 超长 / kind 错位 / 坏声明整条拒绝 / 读侧补齐与回落 / 写侧拒绝 / 存储收敛与清段 / 仓储读写与启停卸载）；真机 56 → 60 项（未安装时行数与清单一致且整段只读、无 settings 的插件不出配置段、启用后四类控件都能写且视图与存储同步、停用后值保留并回到只读）；包体 257.72 → 277.12 / 276.65 kB（+12.9 kB，`TOTAL_GROWTH_LIMIT_KB` 30 → 42、`TOTAL_SIZE_LIMIT_KB` 284 → 292 同步上调并在此记账） | M5-12 |
+
+| ✅ M5-14 市场 ↔ 配置交互 | 配置段的状态归因与聚合信号：标题行加状态胶囊（`data-setting-state`，三态 `available` / `disabled` / `enabled`）与「已自定义 N 项」（`data-setting-customized`）、列表下方「恢复默认」胶囊（`data-setting-reset`）、`plugins/settings/reset` 协议 + 仓储 `resetSettings()` + core `isSettingCustomized` / `countCustomizedSettings` / `resetPluginSettings`；设置页「关于」组加「插件配置」聚合行（`#open-plugin-settings`，hint 由视图派生）；`market.html?plugin=<id>` 深链直达详情，面板带 `data-plugin-id` | 单测 202 → 206 例（`countCustomizedSettings` 默认不算 / 改一项算一条 / 全改等于声明条数、`resetSettings` 回默认且计数归零 / 无自定义值时 no-op 不写盘 / 未知 id 返回 null）；真机 60 → 64 项（未安装时段状态为 available 且计数 0 无按钮、改过值后出现恢复默认且重置后回清单默认与计数归零、`?plugin=` 深链直接打开该插件详情并落在配置段、设置页入口存在且统计已派生渲染）；zh 64/64、en 64/64；包体 270.62 → 277.69 / 277.22 kB（+6.9 kB（实测 +44.09 / +43.62），`TOTAL_GROWTH_LIMIT_KB` 42 → 50、`TOTAL_SIZE_LIMIT_KB` 292 → 298、切片预算补 `M5-14 配置交互 8`） | M5-13 |
 
 每切片走既有 DoD：分支 → PR → `static gate` 绿 → 合并 → 三端同步；文档（`ui-spec` / `architecture` / 本文）与该切片同 PR 更新。
 
@@ -451,12 +475,14 @@ clearPluginSettings(store, pluginId): PluginSettingsStore                    // 
 | 用户从浏览器设置里手动收回 host 授权 | 已撤销但注册仍在跑，出现幽灵注入 | background 监听 `permissions.onRemoved` 重建注册表（§8.3 第 3 条），注销只按 `noah:plugin:` 前缀删自己的项 |
 | MV2（Firefox）没有 `scripting` API | 同一份注入能力在两端行为不同，容易被当成 bug | 门做成三态 `'mv3'`，MV2 侧 manifest 不带 `scripting` 与 optional host；`SUPPORTS_INJECT` 为假时 `injectStateOf` 回 `unsupported`、`buildInjectRegistrations` 返回空。MV2 要做到等价需要「`tabs.executeScript` + 导航期注入」另一套实现，属独立切片，当前明确不做 |
 | 配置值存下来了却不驱动行为 | 用户改了配置以为功能变了，实际只是记了个数 | 本期只承诺「母版 + 通道」：写入、校验、持久化、按状态解锁全部闭环，能力的消费侧（谁读这些值）逐项另开切片并写明。详情段不写「已生效」这类暗示，界面上就是一个可编辑的值；M5-14 起每接一个消费方，同步更新 §3.2 第 3 条 |
+| 「已自定义」被当成「配置生效了」 | 用户看到「已自定义 2 项」以为功能已经按新值跑 | 计数只描述「当前值 ≠ 声明默认值」这件事实，文案不带「生效」字样；设置页 hint 也只用「已自定义」而不是「已应用」 |
+| 恢复默认做成一次点击就清空，却没有任何撤销 | 用户误点后丢失自己调过的值 | 「恢复默认」只在可编辑且确有自定义值时出现，且只回滚到清单默认（可预测）；不做「重置全部插件」这类批量入口 |
 
 ## 12. 与既有文档的关系
 
 | 文件 | 关系 |
 | --- | --- |
-| `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 已落 `ui-spec` §14（版式、选择器与两条踩坑），M5-4 已落 §15（能力执行层、断言与两条踩坑） |
+| `docs/ui-spec.md` | 本文定行为，那里定版式；M5-3 已落 `ui-spec` §14（版式、选择器与两条踩坑），M5-4 已落 §15（能力执行层、断言与两条踩坑），M5-13 已落 §19（配置母版），M5-14 补 §19.5（状态胶囊 / 计数 / 恢复默认 / 深链） |
 | `docs/architecture.md` | M5-2 已补「插件仓储与协议」相关接缝；M5-3 补 `usePlugins` 组合式函数一行；M5-4 补 `plugin-abilities` / `plugin-theme` / `locale` 三行并改写 `context-menu`；M5-5 补 `plugin-api` 一行并改写 `context-menu` 的菜单树；M5-6 补「宿主服务投影 / 宿主服务执行 / 便签存储」三行；M5-8 补 `plugin-inject`（翻译）与 `plugin-inject`（注册）两行并改写 `background` 接缝 |
 | `docs/project-plan.md` | M5 台账写入 §7；§11-3 的 N-19 候选由本方向取代 |
 | `docs/checklists/roadmap.md` | 按 M5 切片重排 |
@@ -469,13 +495,13 @@ clearPluginSettings(store, pluginId): PluginSettingsStore                    // 
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 当前包体 | chrome 270.62 kB / firefox 270.16 kB（31 文件，`check-artifacts` 口径） | 含随包清单约 10.6 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式、M5-9/M5-10 新增第 13、14 条清单 +1.12 / +0.5 kB、**M5-13 配置母版 +12.9 kB**（`core/plugin-settings.ts` + 母版组件 + 协议 + 存储 + 4 条词条 + 清单两组示例） |
-| 总上限 `TOTAL_SIZE_LIMIT_KB` | 284 → **292 kB** | 余量 21.38 / 21.84 kB（留给 M5-7 小组件） |
-| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB` 即失败；**上限 30 → 42 kB**，当前 +37.02 / +36.56 kB |
-| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB、M5-9~M5-12 各 1~3 kB、**M5-13 配置母版 12 kB（已用 12.9）** | 合计 58 kB ≥ 增长上限 42 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的）。M5-8 实际增量远低于 4 kB：`core/plugin-inject.ts` 与 `runtime/plugin-inject.ts` 都是薄翻译与薄封装，没有链入新依赖 |
+| 当前包体 | chrome 277.69 kB / firefox 277.22 kB（31 文件，`check-artifacts` 口径） | 含随包清单约 10.6 kB、注入样式约 1.3 kB；M5-4 执行层 +3.09 kB、M5-5 独立更新 + 插件 API +12.59 kB、M5-6 宿主服务端点 +11.38 kB、M5-8 注入翻译层 + 注册层 + 词条 + 状态胶囊样式、M5-9/M5-10 新增第 13、14 条清单 +1.12 / +0.5 kB、**M5-13 配置母版 +12.9 kB**（`core/plugin-settings.ts` + 母版组件 + 协议 + 存储 + 4 条词条 + 清单两组示例）、**M5-14 配置交互 +6.9 kB**（状态胶囊 + 计数 + 恢复默认 + 6 条词条 + 设置页入口行 + reset 协议与仓储） |
+| 总上限 `TOTAL_SIZE_LIMIT_KB` | 284 → 292 → **298 kB** | 余量 20.44 / 20.9 kB（留给 M5-7 小组件） |
+| 增长基线 `TOTAL_BASELINE_KB` | **233.6 kB**（M5-3 交付值） | 增长超过 `TOTAL_GROWTH_LIMIT_KB` 即失败；**上限 30 → 42 → 50 kB**，当前 +44.09 / +43.62 kB |
+| 切片预算 | M5-4 主题+命令 6 kB（已用 3.09）、M5-5 独立更新 + 插件 API 14 kB（已用 12.59）、M5-6 宿主服务端点 12 kB（已用 11.38）、M5-7 小组件 4 kB、M5-8 注入 4 kB、M5-9~M5-12 各 1~3 kB、**M5-13 配置母版 12 kB（已用 12.9）**、**M5-14 配置交互 8 kB** | 合计 66 kB ≥ 增长上限 50 kB（软预算，超出即在报告里点名，便于定位是哪层吃掉的）。M5-8 实际增量远低于 4 kB：`core/plugin-inject.ts` 与 `runtime/plugin-inject.ts` 都是薄翻译与薄封装，没有链入新依赖 |
 | zip 上限 `ZIP_LIMIT_KB` | 100 → **120 kB** | 当前两端 zip 102.58 / 102.42 kB；M5-7 若再涨需先看这条线 |
 
-M5-13 让「增长上限」第二次成为显式决策：母版 + 协议 + 存储一次进包 12.9 kB，把 30 kB 的旧上限顶穿，于是按「切片预算合计 ≥ 增长上限」的既有口径把上限抬到 42 kB 并把切片预算补齐到 58 kB——不是默默抬上限，而是让每 kB 都能对到某个切片上。
+M5-13 让「增长上限」第二次成为显式决策：母版 + 协议 + 存储一次进包 12.9 kB，把 30 kB 的旧上限顶穿，于是按「切片预算合计 ≥ 增长上限」的既有口径把上限抬到 42 kB 并把切片预算补齐到 58 kB——不是默默抬上限，而是让每 kB 都能对到某个切片上。M5-14 同理：再涨 6.9 kB 把 42 kB 顶穿（43.96 > 42），上限抬到 50、切片预算补到 66 kB。两次都遵循同一条规则——**先记账再抬线**。
 
 为什么是「增长守卫」而不是单纯上限：只设上限时，每个切片涨几 kB 都能过，累积到某一轮突然撞墙才被动返工。把基线写进脚本后，任何一轮都能看到「相对交付基线涨了多少」，膨胀变成显式决策。
 

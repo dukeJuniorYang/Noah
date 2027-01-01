@@ -186,6 +186,11 @@ const READ_OPTIONS = `(() => ({
   hasUndoSegment: Boolean(document.querySelector('#undo-seconds')),
   version: document.querySelector('#version')?.textContent?.trim() ?? null,
   installedCount: document.querySelector('#installed-count')?.textContent?.trim() ?? null,
+  pluginSettingsHint:
+    document.querySelector('#open-plugin-settings')?.closest('.setting-row')?.querySelector(
+      '.setting-row__hint',
+    )?.textContent?.trim() ?? null,
+  hasPluginSettingsEntry: Boolean(document.querySelector('#open-plugin-settings')),
   theme: document.querySelector('#theme')?.dataset?.value ?? null,
   enabled: document.querySelector('#enabled')?.checked ?? null,
   undoSeconds: document.querySelector('#undo-seconds input:checked')?.value ?? null,
@@ -547,6 +552,26 @@ const READ_SETTING_ROWS = `(() => {
       return { key: el.getAttribute('data-setting-key'), kind, value, disabled }
     }),
   }
+})()`
+
+/** 配置段的状态归因与「已自定义」信号（M5-14）：全部读 data-* 属性，不读文案。 */
+const READ_SETTING_SECTION = `(() => {
+  const state = document.querySelector('[data-setting-state]')
+  const count = document.querySelector('[data-setting-customized]')
+  const reset = document.querySelector('[data-setting-reset]')
+  return {
+    state: state ? state.getAttribute('data-setting-state') : null,
+    customized: count ? Number(count.getAttribute('data-setting-customized')) : null,
+    reset: Boolean(reset),
+  }
+})()`
+
+/** 点「恢复默认」：按钮只在「可编辑且有自定义项」时存在，找不到就说明两种前置条件没成立。 */
+const CLICK_SETTING_RESET = `(() => {
+  const el = document.querySelector('[data-setting-reset]')
+  if (!el) throw new Error('未找到恢复默认按钮')
+  el.click()
+  return true
 })()`
 
 /** 按 key 改一行配置：四种控件的提交方式与母版一致（开关/胶囊点击，文本/滑块走 change）。 */
@@ -922,7 +947,8 @@ async function main() {
       'options 头部 hero 与行图标齐备',
       options.hasHero === true &&
         options.heroButton === textOf(text, 'marketName') &&
-        options.rowIcons === 9,
+        // 行数随「关于」里的入口增减：市场 / 已安装 / 插件配置 / 版本 / 权限 + 通用 4 行
+        options.rowIcons === 10,
       `hero=${options.hasHero} button=${JSON.stringify(options.heroButton)} icons=${options.rowIcons}`,
     )
     // 计数期望值取存储里的真实记录数，profile 复用时也不会因残留记录误报
@@ -938,6 +964,17 @@ async function main() {
       'options 页与 popup 共享同一份设置',
       options.theme === reopened.theme && options.enabled === reopened.enabled,
       `options theme=${options.theme} popup theme=${reopened.theme}`,
+    )
+
+    // 插件配置聚合入口（M5-14）：行存在，且 hint 里的两个占位符都被真实数字替换掉
+    // （具体数值取决于 profile 残留，断言只认「已派生渲染」这件事）。
+    record(
+      'options 插件配置入口存在且统计已派生渲染',
+      options.hasPluginSettingsEntry === true &&
+        typeof options.pluginSettingsHint === 'string' &&
+        options.pluginSettingsHint.length > 0 &&
+        !/\{(settings|customized)\}/.test(options.pluginSettingsHint),
+      `entry=${options.hasPluginSettingsEntry} hint=${JSON.stringify(options.pluginSettingsHint)}`,
     )
 
     const targetUndoSeconds = UNDO_SECONDS.find(
@@ -1602,6 +1639,7 @@ async function main() {
     await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(lockedPlugin?.id ?? ''))
     await sleep(300)
     const lockedRows = await run(marketPage.sessionId, READ_SETTING_ROWS)
+    const lockedSection = await run(marketPage.sessionId, READ_SETTING_SECTION)
     await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
 
     record(
@@ -1616,6 +1654,15 @@ async function main() {
         ) &&
         lockedRows.locked === true,
       `rows=${JSON.stringify(lockedRows.rows)} locked=${lockedRows.locked}`,
+    )
+
+    // 未安装时段的归因是「安装后可配置」，且没有自定义项、没有恢复默认按钮。
+    record(
+      '配置交互：未安装时段状态为 available、计数 0、无恢复默认',
+      lockedSection.state === 'available' &&
+        lockedSection.customized === 0 &&
+        lockedSection.reset === false,
+      JSON.stringify(lockedSection),
     )
 
     // ② 无配置项的插件：详情里不该出现配置段（母版不是每张详情都套一层空壳）。
@@ -1701,6 +1748,60 @@ async function main() {
         String(retainedRow?.value) === String(retained?.probe),
       `locked=${disabledRows.locked} row=${JSON.stringify(retainedRow)} probe=${JSON.stringify(retained?.probe)}`,
     )
+
+    // ⑤ 恢复默认：重新启用后点一次「恢复默认」，值回到清单默认、计数归零、按钮消失。
+    // 期望里的默认值从清单取，不写死 30 / "5" 这类具体数字。
+    const retainedSpecs =
+      PLUGIN_REGISTRY.find((plugin) => plugin.id === retained?.plugin)?.settings ?? []
+    const retainedSpec = retainedSpecs.find((spec) => spec.key === retained?.key)
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(retained?.plugin ?? '', 'enable'))
+    await sleep(400)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(retained?.plugin ?? ''))
+    await sleep(300)
+    const beforeReset = await run(marketPage.sessionId, READ_SETTING_SECTION)
+    await run(marketPage.sessionId, CLICK_SETTING_RESET)
+    await sleep(400)
+    const afterReset = await run(marketPage.sessionId, READ_SETTING_SECTION)
+    const afterResetRows = await run(marketPage.sessionId, READ_SETTING_ROWS)
+    const afterResetStored = await run(marketPage.sessionId, READ_PLUGIN_SETTINGS)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+
+    const resetRow = afterResetRows.rows.find((row) => row.key === retained?.key)
+
+    record(
+      '配置交互：改过值后出现恢复默认，重置后值回清单默认且计数归零',
+      beforeReset.customized >= 1 &&
+        beforeReset.reset === true &&
+        afterReset.customized === 0 &&
+        afterReset.reset === false &&
+        String(resetRow?.value) === String(retainedSpec?.default) &&
+        afterResetStored?.values?.[retained?.plugin ?? ''] === undefined,
+      `before=${JSON.stringify(beforeReset)} after=${JSON.stringify(afterReset)} row=${JSON.stringify(resetRow)} default=${JSON.stringify(retainedSpec?.default)}`,
+    )
+
+    // ⑥ 深链：market.html?installed=1&plugin=<id> 要直接打开该插件详情（设置页「插件配置」入口靠它）。
+    const deepPage = await openPage(
+      client,
+      loaded.id,
+      `market.html?installed=1&plugin=${retained?.plugin ?? ''}`,
+    )
+    const deep = await run(
+      deepPage.sessionId,
+      `(() => ({
+        id: document.querySelector('.market__detail-panel')?.getAttribute('data-plugin-id') ?? null,
+        rows: document.querySelectorAll('.setting-row[data-setting-key]').length,
+      }))()`,
+    )
+
+    record(
+      '配置交互：?plugin= 深链直接打开该插件详情并落在配置段',
+      deep.id === retained?.plugin && deep.rows === retainedSpecs.length,
+      `id=${deep.id} rows=${deep.rows} expect=${retained?.plugin}/${retainedSpecs.length}`,
+    )
+    await client.send('Target.closeTarget', { targetId: deepPage.targetId })
 
     // 筛选改动过存储，复验前的清理交给下面 newtab 段之后的 RESTORE 统一处理
 

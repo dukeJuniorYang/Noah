@@ -418,3 +418,29 @@ export function clearPluginSettings(
 
   return { schemaVersion: PLUGIN_SETTINGS_STORE_VERSION, values }
 }
+
+/** 这条配置的当前值是否偏离声明默认值——界面据此判断「用户是否改过」。 */
+export function isSettingCustomized(setting: PluginSettingView): boolean {
+  return setting.value !== setting.default
+}
+
+/**
+ * 已自定义的条数：市场列表的「改过配置」信号、详情段标题的「已自定义 N 项」、
+ * 设置页的聚合入口都用它，避免三处各写一份 `value !== default` 的比较。
+ */
+export function countCustomizedSettings(settings: readonly PluginSettingView[]): number {
+  return settings.filter(isSettingCustomized).length
+}
+
+/**
+ * 恢复默认：与 `clearPluginSettings` 同一实现、不同语义。
+ *
+ * 单列一个名字是因为「卸载」与「用户按了恢复默认」在调用侧是两件事，
+ * 读代码时不该看到卸载路径被复用来做重置。
+ */
+export function resetPluginSettings(
+  store: PluginSettingsStore,
+  pluginId: string,
+): PluginSettingsStore {
+  return clearPluginSettings(store, pluginId)
+}

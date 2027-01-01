@@ -64,7 +64,7 @@ describe('i18n 词条表', () => {
     expect(untranslated).toEqual([])
   })
 
-  it('copy 的叶子都是非空文案，占位符只允许 name/seconds/count/version', () => {
+  it('copy 的叶子都是非空文案，占位符只允许 name/seconds/count/version/settings/customized', () => {
     const leaves = leavesOf(copy)
     const zhMessages = new Set(
       Object.values(zhCN)
@@ -78,7 +78,9 @@ describe('i18n 词条表', () => {
       expect(leaf.length).toBeGreaterThan(0)
       expect(zhMessages.has(leaf), `未在 zh_CN 词条表找到：${leaf}`).toBe(true)
       for (const placeholder of placeholdersOf(leaf)) {
-        expect(['name', 'seconds', 'count', 'version']).toContain(placeholder)
+        expect(['name', 'seconds', 'count', 'version', 'settings', 'customized']).toContain(
+          placeholder,
+        )
       }
     }
   })

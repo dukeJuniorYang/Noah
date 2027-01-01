@@ -332,6 +332,30 @@
   "marketDetailSettingsLocked": {
     "message": "启用后可修改"
   },
+  "marketDetailSettingsStateAvailable": {
+    "message": "安装后可配置"
+  },
+  "marketDetailSettingsStateDisabled": {
+    "message": "已停用 · 配置已保留"
+  },
+  "marketDetailSettingsStateEnabled": {
+    "message": "可修改"
+  },
+  "marketDetailSettingsCustomized": {
+    "message": "已自定义 {count} 项"
+  },
+  "marketDetailSettingsReset": {
+    "message": "恢复默认"
+  },
+  "optionsPluginSettings": {
+    "message": "插件配置"
+  },
+  "optionsPluginSettingsHint": {
+    "message": "可配置的插件 {settings} 个 · 已自定义 {customized} 项"
+  },
+  "optionsPluginSettingsOpen": {
+    "message": "打开"
+  },
   "newtabClockWidget": {
     "message": "时钟"
   }
