@@ -12,8 +12,8 @@ import { copy } from '@/utils/copy'
 import type { PluginRepository } from './plugin-storage'
 import { createNoteRepository } from './note-storage'
 import { runHostService } from './plugin-host-services'
-import { sweepIdleTabsWithNotice } from './tab-suspender'
-import { suspensionSettingsOf } from '@/core/tab-suspender'
+import { runTabGuard } from './tab-guard'
+import { guardSettingsOf } from '@/core/tab-guard'
 import type { SettingsRepository } from './storage'
 
 /**
@@ -296,15 +296,14 @@ async function executeCommandAction(
       break
     }
 
-    // 整理闲置标签（M7-5 / M7-6）：唯一一个「真的动了浏览器状态」的预定义动作。
-    // 阈值取发起这条命令的插件自己的 idle-minutes；「要不要提醒」也读同一份配置，
-    // 与闹钟自动整理走同一个入口。
-    case 'sweep-idle-tabs': {
+    // 标签守护（M7-7）：唯一一个「真的动了浏览器状态」的预定义动作，而且只动一个字段——
+    // `autoDiscardable = false`。阈值取发起这条命令的插件自己的 `idle-minutes`，只用来算
+    // 「有几个闲置」这个数字，不关任何标签。
+    case 'guard-tabs': {
       const views = await plugins.list()
       const view = views.find((item) => item.id === pluginId)
-      const settings = suspensionSettingsOf(view?.settings)
 
-      await sweepIdleTabsWithNotice(settings)
+      await runTabGuard(guardSettingsOf(view?.settings))
 
       break
     }

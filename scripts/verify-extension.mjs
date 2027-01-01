@@ -506,13 +506,16 @@ const READ_PLUGIN_COMMANDS = `(async () => await chrome.runtime.sendMessage({ ty
 const READ_PLUGIN_VIEWS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/get' }))()`
 
 /**
- * 手动整理闲置标签（M7-5）：阈值显式传入，宿主不写回配置——真机需要把「多久算闲置」
- * 钉在 0 与 60 两个极端上，配置里那份默认值留给用户。
+ * 标签守护的只读盘点（M7-7）：与 `tabs/protect` 分开，前者只看不做。
+ * 阈值显式传入，宿主不写回配置——真机要把「多久算闲置」钉在 0 与 60 两个极端上。
  */
-const SWEEP_TABS = (idleMinutes) =>
-  `(async () => await chrome.runtime.sendMessage({ type: 'tabs/sweep', idleMinutes: ${idleMinutes} }))()`
+const GUARD_DIGEST = (idleMinutes) =>
+  `(async () => await chrome.runtime.sendMessage({ type: 'tabs/guard', idleMinutes: ${idleMinutes} }))()`
 
-/** 读全部标签的四件事：判定只看 id / active / pinned / discarded，不需要 `tabs` 权限。 */
+/** 真的动手那一格：把所有普通标签设成「不被自动丢弃」。 */
+const PROTECT_TABS = `(async () => await chrome.runtime.sendMessage({ type: 'tabs/protect' }))()`
+
+/** 读标签的六件事：判定与守护状态都看 id / active / pinned / discarded / autoDiscardable / url。 */
 const READ_TABS = `(async () => {
   const tabs = await chrome.tabs.query({})
   return tabs.map((tab) => ({
@@ -520,22 +523,24 @@ const READ_TABS = `(async () => {
     active: Boolean(tab.active),
     pinned: Boolean(tab.pinned),
     discarded: Boolean(tab.discarded),
+    autoDiscardable: tab.autoDiscardable ?? null,
     lastAccessed: tab.lastAccessed ?? null,
     url: tab.url ?? null,
   }))
 })()`
 
-/**
- * 周期扫描的闹钟（M7-6）：`alarms` 从前只是清单里的一句声明，这一版才真的有消费方。
- * 扩展页面能直接读 `chrome.alarms`，因此不需要新增协议——断言看的就是浏览器里真实存在的那一格。
- */
-const READ_ALARMS = `(async () => {
-  const alarms = await chrome.alarms.getAll()
-  return alarms.map((alarm) => ({ name: alarm.name, period: alarm.periodInMinutes ?? null }))
+/** 设置中心插件面板上的守护摘要（M7-7）：数字挂在 data-* 上，文案另外读。 */
+const READ_GUARD_DIGEST = `(() => {
+  const node = document.querySelector('[data-guard-digest]')
+  return {
+    present: Boolean(node),
+    text: node?.textContent?.trim() ?? null,
+    total: node?.getAttribute('data-guard-total') ?? null,
+    idle: node?.getAttribute('data-guard-idle') ?? null,
+    guarded: node?.getAttribute('data-guard-guarded') ?? null,
+    minutes: node?.getAttribute('data-guard-minutes') ?? null,
+  }
 })()`
-
-/** 「休眠时提醒」的可观测面：扩展自己创建过的通知 id（桌面通知是否弹出不在这里断言）。 */
-const READ_NOTIFICATIONS = `(async () => Object.keys(await chrome.notifications.getAll()))()`
 
 /** 市场详情里的卸载撤销入口（M7-6）：入口在不在、文案是否按模板展开、撤销后的插件态。 */
 const READ_MARKET_UNDO = `(() => {
@@ -2777,125 +2782,110 @@ async function main() {
       `document.querySelector('.newtab__launchpad-close')?.click() ?? true`,
     )
 
-    // 休眠（M7-5）：`idle-minutes` 从这一版起真的驱动行为——手动整理只动「确实闲置够久」的后台标签。
-    // 两条阈值分开跑：先 60 分钟（一个刚打开的标签都不合格，纯零误伤），再放到 0（后台标签该睡）。
-    //
-    // 为什么要专门开一枚探针标签：本脚本自带的所有标签都是 `about:blank` / `chrome-extension://`，
-    // 而这两类协议 `discard` 必失败、已被判定层挡掉；不补一枚普通网页标签，这条断言永远测不到副作用。
-    const suspendProbe = await client.send('Target.createTarget', {
-      url: 'data:text/html,<title>noah-suspend-probe</title>',
-    })
-    await client.send('Target.activateTarget', { targetId: optionsPage.targetId })
-    await sleep(500)
-
-    const sweepIdle = await run(optionsPage.sessionId, SWEEP_TABS(60))
-    const tabsBeforeSweep = await run(optionsPage.sessionId, READ_TABS)
-
-    record(
-      '休眠：阈值 60 分钟时候选为 0，不会误伤刚打开的标签',
-      sweepIdle?.ok === true &&
-        sweepIdle.data.candidates === 0 &&
-        sweepIdle.data.discarded === 0 &&
-        tabsBeforeSweep.some((tab) => tab.active) &&
-        tabsBeforeSweep.every((tab) => tab.discarded === false),
-      `sweep=${JSON.stringify(sweepIdle)} tabs=${JSON.stringify(tabsBeforeSweep)}`,
-    )
-
-    const sweepNow = await run(optionsPage.sessionId, SWEEP_TABS(0))
-    await sleep(700)
-    const tabsAfterSweep = await run(optionsPage.sessionId, READ_TABS)
-    const activeAfterSweep = tabsAfterSweep.find((tab) => tab.active)
-    const sleptTabs = tabsAfterSweep.filter((tab) => tab.discarded === true)
-    /**
-     * 「普通网页标签」按协议判，**不比对具体 url 也不比对 tab id**：实测 `discard` 之后
-     * 浏览器可能把这一格的 `url` 清成空串，甚至换一个新的 tab id（同一轮里 704 → 705），
-     * 拿它认人必然时红时绿。这里只断言「候选恰好 1 个、睡下恰好 1 个、其余不动」——
-     * 候选集已由判定层保证只含普通网页标签，等价且稳定。
-     */
-    const isNormalPage = (tab) =>
-      /^(https?|data):/.test(String(tab.url ?? '')) || String(tab.url ?? '') === ''
-    const probeIds = tabsBeforeSweep.filter(isNormalPage).map((tab) => tab.id)
-
-    record(
-      '休眠：阈值放到 0 后只睡普通网页标签，活动与特权页不动',
-      sweepNow?.ok === true &&
-        sweepNow.data.candidates === 1 &&
-        sweepNow.data.discarded === 1 &&
-        sweepNow.data.failed === 0 &&
-        probeIds.length === 1 &&
-        sleptTabs.length === 1 &&
-        activeAfterSweep?.discarded === false &&
-        tabsAfterSweep
-          .filter((tab) => !isNormalPage(tab))
-          .every((tab) => tab.discarded === false) &&
-        suspendProbe !== undefined,
-      `sweep=${JSON.stringify(sweepNow)} probes=${JSON.stringify(probeIds)} tabs=${JSON.stringify(tabsAfterSweep)}`,
-    )
-
-    // 提醒自动版与市场撤销（M7-6）：`notify` / `alarms` 从前只是清单里的两行字，这一版都有
-    // 真实消费方。顺序按「装 + 启用 → 闹钟在 → 提醒真的发 → 停用即清闹钟 → 卸载可撤销」走，
-    // 每一步都用浏览器自己的 API 观测（`chrome.alarms` / `chrome.notifications`），不靠界面文案猜。
+    // 标签守护（M7-7）：这一版**不再休眠任何标签**——反过来把所有普通标签设成「不被自动丢弃」，
+    // 内存只做只读盘点与提示，关不关由用户决定。三条断言按「守护生效 → 盘点只读 →
+    // 候选数只数不关」走，全部用浏览器自己的字段（`autoDiscardable` / `discarded`）观测。
     const SUSPENSION_ID = 'noah.ext.tab-suspender'
-    const SUSPENSION_ALARM = 'noah.tab-suspender.sweep'
-    const SUSPENSION_PERIOD_MIN = 5
 
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'install'))
     await sleep(600)
     await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
     await waitForReady(client, marketPage.sessionId, 'market.html')
 
-    const alarmsEnabled = await run(marketPage.sessionId, READ_ALARMS)
+    // 探针：一枚普通网页标签，用来证明「闲置候选」确实被数到，同时证明它既没被关也没被睡。
+    const guardProbe = await client.send('Target.createTarget', {
+      url: 'data:text/html,<title>noah-guard-probe</title>',
+    })
+    await client.send('Target.activateTarget', { targetId: optionsPage.targetId })
+    await sleep(600)
+
+    /** 「普通网页标签」按协议判，不比对 id 也不比对 url：脚本自带的多是 about:/chrome-extension:。 */
+    const isNormalPage = (tab) =>
+      /^(https?|data):/.test(String(tab.url ?? '')) || String(tab.url ?? '') === ''
+    const tabsGuarded = await run(optionsPage.sessionId, READ_TABS)
+    const normalTabs = tabsGuarded.filter(isNormalPage)
 
     record(
-      '休眠：启用插件后注册 5 分钟周期扫描的闹钟',
-      alarmsEnabled.length === 1 &&
-        alarmsEnabled[0].name === SUSPENSION_ALARM &&
-        alarmsEnabled[0].period === SUSPENSION_PERIOD_MIN,
-      `alarms=${JSON.stringify(alarmsEnabled)}`,
+      '守护：启用插件后所有普通标签都被设成不被自动丢弃',
+      guardProbe !== undefined &&
+        normalTabs.length >= 1 &&
+        normalTabs.every((tab) => tab.autoDiscardable === false),
+      `tabs=${JSON.stringify(tabsGuarded)}`,
     )
 
-    // 配置改两处：阈值 15（给撤销断言一个「非默认值」）与提醒开；都在市场详情里改，走真实控件。
+    // 盘点只读：阈值 60 分钟时闲置候选应为 0，`guarded` 等于普通页数；关键是「盘点没有睡任何标签」。
+    const digest60 = await run(optionsPage.sessionId, GUARD_DIGEST(60))
+    const tabsAfterDigest = await run(optionsPage.sessionId, READ_TABS)
+
+    record(
+      '守护：tabs/guard 只读盘点，阈值 60 分钟时候选为 0 且一格都没睡',
+      digest60?.ok === true &&
+        digest60.data.idle === 0 &&
+        digest60.data.guarded === normalTabs.length &&
+        digest60.data.total >= tabsGuarded.length &&
+        tabsAfterDigest.every((tab) => tab.discarded === false),
+      `digest=${JSON.stringify(digest60)} tabs=${JSON.stringify(tabsAfterDigest)}`,
+    )
+
+    // 阈值 0：探针进候选，但它既没被关、也没被 discard —— 这正是与 M7-5 的分界。
+    const digestNow = await run(optionsPage.sessionId, GUARD_DIGEST(0))
+    const tabsAfterZero = await run(optionsPage.sessionId, READ_TABS)
+
+    record(
+      '守护：阈值 0 时候选数上升，但页面照样在、没被休眠',
+      digestNow?.ok === true &&
+        digestNow.data.idle >= 1 &&
+        digestNow.data.idle <= normalTabs.length &&
+        tabsAfterZero.filter((tab) => tab.discarded === true).length === 0 &&
+        tabsAfterZero.length === tabsAfterDigest.length,
+      `digest=${JSON.stringify(digestNow)} tabs=${JSON.stringify(tabsAfterZero)}`,
+    )
+
+    // 关掉「阻止自动丢弃」后 `tabs/protect` 不再动手：`targets=0` 就是「一格都没碰」。
+    // 已经设上的不会被回滚（回滚需要逐标签 update，属另一件事），所以这里只验「开关关掉即不写状态」。
     await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(SUSPENSION_ID))
     await sleep(300)
     await run(marketPage.sessionId, SET_SETTING('idle-minutes', 15))
     await sleep(400)
-    await run(marketPage.sessionId, SET_SETTING('notify', true))
+    await run(marketPage.sessionId, SET_SETTING('protect', false))
     await sleep(400)
 
-    const notifyProbe = await client.send('Target.createTarget', {
-      url: 'data:text/html,<title>noah-notify-probe</title>',
-    })
-    await client.send('Target.activateTarget', { targetId: optionsPage.targetId })
-    await sleep(500)
-
-    const notifiedSweep = await run(optionsPage.sessionId, SWEEP_TABS(0))
-    await sleep(700)
-    const notifications = await run(optionsPage.sessionId, READ_NOTIFICATIONS)
+    const protectOff = await run(optionsPage.sessionId, PROTECT_TABS)
 
     record(
-      '休眠：开着「休眠时提醒」且真的睡下标签时发一条通知',
-      notifiedSweep?.ok === true &&
-        notifiedSweep.data.discarded === 1 &&
-        notifiedSweep.data.notified === true &&
-        notifications.length === 1 &&
-        notifyProbe !== undefined,
-      `sweep=${JSON.stringify(notifiedSweep)} notifications=${JSON.stringify(notifications)}`,
+      '守护：关掉「阻止自动丢弃」后 tabs/protect 不再写任何标签状态',
+      protectOff?.ok === true &&
+        protectOff.data.guard.targets === 0 &&
+        protectOff.data.guard.guarded === 0 &&
+        protectOff.data.guard.failed === 0,
+      `protect=${JSON.stringify(protectOff)}`,
     )
 
-    // 关掉提醒再停用：先把「提醒」这一格放回默认，后续撤销断言里 `customized` 才只剩阈值那一项；
-    // 顺带验「停用即清闹钟」。
-    await run(marketPage.sessionId, SET_SETTING('notify', false))
+    // 放回默认（守护开），随后的撤销断言里 `customized` 才只剩阈值那一项。
+    await run(marketPage.sessionId, SET_SETTING('protect', true))
     await sleep(400)
-    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
-    await sleep(200)
-    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'disable'))
-    await sleep(700)
-    const alarmsDisabled = await run(marketPage.sessionId, READ_ALARMS)
+
+    // 设置中心那行摘要（M7-7）：数字必须与 `tabs/guard` 同源，文案按模板展开。
+    await run(optionsPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, optionsPage.sessionId, 'options.html')
+    await run(optionsPage.sessionId, CLICK_NAV(SUSPENSION_ID))
+    await sleep(500)
+    const digestPanelSource = await run(optionsPage.sessionId, GUARD_DIGEST(15))
+    const guardPanel = await run(optionsPage.sessionId, READ_GUARD_DIGEST)
+    const guardExpectedText = textOf(text, 'optionsGuardValue')
+      .replace('{total}', String(digestPanelSource?.data?.total ?? -1))
+      .replace('{idle}', String(digestPanelSource?.data?.idle ?? -1))
+      .replace('{minutes}', '15')
 
     record(
-      '休眠：停用插件后周期闹钟被清掉（自动版不会在停用后继续跑）',
-      alarmsDisabled.length === 0,
-      `alarms=${JSON.stringify(alarmsDisabled)}`,
+      '设置中心显示标签守护的盘点：总数与闲置数与协议同源',
+      digestPanelSource?.ok === true &&
+        guardPanel.present === true &&
+        guardPanel.total === String(digestPanelSource.data.total) &&
+        guardPanel.idle === String(digestPanelSource.data.idle) &&
+        guardPanel.minutes === '15' &&
+        guardPanel.text === guardExpectedText,
+      `panel=${JSON.stringify(guardPanel)} digest=${JSON.stringify(digestPanelSource)} expect=${JSON.stringify(guardExpectedText)}`,
     )
 
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'enable'))

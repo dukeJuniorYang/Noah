@@ -73,6 +73,7 @@
 | M7-3 | 卸载撤销：`local:noahPluginsTrash` + 5 秒窗口 | `docs/plan-2027-01.md` §4.2 | `core/plugin-trash.ts` + `plugins/undo{id}`；撤销把记录与配置一起写回、非 uninstall 动作让 trash 失效、过期在读取侧判；真机 +3（净 +2，90） | 完成 |
 | M7-5 | 休眠行为接线（手动版）：`idle-minutes` 真的驱动一次整理 | `docs/plan-2027-01.md` §5-1 | 新增 `core/tab-suspender.ts` + `runtime/tab-suspender.ts`，`tabs/sweep` 协议，manifest 加 `tabs`；菜单动作 `toggle-enabled` → `sweep-idle-tabs`；单测 +11（283）、真机 +2（92）、包体 329.51 / 329.06 kB（上限 330 → 336、增长 96 → 100） | 完成 |
 | M7-6 | 提醒自动版 + 市场卸载撤销：`notify` 真的会发，市场与设置中心共用同一撤销窗口 | `docs/plan-2027-01.md` §5-1 | 新增 `suspensionSettingsOf` / `shouldNotifySweep` / `renderSuspensionNotice` 与 `sweepIdleTabsWithNotice` / `syncSuspensionAlarm`；`alarms.onAlarm` + `onStartup` + `onInstalled` 重注册；manifest 加 `alarms` / `notifications`；市场详情页 `[data-market-undo]`；单测 +8（291）、真机 +5（97）、包体 333.86 / 333.41 kB（上限 336 → 340、增长 100 → 106、切片预算 124） | 完成 |
+| M7-7 | 取消标签休眠，改「标签守护」：普通标签全量 `autoDiscardable=false` + 只读盘点提示 | `docs/plan-2027-01.md` §5-1 / §5-4 | 删 `core/tab-suspender.ts` / `runtime/tab-suspender.ts`（含 `discard` 与闹钟），新增 `core/tab-guard.ts` / `runtime/tab-guard.ts`；协议 `tabs/sweep` → `tabs/guard`（只读）+ `tabs/protect`（守护）；清单 `notify` → `protect`（默认 true）、动作 `sweep-idle-tabs` → `guard-tabs`；设置中心加 `[data-guard-digest]` 摘要行；manifest 摘掉 `alarms` / `notifications`（回到四格 + `scripting`）；单测 291 → 295、真机仍 97（五条守护断言替换三条闹钟/提醒断言）、词条 150 → 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124、切片预算 124 → 127 | 完成 |
 
 ## 4. 暂缓边界
 
@@ -103,6 +104,7 @@
 | 2027-01-01 | 便签管理面与卸载撤销（M7-2 / M7-3） | 设置中心新增「便签」分区（逐条删 / 清空 / 5 秒撤销），协议补 `notes/list|remove|clear|restore`；卸载落 `local:noahPluginsTrash` 并给 5 秒撤销；单测 272、真机 90（zh/en）、词条 147、包体 327.86 / 327.41 kB、`TOTAL_GROWTH_LIMIT_KB` 86 → 96 |
 | 2027-01-01 | 休眠行为接线（M7-5，手动版） | manifest 加 `tabs`（只为 `lastAccessed` 与 `discard`）；新增 `core/tab-suspender.ts` / `runtime/tab-suspender.ts` / `tabs/sweep` 协议；菜单动作改 `sweep-idle-tabs`；单测 283、真机 92（zh/en）、包体 329.51 / 329.06 kB、增长 95.91 / 95.46 kB（上限 336 / 100）；`notify` 仍留自动版 |
 | 2027-01-01 | 提醒自动版与市场撤销对齐（M7-6） | manifest 再加 `alarms` / `notifications`（后者开关默认关）；`alarms` 5 分钟周期扫描 + 真的睡下才提醒，停用/卸载即清闹钟；市场详情页卸载接进与设置中心同一个 5 秒撤销窗口（`local:noahPluginsTrash` 单格）；单测 283 → 291、真机 92 → 97、词条 147 → 150、包体 329.51 → 333.86 / 333.41 kB（上限 336 → 340，增长 100 → 106，切片预算 119 → 124）；`M7 七片全部完成` |
+| 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

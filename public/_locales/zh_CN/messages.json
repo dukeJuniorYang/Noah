@@ -120,7 +120,7 @@
     "message": "权限"
   },
   "optionsPermissionsValue": {
-    "message": "storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）；tabs：判断标签闲置时长并休眠；alarms：周期整理闲置标签；notifications：休眠时提醒（默认关闭）"
+    "message": "storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）；tabs：判断标签闲置时长，并阻止浏览器自动丢弃标签"
   },
   "menuToggle": {
     "message": "启用 Noah"
@@ -432,11 +432,14 @@
   "optionsUndoExpired": {
     "message": "撤销窗口已过"
   },
-  "suspenderNoticeTitle": {
-    "message": "闲置标签已休眠"
+  "optionsGuardTitle": {
+    "message": "标签守护"
   },
-  "suspenderNoticeBody": {
-    "message": "本次休眠了 {count} 个标签"
+  "optionsGuardHint": {
+    "message": "最近一次盘点，只读，不会关闭任何标签"
+  },
+  "optionsGuardValue": {
+    "message": "共 {total} 个标签，{idle} 个闲置超过 {minutes} 分钟"
   },
   "marketUninstallUndo": {
     "message": "已卸载 {name}，5 秒内可撤销"
