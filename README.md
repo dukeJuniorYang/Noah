@@ -157,6 +157,8 @@ Noah/
 - [通用开发方案（含托管选型、元文件、门禁、台账、验收口径）](docs/local-dev-general-plan.md)
 - [架构与分层（依赖方向、消息协议、设置归一）](docs/architecture.md)
 - [文档总览](docs/README.md)
+- [商店材料（文案、截图、分类与提审对照）](docs/store/listing.md)
+- [隐私说明（商店用）](docs/store/privacy.md)
 - [里程碑与任务台账](docs/checklists/roadmap.md)
 - [ADR-0001 技术栈与仓结构](docs/decisions/0001-技术栈与仓结构.md)
 

@@ -4,7 +4,8 @@
 
 ## [Unreleased]
 
-（暂无，下一版留白。）
+### Added
+- 商店材料（M8-5）：`v0.1.0` 已发版，这一版把「可提审」补齐。① **隐私说明** `docs/store/privacy.md`：不收集数据（商店表单九类全不选）、自身不发任何网络请求（清单是包内静态数据、壁纸图标随包内置）、权限逐条用途表（`storage` / `contextMenus` / `bookmarks` / `tabs`，外加 MV3 才有的 `scripting` 与可选 `optional_host_permissions`，Firefox MV2 只声明前四项且不提供注入类插件）、数据留存与撤销口径，并明确「守护从不 discard / 关闭 / 冻结 / 重载标签」。② **商店文案** `docs/store/listing.md`：zh/en 双份名称、短描述（≤132 字符）、详细描述、分类（效率 / Productivity）、关键词、四页截图说明文案，以及「商店表单字段 → 本文件哪一段」的提审对照表。③ **截图**：新增 `scripts/capture-store-shots.mjs`（CDP，`--port/--locale/--out/--demo`），产出 `docs/store/screenshots/{zh-CN,en-US}/01-popup.png`（320×268）、`02-options.png`、`03-market.png`、`04-newtab.png`（后三张 1280×800 @2x）；`--demo` 先把界面调成「有内容」的样子（6 个书签 + 装并启用 Tab Suspender），只在本次临时 profile 生效。④ **清单描述换成真话**：`extDescription` 从「基于 WXT 的浏览器扩展」改为「标签守护、桌面式新标签页、便签、专注计时与插件市场，数据只存本地」（en 同步）——商店卡片与商店页读的就是这一条。⑤ 文档同步：`docs/README.md` 索引加 `store/` 两项，`README.md` 文档索引加两行，`docs/plan-2027-01.md` 的 M8-4 / M8-5 与 E4 / E5 标为已交付。⑥ **踩坑**：截图脚本第一版按「第一个 `chrome-extension://` 目标」认扩展 id，命中的是 Edge 内置扩展，四张图全拍成 `ERR_FILE_NOT_FOUND`——改为逐个 attach 读 `chrome.runtime.getManifest().name`，等于 `Noah` 才采用（本机同时存在 3~4 个内置扩展目标）；popup 量 `documentElement.scrollHeight` 恒等于视口高度，且压视口高度会逼出滚动条，正确做法是视口留高 + `Page.captureScreenshot({clip})` 只截 `main > header, main > section` 的底边（+6px），底部空 `UndoBar` 也因此不进画面；整页图会带滚动条，截图期临时注入 `::-webkit-scrollbar{display:none}`；脚本失败路径必须 `process.exit(1)`，否则 CDP WebSocket 不断开会让命令挂死；`Target.createTarget` 打开 popup 页时曾因参数错位挂住，给 CDP 调用加 `withTimeout` 后报错可见。
 
 ## [0.1.0] - 2027-01-02
 
