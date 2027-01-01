@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 断言派生收尾（M5-11）：真机脚本里剩下的「数量 / 条目 / 文案」硬编码也改成从清单派生，断言从此只认 `src/data/plugins.json` 与运行期视图。① 新增读取助手 `manifestOf` / `capabilitiesOf` / `consumesOf` / `providesOf` / `consumedApisOf` / `inputOf` / `permissionsOf` / `menuIdOf` / `apiMenuIdOf` / `themeTokensOf`，以及按「提供方此刻启用」过滤的 `resolvedConsumesOf()` 快照函数。② 被替换掉的写死项：详情能力种类（原 `'command,widget,inject'`）与权限条数（原 `1`）、命令菜单 id（原字面量）、消费方子项数与 API 名（原 `1` + `'tab-tidy.sweep'`、`'quick-note.append,quick-note.capture'`、`'read-later.push'`）、详情 provide/consume 行数（原 `1` / `2`）、主题 token 色值（原 `#2aa8a0` 等三个字面量）、服务端点落库正文（原两段中文文案）。③ 两处与便签 20 条上限相关的断言从「长度 +1」改成「按服务返回的 `id` 认领这一条」——满上限后存储会裁剪最旧一条，长度不再增长，但本次写入的那条仍可按 id 唯一确认，这条在连续多轮真机跑满 20 条时救回了一次假失败。④ 做了两次**变异验证**证明断言真跟随清单：临时把 `aqua` 的三个 token 换成别的色值、临时给 `digest` 多加一条 `consumes`，两次都无需改脚本即全绿；第一次变异还暴露了一处漏派生（「停用提供方后子项数写死 0」），已改成按剩余可解析集合比对。基线 zh 56/56、en 56/56 不变。
+
 ### Added
 
 - 提供方被真实消费（M5-10）：M5-9 里 `read-later.push` 只验了「提供了但没人调」，这一轮补上有人调的那一侧。清单新增第 14 条内置插件 `noah.ext.digest`（Digest，`1.2.0`，`is-ink` / `D`，7,600 用户），`consumes: [{ api: 'read-later.push', input: '本周攒了 5 篇，挑一篇先读' }]`，于是形成 `Digest → read-later.push → notes.append` 的两级链路：`Digest` 只声明想调谁，真正落库的动作仍由 `read-later` 声明的 `notes.append` 执行，宿主不额外长出新权限。这一轮**没有改动任何断言**——清单条数、分组计数、市场卡片数、`gridSizes` 全部沿用 M5-9 的派生口径，单测直接 180 例全绿即证明「加插件零改断言」成立。新增 3 项真机断言：`Digest` 的右键菜单挂出 `read-later.push` 子项（`providerId` 指向 `read-later`）、调用后便签正文取**消费者**声明的 `input` 而 `source` 记**提供方**（这两者容易记反，断言专门卡住）、停用中间提供方 `read-later` 后子项立刻摘掉且再调返回 `provider_disabled`。真机 53 → 56 项，zh（9333）56/56、en（9335）56/56；包体 chrome 257.72 / firefox 257.26 kB（+1.12 kB），两端 zip 97.98 / 97.84 kB。

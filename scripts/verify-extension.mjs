@@ -47,6 +47,30 @@ function pluginCommandTitle(pluginId, locale) {
   if (!command) return null
   return locale === 'en' ? command.title.en : command.title.zh
 }
+
+/**
+ * 插件清单的读取助手：所有与「清单里声明了什么」有关的期望都从这里求，
+ * 断言里不再写死条数、能力列表、API 名与入参文案——加插件 / 改声明只改清单。
+ */
+const manifestOf = (pluginId) => PLUGIN_REGISTRY.find((item) => item.id === pluginId)
+const capabilitiesOf = (pluginId, kind) =>
+  (manifestOf(pluginId)?.capabilities ?? []).filter((capability) => capability.kind === kind)
+const consumesOf = (pluginId) => manifestOf(pluginId)?.consumes ?? []
+const providesOf = (pluginId) => manifestOf(pluginId)?.provides ?? []
+/** 某个插件消费的 API 名，排好序便于与菜单子项集合比对。 */
+const consumedApisOf = (pluginId) =>
+  consumesOf(pluginId)
+    .map((item) => item.api)
+    .sort()
+/** 清单里为该消费关系声明的入参（服务端点的正文就取它）。 */
+const inputOf = (pluginId, api) =>
+  consumesOf(pluginId).find((item) => item.api === api)?.input ?? null
+const permissionsOf = (pluginId) => manifestOf(pluginId)?.permissions ?? []
+/** 菜单 id 的拼法：`noah:plugin:<id>` 与 `noah:plugin:<消费方>:api:<api>`。 */
+const menuIdOf = (pluginId) => `noah:plugin:${pluginId}`
+const apiMenuIdOf = (consumerId, api) => `${menuIdOf(consumerId)}:api:${api}`
+/** 主题插件声明的 token（断言不写死色值，改配色就改清单）。 */
+const themeTokensOf = (pluginId) => capabilitiesOf(pluginId, 'theme')[0]?.tokens ?? {}
 const UNDO_SECONDS = [3, 5, 10]
 /** 与 manifest.default_locale 一致；en 用于英文界面实测。 */
 const LOCALES = ['zh_CN', 'en']
@@ -945,8 +969,12 @@ async function main() {
     )
     record(
       'market 详情列出能力与权限',
-      detailOpened.detailCaps.join(',') === 'command,widget,inject' &&
-        detailOpened.detailPerms.length === 1 &&
+      // 首张卡是 reader-pro：能力种类与权限条数都从清单求，不写死 'command,widget,inject' 与 1
+      detailOpened.detailCaps.join(',') ===
+        (manifestOf('noah.ext.reader-pro')?.capabilities ?? [])
+          .map((capability) => capability.kind)
+          .join(',') &&
+        detailOpened.detailPerms.length === permissionsOf('noah.ext.reader-pro').length &&
         detailOpened.detailPerms[0] === textOf(text, 'marketPermissionHostAll'),
       `caps=${JSON.stringify(detailOpened.detailCaps)} perms=${JSON.stringify(detailOpened.detailPerms)}`,
     )
@@ -1050,10 +1078,13 @@ async function main() {
 
     record(
       'theme 启用后 token 覆盖生效',
+      // 期望 token 直接取清单：改配色只改 plugins.json，这里不跟
       themeApplied.attr === 'noah.theme.aqua' &&
-        themeApplied.inline['--noah-accent'] === '#2aa8a0' &&
-        themeApplied.inline['--noah-bg'] === '#0f2a2c' &&
-        themeApplied.computedAccent.toLowerCase() === '#2aa8a0' &&
+        THEME_TOKENS.every(
+          (name) => themeApplied.inline[name] === themeTokensOf('noah.theme.aqua')[name],
+        ) &&
+        themeApplied.computedAccent.toLowerCase() ===
+          (themeTokensOf('noah.theme.aqua')['--noah-accent'] ?? '').toLowerCase() &&
         themeApplied.computedAccent !== themeBaselineAccent,
       `attr=${JSON.stringify(themeApplied.attr)} unconverted=${JSON.stringify(themeApplied.inline)} accent=${themeApplied.computedAccent}≤基线 ${themeBaselineAccent}`,
     )
@@ -1083,17 +1114,40 @@ async function main() {
 
     record(
       'command 启用即出项、停用即消失',
-      commandIdsOn.join(',') === 'noah:plugin:noah.ext.tab-tidy' &&
+      commandIdsOn.join(',') === menuIdOf('noah.ext.tab-tidy') &&
         commandIdsOff.length === 0 &&
         tabTidyTitle === pluginCommandTitle('noah.ext.tab-tidy', locale),
       `on=${JSON.stringify(commandIdsOn)} off=${JSON.stringify(commandIdsOff)} title=${JSON.stringify(tabTidyTitle)}`,
     )
 
     // 插件间 API：Session Saver 引用 Tab Tidy 的 tab-tidy.sweep，菜单上体现为父项下的子项。
+    /**
+     * 期望子项 = 清单里该消费方声明的 consumes 中「提供方此刻处于启用」的那些。
+     * 不能直接用 consumes 总数：session-saver 还引用了 palette.theme，而 palette 这一段没装，
+     * 未解析的引用按实现口径本来就不进菜单。必须在停用提供方**之前**取快照。
+     */
+    const resolvedConsumesOf = async (consumerId) => {
+      const payload = await run(marketPage.sessionId, READ_PLUGIN_VIEWS)
+      const enabledIds = new Set(
+        (payload?.data?.plugins ?? [])
+          .filter((view) => view.state === 'enabled')
+          .map((view) => view.id),
+      )
+      return consumesOf(consumerId)
+        .map((item) => item.api)
+        .filter((api) => {
+          const provider = PLUGIN_REGISTRY.find((plugin) =>
+            (plugin.provides ?? []).some((endpoint) => endpoint.api === api),
+          )
+          return provider !== undefined && enabledIds.has(provider.id)
+        })
+    }
+
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'install'))
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.session-saver', 'install'))
     await sleep(500)
     const chainOn = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const saverResolved = await resolvedConsumesOf('noah.ext.session-saver')
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.tab-tidy', 'disable'))
     await sleep(500)
     const chainOff = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
@@ -1106,11 +1160,15 @@ async function main() {
 
     record(
       'plugin API 提供方启用即挂子项、停用即摘掉',
-      chainChildrenOn.length === 1 &&
-        chainChildrenOn[0].api === 'tab-tidy.sweep' &&
-        chainChildrenOn[0].menuId === `noah:plugin:noah.ext.session-saver:api:tab-tidy.sweep` &&
+      saverResolved.length > 0 &&
+        chainChildrenOn.length === saverResolved.length &&
+        chainChildrenOn.every(
+          (child, index) =>
+            child.api === saverResolved[index] &&
+            child.menuId === apiMenuIdOf('noah.ext.session-saver', child.api),
+        ) &&
         chainChildrenOff.length === 0,
-      `on=${JSON.stringify(chainChildrenOn)} off=${JSON.stringify(chainChildrenOff)}`,
+      `on=${JSON.stringify(chainChildrenOn)} off=${JSON.stringify(chainChildrenOff)} expect=${JSON.stringify(saverResolved)}`,
     )
 
     // 独立更新：把记录版本改成 0.0.1 → 市场卡显示「可更新」→ update 只抬版本、不动启用态。
@@ -1226,13 +1284,16 @@ async function main() {
       (item) => item.pluginId === 'noah.ext.read-later',
     )
     const readLaterChildren = (readLaterMenu?.children ?? []).map((child) => child.api).sort()
+    // 子项集合从清单的 consumes 派生：read-later 目前声明几条引用就有几条子项
+    const readLaterConsumedApis = consumedApisOf('noah.ext.read-later')
 
     record(
-      '新插件：装完即启用、命令项与两条 API 子项同时出现',
+      '新插件：装完即启用、命令项与 API 子项同时出现',
       readLaterView?.state === 'enabled' &&
-        readLaterMenu?.menuId === 'noah:plugin:noah.ext.read-later' &&
-        readLaterChildren.join(',') === 'quick-note.append,quick-note.capture',
-      `state=${readLaterView?.state} menu=${readLaterMenu?.menuId} children=${JSON.stringify(readLaterMenu?.children ?? [])}`,
+        readLaterMenu?.menuId === menuIdOf('noah.ext.read-later') &&
+        readLaterConsumedApis.length > 0 &&
+        readLaterChildren.join(',') === readLaterConsumedApis.join(','),
+      `state=${readLaterView?.state} menu=${readLaterMenu?.menuId} children=${JSON.stringify(readLaterMenu?.children ?? [])} expect=${JSON.stringify(readLaterConsumedApis)}`,
     )
 
     const pushed = await run(
@@ -1248,12 +1309,14 @@ async function main() {
       pushed?.ok === true &&
         pushed?.data?.providerId === 'noah.ext.quick-note' &&
         pushed?.data?.value?.count === notesAfterPush.length &&
-        notesAfterPush.length === notes.length + 1 &&
-        pushedNote?.text === '读完了，记一条稍后读回顾',
+        // 用服务返回的 id 认「这一条」，而不是用长度 +1：便签有 20 条上限，满了会裁剪，
+        // 长度不再增长，但落库的那一条依然可以按 id 唯一确认。
+        pushedNote?.id === pushed?.data?.value?.id &&
+        pushedNote?.text === inputOf('noah.ext.read-later', 'quick-note.append'),
       `api=${JSON.stringify(pushed?.data)} last=${JSON.stringify(pushedNote)} notes=${notesAfterPush.length}`,
     )
 
-    // 详情里的两个 API 区块：对外提供一条 service、引用他人两条且都已解析
+    // 详情里的两个 API 区块：对外提供的端点、引用的端点，数量与名称都从清单求
     await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
     await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
     await waitForReady(client, marketPage.sessionId, 'market.html')
@@ -1264,16 +1327,21 @@ async function main() {
 
     const provideRows = (readLaterApis?.rows ?? []).filter((row) => row.role === 'provide')
     const consumeRows = (readLaterApis?.rows ?? []).filter((row) => row.role === 'consume')
+    const readLaterProvides = providesOf('noah.ext.read-later')
+    const readLaterConsumes = consumesOf('noah.ext.read-later')
 
     record(
-      '新插件：详情显示对外一条 service 与两条已解析引用',
-      provideRows.length === 1 &&
-        provideRows[0].name.startsWith('read-later.push') &&
-        provideRows[0].kind === 'service' &&
-        consumeRows.length === 2 &&
+      '新插件：详情显示对外端点与已解析引用（数量取自清单）',
+      readLaterProvides.length > 0 &&
+        provideRows.length === readLaterProvides.length &&
+        provideRows.every(
+          (row, index) =>
+            row.name.startsWith(readLaterProvides[index].api) &&
+            row.kind === readLaterProvides[index].kind,
+        ) &&
+        consumeRows.length === readLaterConsumes.length &&
         consumeRows.every((row) => row.reason === null) &&
-        consumeRows.some((row) => row.name.startsWith('quick-note.capture')) &&
-        consumeRows.some((row) => row.name.startsWith('quick-note.append')),
+        readLaterConsumes.every((item) => consumeRows.some((row) => row.name.startsWith(item.api))),
       `provide=${JSON.stringify(provideRows)} consume=${JSON.stringify(consumeRows)}`,
     )
 
@@ -1286,13 +1354,25 @@ async function main() {
       (item) => item.pluginId === 'noah.ext.digest',
     )
     const digestChildren = digestMenu?.children ?? []
+    const digestConsumes = consumesOf('noah.ext.digest')
 
     record(
-      '提供方被消费：Digest 菜单挂出 read-later.push 子项',
-      digestChildren.length === 1 &&
-        digestChildren[0].api === 'read-later.push' &&
-        digestChildren[0].providerId === 'noah.ext.read-later' &&
-        digestChildren[0].menuId === 'noah:plugin:noah.ext.digest:api:read-later.push',
+      '提供方被消费：Digest 菜单按清单挂出引用子项',
+      digestConsumes.length > 0 &&
+        digestChildren.length === digestConsumes.length &&
+        digestChildren.every(
+          (child, index) =>
+            child.api === digestConsumes[index].api &&
+            child.menuId === apiMenuIdOf('noah.ext.digest', child.api),
+        ) &&
+        digestConsumes.every((item) => {
+          const child = digestChildren.find((entry) => entry.api === item.api)
+          // providerId 由清单反查：谁 provides 了这个 api，界面就该指向谁
+          const provider = PLUGIN_REGISTRY.find((plugin) =>
+            (plugin.provides ?? []).some((endpoint) => endpoint.api === item.api),
+          )
+          return child !== undefined && child.providerId === provider?.id
+        }),
       `menu=${digestMenu?.menuId} children=${JSON.stringify(digestChildren)}`,
     )
 
@@ -1308,8 +1388,10 @@ async function main() {
       '提供方被消费：正文取消费者的 input、source 记提供方',
       digestPush?.ok === true &&
         digestPush?.data?.providerId === 'noah.ext.read-later' &&
-        notesAfterDigest.length === notesAfterPush.length + 1 &&
-        digestNote?.text === '本周攒了 5 篇，挑一篇先读' &&
+        digestPush?.data?.value?.count === notesAfterDigest.length &&
+        // 同 read-later 那条：按 id 认领这一条，避开 20 条上限后的裁剪
+        digestNote?.id === digestPush?.data?.value?.id &&
+        digestNote?.text === inputOf('noah.ext.digest', 'read-later.push') &&
         digestNote?.source === 'noah.ext.read-later',
       `api=${JSON.stringify(digestPush?.data)} last=${JSON.stringify(digestNote)} notes=${notesAfterDigest.length}`,
     )
@@ -1318,6 +1400,7 @@ async function main() {
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION('noah.ext.read-later', 'disable'))
     await sleep(400)
     const digestAfterStop = await run(marketPage.sessionId, READ_PLUGIN_COMMANDS)
+    const digestResolvedAfterStop = await resolvedConsumesOf('noah.ext.digest')
     const digestMenuAfterStop = (digestAfterStop?.data?.commands ?? []).find(
       (item) => item.pluginId === 'noah.ext.digest',
     )
@@ -1330,9 +1413,13 @@ async function main() {
 
     record(
       '提供方被消费：停用中间提供方后子项消失且调用回 provider_disabled',
-      (digestMenuAfterStop?.children ?? []).length === 0 &&
+      // 停用后剩下的子项同样按「提供方仍启用」派生，不写死 0：
+      // 万一以后 digest 还消费了别人的端点，这条断言不该跟着红。
+      (digestMenuAfterStop?.children ?? []).map((child) => child.api).join(',') ===
+        digestResolvedAfterStop.join(',') &&
+        !digestResolvedAfterStop.includes('read-later.push') &&
         digestPushAfterStop?.code === 'provider_disabled',
-      `children=${JSON.stringify(digestMenuAfterStop?.children ?? [])} call=${JSON.stringify(digestPushAfterStop)}`,
+      `children=${JSON.stringify(digestMenuAfterStop?.children ?? [])} expect=${JSON.stringify(digestResolvedAfterStop)} call=${JSON.stringify(digestPushAfterStop)}`,
     )
 
     // 注入能力（M5-8）：注册只发生在「已启用 + 已授权」，未授权时能力挂起而不是静默注入。
