@@ -1,6 +1,6 @@
 # Noah 界面与交互规格（UI Spec）
 
-> 状态：v2.9，2027-01-01 小组件 kind 收敛（M7-4，见 §4.5）：`WIDGET_KINDS` 从 `clock` / `focus` / `note` 收到 `focus` / `note`——14 条内置清单里没有任何插件声明 `clock`，那条渲染分支从未被走过、单测也没覆盖，内置时钟已占右列第一格，补一条同内容的插件只是重复。现在清单里写 `clock` 在解析期即被拒（`widget 需要合法 widget 与双语 title`）。真机把「插件小组件」一节从 4 项拆成 6 项（两枚同时启用按清单顺序排列 + focus 卡只读镜像内置专注剩余 + 逐个停用只少一枚），总数 82 → 84；变异新增 `widget-title` / `widget-order` 两条，各 84/84 全绿（顺序与标题确实从清单派生，不是写死）。包体 chrome 316.07 / firefox 315.62 kB（−0.23 / −0.22 kB，删掉一格模板）、增长 82.47 / 82.02 kB，zip 114.40 / 114.23 kB，三条上限均未动。v2.8 为 2027-01-01 新标签页的**声明式插件小组件**（M5-7，见 §4.5）：清单里早已声明 `widget` 能力却从未渲染，这一版把它接到新标签页右列——插件只选「种类 + 标题」，内容由宿主按 kind 给（`focus` 只读镜像本页专注剩余 / `note` 读宿主便签 `local:noahNotes`），顺序沿用清单顺序而非安装时间；装/卸/启/停与便签写入都由 `storage.onChanged` 就地重算，页面不刷新。为压住 chunk，另把键名命中拆成 `core/plugin-keys.ts`、便签纯判定拆成 `core/notes.ts`（newtab chunk 33.7 → 22.5 kB）。真机 78 → 82 项（zh/en 各一轮全绿）；单测 231 → 241 例；词条 134 → 136；包体 chrome 316.30 / firefox 315.84 kB（+4.77 / +4.31，330 / 86 两条上限未动）。v2.7 为 2027-01-01 设置中心补成**完整插件管理面**（M6-1，见 §4.2 与 §20）：左栏由「只列已启用插件」改成「列所有已安装插件」（已启用在前、已停用沉底，未安装仍归市场），右面板从「信息卡 + 配置卡」扩成「简介 + 状态/版本/权限/注入/API + 配置 + 动作条」：更新、启停、**单独补授权**、卸载、外跳市场都在设置页完成，停用后项留在左栏、面板转只读、配置值保留。左栏一枚小字按 `可更新 > 待授权 > 已停用 > 已自定义 N` 只显示最高优先的一条；动作面由 `pluginManagementOf()` 派生（主按钮先更新后启停），与市场详情同源。单测 227 → 231 例，真机 72 → 78 项（zh/en 各一轮全绿）；包体 chrome 311.45 / firefox 310.99 kB。v2.6 为 2027-01-01 市场 ↔ 配置的四个交互点（M5-14，见 §19.5）：状态归因 / 改过什么 / 退回默认 / 直达，四件事都做成可断言的属性而不是文案。v2.5 为 2027-01-01 设置中心（M6-0，见 §4.2）：options 从「单列 640 + 四张卡」改造成两栏设置中心——跨栏 hero + 左栏（搜索 + 「项目四分区 / 已启用插件」竖向导航，22px 彩色方块图标，「已自定义 N」小字）+ 右面板（居中标题 + 关闭 × + 分组小标签 + 白底圆角卡片）；插件项复用 M5-13 的配置母版，带「插件信息」与「插件设置」两张卡。导航模型下沉到 `src/core/settings-nav.ts` 纯函数（建导航 / 按当前语言搜索 / `#section=` 与 `#plugin=` 互转 / 键盘次序），单测 215 → 227 例（新增 12）。旧断言零改动（分区面板 `v-show` 保 DOM，行图标仍 10 枚）。真机 67 → 72 项，zh/en 各一轮全绿；包体 chrome 301.25 / firefox 300.79 kB。v2.4 为 2027-01-01 页面注入的授权与状态（M5-8，见 §18）：第四类能力「页面注入」落执行层，权限门由布尔改三态 `'mv3'`（MV3 目标才有 `scripting` 与 `optional_host_permissions`，MV2 一直门关——Firefox 目标没有 `scripting` API）。授权只在用户点「安装 / 启用」的手势里申请一次，拒绝不阻断安装；未授权时能力挂起，详情「页面注入」行显示橙「待授权」胶囊（`data-inject-state="pending"`），且注册表里没有任何 `noah:plugin:` 项。真机 47 → 50 项，zh/en 各两轮全绿；单测 163 → 180 例；包体 chrome 255.97 / firefox 255.52 kB。v2.3 为 2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
+> 状态：v3.0，2027-01-01 便签管理面与卸载撤销（M7-2 / M7-3，见 §4.2 与 §21）：设置中心项目组新增「便签」分区——逐条「正文 + 来源插件名 + 时间 + 删除」、底部「清空全部」，两个动作各带 5 秒本地撤销（不复用 `UndoBar`，它带固定 `#status` id，同页两处会撞）；条数与 20 条上限文案由 `notes/list` 派生，与 note 小组件同一 `normalizeNotes` 判据。卸载改为「先落 trash 再删」，设置中心卸载后给出 5 秒撤销入口，撤销把记录与配置一起还回来；窗口过后入口自行消失（过期在读取侧判，不靠后台定时器）。真机 84 → 90 项（便签 +4、卸载撤销净 +2：原「卸载后项消失」一条换成三条），zh/en 各 90/90 全绿；单测 253 → 272；词条 136 → 147；包体 chrome 327.86 / firefox 327.41 kB、增长 94.26 / 93.81 kB（`TOTAL_GROWTH_LIMIT_KB` 86 → 96，切片预算新增 M7-2 8 / M7-3 3），zip 117.56 / 117.42 kB，三条上限均未动。v2.9 为 2027-01-01 小组件 kind 收敛（M7-4，见 §4.5）：`WIDGET_KINDS` 从 `clock` / `focus` / `note` 收到 `focus` / `note`——14 条内置清单里没有任何插件声明 `clock`，那条渲染分支从未被走过、单测也没覆盖，内置时钟已占右列第一格，补一条同内容的插件只是重复。现在清单里写 `clock` 在解析期即被拒（`widget 需要合法 widget 与双语 title`）。真机把「插件小组件」一节从 4 项拆成 6 项（两枚同时启用按清单顺序排列 + focus 卡只读镜像内置专注剩余 + 逐个停用只少一枚），总数 82 → 84；变异新增 `widget-title` / `widget-order` 两条，各 84/84 全绿（顺序与标题确实从清单派生，不是写死）。包体 chrome 316.07 / firefox 315.62 kB（−0.23 / −0.22 kB，删掉一格模板）、增长 82.47 / 82.02 kB，zip 114.40 / 114.23 kB，三条上限均未动。v2.8 为 2027-01-01 新标签页的**声明式插件小组件**（M5-7，见 §4.5）：清单里早已声明 `widget` 能力却从未渲染，这一版把它接到新标签页右列——插件只选「种类 + 标题」，内容由宿主按 kind 给（`focus` 只读镜像本页专注剩余 / `note` 读宿主便签 `local:noahNotes`），顺序沿用清单顺序而非安装时间；装/卸/启/停与便签写入都由 `storage.onChanged` 就地重算，页面不刷新。为压住 chunk，另把键名命中拆成 `core/plugin-keys.ts`、便签纯判定拆成 `core/notes.ts`（newtab chunk 33.7 → 22.5 kB）。真机 78 → 82 项（zh/en 各一轮全绿）；单测 231 → 241 例；词条 134 → 136；包体 chrome 316.30 / firefox 315.84 kB（+4.77 / +4.31，330 / 86 两条上限未动）。v2.7 为 2027-01-01 设置中心补成**完整插件管理面**（M6-1，见 §4.2 与 §20）：左栏由「只列已启用插件」改成「列所有已安装插件」（已启用在前、已停用沉底，未安装仍归市场），右面板从「信息卡 + 配置卡」扩成「简介 + 状态/版本/权限/注入/API + 配置 + 动作条」：更新、启停、**单独补授权**、卸载、外跳市场都在设置页完成，停用后项留在左栏、面板转只读、配置值保留。左栏一枚小字按 `可更新 > 待授权 > 已停用 > 已自定义 N` 只显示最高优先的一条；动作面由 `pluginManagementOf()` 派生（主按钮先更新后启停），与市场详情同源。单测 227 → 231 例，真机 72 → 78 项（zh/en 各一轮全绿）；包体 chrome 311.45 / firefox 310.99 kB。v2.6 为 2027-01-01 市场 ↔ 配置的四个交互点（M5-14，见 §19.5）：状态归因 / 改过什么 / 退回默认 / 直达，四件事都做成可断言的属性而不是文案。v2.5 为 2027-01-01 设置中心（M6-0，见 §4.2）：options 从「单列 640 + 四张卡」改造成两栏设置中心——跨栏 hero + 左栏（搜索 + 「项目四分区 / 已启用插件」竖向导航，22px 彩色方块图标，「已自定义 N」小字）+ 右面板（居中标题 + 关闭 × + 分组小标签 + 白底圆角卡片）；插件项复用 M5-13 的配置母版，带「插件信息」与「插件设置」两张卡。导航模型下沉到 `src/core/settings-nav.ts` 纯函数（建导航 / 按当前语言搜索 / `#section=` 与 `#plugin=` 互转 / 键盘次序），单测 215 → 227 例（新增 12）。旧断言零改动（分区面板 `v-show` 保 DOM，行图标仍 10 枚）。真机 67 → 72 项，zh/en 各一轮全绿；包体 chrome 301.25 / firefox 300.79 kB。v2.4 为 2027-01-01 页面注入的授权与状态（M5-8，见 §18）：第四类能力「页面注入」落执行层，权限门由布尔改三态 `'mv3'`（MV3 目标才有 `scripting` 与 `optional_host_permissions`，MV2 一直门关——Firefox 目标没有 `scripting` API）。授权只在用户点「安装 / 启用」的手势里申请一次，拒绝不阻断安装；未授权时能力挂起，详情「页面注入」行显示橙「待授权」胶囊（`data-inject-state="pending"`），且注册表里没有任何 `noah:plugin:` 项。真机 47 → 50 项，zh/en 各两轮全绿；单测 163 → 180 例；包体 chrome 255.97 / firefox 255.52 kB。v2.3 为 2027-01-01 插件 API 的服务端点（M5-6，见 §17）：`provides` 的 `kind` 从只有 `command` 扩出 `service`——宿主执行内置服务（`settings.read` / `theme.read` / `notes.append`）并把结果回给调用方，入参由消费方在 `consumes` 里预先声明（≤200 字符）。新增 `plugins/api` 协议与 `forbidden` / `provider_disabled` 两个错误码；市场详情的 API 行加「服务」胶囊区分两类端点。真机 44 → 47 项，zh/en 各两轮全绿；包体 257.57 kB（增长 +11.38 kB）。v2.2 为 2027-01-01 独立更新与插件间 API（M5-5，见 §16）：每个插件有独立版本线——包内清单 `version` 抬升、记录里的 `installedVersion` 还停在旧值即判「可更新」，市场卡角标改强调色「可更新」、详情主按钮变「更新」，点更新只抬记录版本、保留启用态。插件之间可声明 `provides` / `consumes`，宿主在右键菜单把消费方渲染成父项、把解析到的提供方 API 挂成子项（提供方停用即摘掉），断链在构建期拒绝。真机 41 → 44 项，zh/en 各一轮全绿；包体 246.19 kB（增长 +12.59 kB）。v2.1 为 2027-01-01 插件能力执行层一期（M5-4，见 §15）：主题插件启用后把 `--noah-*` token 写到 `<html>` 的 inline style 并打 `data-plugin-theme`，停用或卸载逐项撤销；右键菜单在「打开插件市场」之后多一段「插件命令」，已启用且声明 `command` 的插件各占一项，点击执行清单里的预定义动作。四页入口统一在 mount 前调 `mountPluginTheme()`。真机 37 → 41 项（主题基线 / 启用生效 / 停用撤销 / 命令出现消失），zh/en 各一轮全绿；包体 236.69 kB（增长 +3.09 kB）。v2.0 为：2026-12-31 插件市场与插件全生命周期一期（M5-3，见 §14）：市场页数据从写死的示例卡改读 `plugins/get` 的真实视图（扩展 8 + 主题 4 共 12 张），卡片右上加安装态角标、顶栏加「只看已安装」筛选，点卡开同页详情抽屉（版本 / 作者 / 双语简介 / 四类能力 / 权限提示 + 主按钮随状态在安装·启用·停用间切换 + 卸载）；设置页「关于」加「已安装插件 N 个」并可深链 `market.html?installed=1`。词条 83 → 101 条，真机 31 → 37 项（zh/en 各一轮全绿）。v1.9 为：2026-12-31 MacDock 观感打磨：壁纸在雪峰与地平线之间加两条极淡云带、近山加 104° 左上迎光面；程序坞标签改玻璃胶囊，出现按 MacDock 的 `tooltipDelayMs = 110` 延迟、移开即收；聚焦面板选中行改白玻璃底 + 2px 左强调条。悬停实测基准 48px → 悬停项 79px、邻居依次 49/52/60/73px、标签 `Gitee` 宽 118px；门禁九步全绿、真机 31/31、chrome 包体 203.95 kB。v1.8 为：2026-12-31 MacDock 玻璃层全局化，把新标签页的「山湖壁纸 + 液态玻璃」下沉成共享样式 `src/assets/macdock.css`（`.md-wall` 七层壁纸 + `.md-glass` / `--thin` / `--widget` 三档玻璃 + `--md-*` 令牌 + 玻璃上下文控件调色），popup / options / market / newtab 四页共用同一张底片；新标签页菜单栏新增「灵动胶囊」`.newtab__island`（专注计时在场时出现在正中，运行中绿点脉动）；popup 收紧到 56px 徽标 / gap 8 并隐藏滚动条；门禁全绿、真机 31/31、chrome 包体 203.95 kB。v1.7 为：2026-12-31 新标签页按 MacDock 重做（N-24 回退后的第二版）：整页换成「山湖壁纸 + 28px 菜单栏 + 聚焦（Spotlight）+ 启动台 + 桌面小组件 + 玻璃程序坞」，几何与玻璃浓度逐项对齐开源项目 `wanghcongcong-lulu/MacDock` 的 `DockConfig` / 菜单栏 / 小组件 / 启动台默认值；真机扩到 31/31（中文、英文各一轮）。v1.6 为界面收口（N-23）：popup 头部加「插件市场」入口、options 换成沉入层 hero + 每行 18px 图标、右键菜单加「打开插件市场」、市场页导航与搜索从占位改为真实筛选 + 空态。v1.5 为插件市场整页（`market.html`，版式对齐 Edge 扩展市场首页）；v1.4 为 popup 改「个人资料面板」版式；v1.3 为 i18n 接入；v1.2 为全面切换到 macOS 系统设计。
 > 适用版本：`0.1.0`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
@@ -115,13 +115,13 @@
 
 跨栏的头部仍是 `.options__hero`（沉入层 `--noah-surface-sunken` + 0.5px 描边，10px 圆角）：48px 圆角应用图标（`--noah-radius-card`）+ 竖排「Noah 设置（22px/700）」与副标题（13px，secondary）+ 右侧 `.options__button`「Noah 市场」（开 `market.html`）。头部留在页顶而不是并进左栏——它是设置页的身份与对外出口，不随选中项变化。
 
-左栏 `SettingsNav`：顶部是带放大镜的搜索框（`data-nav-search`，`::-webkit-search-cancel-button` 隐藏），下方两组竖向导航——「项目」四分区（通用 / 个性化 / 撤销窗口 / 关于）与「已安装插件」（收所有 `state !== 'available'` 的插件：**已启用在前、已停用沉底**，组内沿用清单顺序；未安装的不出现，装它仍是市场的事）。每项一枚 22px 圆角方块图标（`SettingsIconChip`，白线描图标或插件首字母，五色渐变按分区/插件 tone 分配）、名称、`role="tab"` + `aria-selected`；插件项右侧一枚 10px 小字，按 `可更新 > 待授权 > 已停用 > 已自定义 N` 只显示最高优先的一条（`data-nav-badge`，`customized` 时另带 `data-nav-customized="N"`）。搜索按**当前语言**匹配分区标题与插件名/插件 id（大小写不敏感），无结果时出空态（`data-nav-empty`）。键盘 `ArrowDown/ArrowUp/Home/End` 在可见项间循环，搜索框 `Escape` 清空。
+左栏 `SettingsNav`：顶部是带放大镜的搜索框（`data-nav-search`，`::-webkit-search-cancel-button` 隐藏），下方两组竖向导航——「项目」五分区（通用 / 个性化 / 便签 / 撤销窗口 / 关于）与「已安装插件」（收所有 `state !== 'available'` 的插件：**已启用在前、已停用沉底**，组内沿用清单顺序；未安装的不出现，装它仍是市场的事）。每项一枚 22px 圆角方块图标（`SettingsIconChip`，白线描图标或插件首字母，五色渐变按分区/插件 tone 分配）、名称、`role="tab"` + `aria-selected`；插件项右侧一枚 10px 小字，按 `可更新 > 待授权 > 已停用 > 已自定义 N` 只显示最高优先的一条（`data-nav-badge`，`customized` 时另带 `data-nav-customized="N"`）。搜索按**当前语言**匹配分区标题与插件名/插件 id（大小写不敏感），无结果时出空态（`data-nav-empty`）。键盘 `ArrowDown/ArrowUp/Home/End` 在可见项间循环，搜索框 `Escape` 清空。
 
-右面板：顶栏居中标题（`data-panel-title`）+ 右上圆形关闭 ×（`data-panel-close`，`window.close()`），主体 `hub__panel-body` 可滚动，底部 `UndoBar`。项目四分区在右面板是一组「分组小标签 + 白底圆角卡片」，行内左侧 22px 方块图标 + 标题 + 说明，右侧控件；插件则复用同一份 `PluginSettings` 母版（见 §14/§15 的 M5-13）。分区面板用 `v-show`（DOM 恒在），插件面板用 `v-if`（未选中不渲染）。
+右面板：顶栏居中标题（`data-panel-title`）+ 右上圆形关闭 ×（`data-panel-close`，`window.close()`），主体 `hub__panel-body` 可滚动，底部 `UndoBar`。项目五分区在右面板是一组「分组小标签 + 白底圆角卡片」，行内左侧 22px 方块图标 + 标题 + 说明，右侧控件；插件则复用同一份 `PluginSettings` 母版（见 §14/§15 的 M5-13）。分区面板用 `v-show`（DOM 恒在），插件面板用 `v-if`（未选中不渲染）。
 
-选中状态全部落在 hash：`#section=<id>` / `#plugin=<pluginId>`，用 `history.replaceState` 写、`hashchange` 读，深链、刷新、前进后退都走同一条路。当前项被搜索过滤掉、或插件被**卸载**（掉回 `available`）后，自动回落到首个可见项；**停用不再移动选中项**——项留在左栏标「已停用」，面板转只读，用户就地能再启用。两种动作都会在面板顶部留一条说明（`data-panel-notice`）：停用是「已停用 X，配置已保留，可随时重新启用」，卸载是「已卸载 X，可在插件市场中重新安装」。
+选中状态全部落在 hash：`#section=<id>` / `#plugin=<pluginId>`，用 `history.replaceState` 写、`hashchange` 读，深链、刷新、前进后退都走同一条路。当前项被搜索过滤掉、或插件被**卸载**（掉回 `available`）后，自动回落到首个可见项；**停用不再移动选中项**——项留在左栏标「已停用」，面板转只读，用户就地能再启用。两种动作都会在面板顶部留一条说明（`data-panel-notice`）：停用是「已停用 X，配置已保留，可随时重新启用」，卸载是「已卸载 X，5 秒内可撤销」并在同一行右侧多一枚 `data-plugin-undo` 撤销按钮（M7-3）。撤销成功后项回左栏、选中回到它、hash 一并写成 `#plugin=<id>`、配置值原样还在（`data-setting-customized` 仍是原来的数）；5 秒窗口一过按钮自行消失——过期在读取侧判（`isTrashRestorable`），不靠后台定时器，MV3 的 worker 会被回收。
 
-项目四分区字段（卡片分组同理，仅列表形态从纵向卡片变为分区切换）：
+项目五分区字段（卡片分组同理，仅列表形态从纵向卡片变为分区切换）：
 
 | 分组 | 字段 | 控件 | 说明 |
 | --- | --- | --- | --- |
@@ -131,6 +131,8 @@
 | | 称呼 | 文本输入（≤32 字） | `change`（失焦/回车）才落库，避免逐字写盘；空值回落 `Noah` |
 | 撤销窗口 | 可撤销时长 | 三个 radio（3/5/10 秒） | 改动后立即生效（下一次改动按新时长计时） |
 | 关于 | 版本 / 权限 | 只读 | 版本取 `browser.runtime.getManifest().version`；权限说明与 `wxt.config.ts` 同步 |
+
+**便签分区**（M7-2，`data-panel-section="notes"`）：卡片头一行条数 `data-notes-count`（「共 N 条，上限 20 条」，N 与 20 都从 `notes/list` 与 core 常量派生），下方逐条 `data-note-row` / `data-note-id`：正文 `data-note-text`、元信息 `data-note-meta`（来源插件名 · 月日时分）、右侧一枚「删除」`data-note-remove`；空列表时出 `data-notes-empty`「还没有便签，插件写入后会出现在这里」且「清空全部」`data-notes-clear` 转禁用。删除与清空都在卡片底部出一行 `data-notes-status` 状态 + `data-notes-undo` 撤销按钮（5 秒后自动收起），撤销按原次序整批还原。**刻意不复用 `UndoBar`**：它内部是固定 `#status` id，同页已经有一处（插件撤销条）时两处会撞。
 
 底部同样有 `UndoBar`。整页以**独立标签页**打开（`<meta name="manifest.open_in_tab" content="true">`，WXT 从 entrypoint HTML 的 meta 生成 `options_ui`；在 `wxt.config.ts` 里写 `options_ui` 会被 entrypoint 生成逻辑覆盖，勿用）。窄窗（≤860px）退化为单栏：左栏变顶部横向滚动的导航条，右面板占满宽度。
 
@@ -663,10 +665,51 @@ M6-0 把设置页改成了两栏，但左栏只收「已启用」插件，右面
 4. 就地启用 → 回可编辑、徽章与提示一起清掉；
 5. 版本压回 `0.0.1` → 徽章 `update`、版本行只有「已装 v0.0.1」、主按钮 `update` + 次要 `disable`；点更新后版本抬回清单值、徽章消失；
 6. 注入型未授权 → 徽章 `pending`、`data-inject-state="pending"`、授权按钮在、权限行是 host 说明；
-7. 卸载 `palette` → 项消失、回落「通用」、提示等于 `optionsPluginUninstalled` 模板。
+7. ~~卸载 `palette` → 项消失、回落「通用」、提示等于 `optionsPluginUninstalled` 模板。~~ 该条已由 M7-3 改写：卸载 `digest` → 项消失、回落「通用」、提示等于 `optionsPluginUninstallUndo` 模板、出现撤销入口（见 §21.3）。
 
 ### 20.4 两条踩坑
 
 - **权限文本要放在控件里而不是 `hint` 里**：`hint` 渲染在 `SettingRow` 内部固定的 `.setting-row__hint` 上，没有稳定 `data-*` 钩子；真机断言要么按文案读要么加选择器，两者都脆。做法是复用能力行的 `.hub__capabilities` + `data-plugin-permissions`，与「能力」同一种右对齐可换行文本。
 - **停用态不等于「不支持注入」**：`injectStateOf()` 对 `state !== 'enabled'` 刻意回 `none`。如果面板把 `none` 当成 `unsupported` 渲染，用户会看到「此浏览器不支持」这种跟事实相反的话；实现里 `none` 直接写「已停用」，且不出现授权按钮。
 
+
+## 21. 便签管理面与卸载撤销（v3.0，M7-2 / M7-3）
+
+到 M6-1 为止，设置中心能管住插件的「装 / 启 / 停 / 更 / 卸」，但两件事仍是黑箱：插件写进去的便签用户看不到也删不掉（20 条上限挤掉最旧一条时无感知），卸载一次就丢掉安装时间与整段配置且无法反悔。这一节把这两件事补成可见、可逆。
+
+### 21.1 改法
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/core/notes.ts` | 新增 `removeNote`（保序，未知 id 返回同一引用）/ `clearNotes` / `mergeNotes`（按 id 去重、按 `createdAt` 升序、超 `NOTE_LIMIT` 丢最旧、无新增返回同一引用） |
+| `src/runtime/note-storage.ts` | `NoteRepository` 扩 `remove` / `clear`（回带 `removed`）/ `restore`（走 `mergeNotes` + `normalizeNotes`），无变化不写盘 |
+| `src/core/plugin-trash.ts`（新） | `PLUGIN_TRASH_STORAGE_KEY = 'local:noahPluginsTrash'`、`PLUGIN_TRASH_UNDO_MS = 5000`、`normalizePluginTrash`、`isTrashRestorable(state, pluginId, now)`；单格 `entry`，过期靠读取侧判 |
+| `src/runtime/plugin-storage.ts` | 卸载成功时落「记录 + 该插件配置段」进 trash；非 uninstall 动作 `dropTrash()`；新增 `canRestore` / `restore` |
+| `src/core/protocol.ts` + `background.ts` | 新增 `notes/list|remove|clear|restore` 与 `plugins/undo{id}` 五型消息 |
+| `src/components/options/NotesPanel.vue`（新） | 便签分区：条数 / 逐条 / 清空 / 状态行 + 5 秒撤销（不复用 `UndoBar`，它固定 `#status` id 会撞） |
+| `src/core/settings-nav.ts` | `SETTINGS_SECTIONS` 五分区（`notes` 插在 `personal` 与 `undo` 之间），`settingsSectionTone('notes') = 'is-violet'` |
+| `src/entrypoints/options/App.vue` / `style.css` | 便签分区接线；卸载提示改 `optionsPluginUninstallUndo` 并多一枚撤销按钮（提示正文包进 `data-panel-notice-text`）；`undoUninstall()` 撤销后 `loadPlugins()` + 设回选中 + `writeHash()` |
+| `src/utils/copy.ts` + 两份 `_locales` | 词条 136 → 147 |
+
+### 21.2 三条口径
+
+- **便签的价值在「可删」而不只是「可看」**：note 小组件只报「N 条 + 最新一条」，20 条上限一到就静默丢最旧的，用户既没法清理也没法找回。所以面板的第一等动作是删除与清空，两者都带 5 秒撤销，撤销按原次序整批还原（`clear` 回带整批记录就是为这个）。
+- **卸载的撤销是「记录 + 配置」一起还**：只还记录会让用户看到一个「配置莫名全丢」的已装插件，比不撤销更坏。所以 trash 里存两样，`restore` 一次写回。
+- **撤销窗口在读取侧判，不设后台定时器**：MV3 的 service worker 随时被回收，`setTimeout` 不可靠；`isTrashRestorable` 同时校验插件 id 与时间窗，过期就当没有，按钮也随之消失，不留一个点了没反应的入口。窗口长度沿用设置页 `UNDO_SECONDS` 的 5 秒。
+
+### 21.3 断言的读法
+
+真机 84 → 90 项（便签 +4、卸载撤销净 +2）：
+
+1. 便签分区可打开，条数与上限文案与存储一致、出处翻成插件名（种两条探针：`probe-a` / `probe-b`）；
+2. 删一条 → 只剩一条，撤销后按原次序还原两条；
+3. 清空 → 空态文案 + 条数归零 + 清空按钮禁用；
+4. 撤销清空 → 整批按次序还原；
+5. 卸载 `digest`（先把 `batch-size` 改成非默认值）→ 项消失、回落「通用」、提示等于 `optionsPluginUninstallUndo` 模板、撤销入口在；
+6. 撤销 → 项回左栏、选中回到它、hash = `#plugin=noah.ext.digest`、`data-setting-customized="1"`（配置真的跟着回来了）、撤销入口消失；
+7. 再卸一次并等 5.2 秒 → 撤销按钮自行消失。
+
+### 21.4 两条踩坑
+
+- **同页两个 `UndoBar` 会撞 id**：`UndoBar` 内部是固定 `#status`，M6-0 时同页只有一处所以没暴露；便签面板与插件撤销条现在会同时在场，于是便签面板自建状态行（`data-notes-status` / `data-notes-undo`）。
+- **撤销后必须补写 hash**：第一版 `undoUninstall()` 只改了 `current`，地址还停在 `#section=general`——面板显示插件页、深链却是分区页，真机直接读到 `hash="#section=general"` 判红。补一行 `writeHash()` 后一致。

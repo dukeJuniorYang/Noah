@@ -398,6 +398,40 @@
   "optionsPluginMarket": {
     "message": "在市场中管理"
   },
+
+  "optionsNotes": {
+    "message": "便签"
+  },
+  "optionsNotesHint": {
+    "message": "插件写入的便签，可逐条删除或整批清空"
+  },
+  "optionsNotesEmpty": {
+    "message": "还没有便签，插件写入后会出现在这里"
+  },
+  "optionsNotesCount": {
+    "message": "共 {count} 条，上限 {limit} 条"
+  },
+  "optionsNoteRemove": {
+    "message": "删除"
+  },
+  "optionsNotesClear": {
+    "message": "清空全部"
+  },
+  "optionsNotesRemoved": {
+    "message": "已删除一条便签"
+  },
+  "optionsNotesCleared": {
+    "message": "已清空 {count} 条便签"
+  },
+  "optionsNotesRestored": {
+    "message": "已恢复 {count} 条便签"
+  },
+  "optionsPluginUninstallUndo": {
+    "message": "已卸载 {name}，5 秒内可撤销"
+  },
+  "optionsUndoExpired": {
+    "message": "撤销窗口已过"
+  },
   "newtabClockWidget": {
     "message": "时钟"
   },

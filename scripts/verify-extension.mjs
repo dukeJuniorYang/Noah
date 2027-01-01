@@ -72,6 +72,8 @@ function widgetTitleOf(pluginId, locale) {
  * 不写死一个数字——清单里多装一枚 widget 插件不该让这条断言变红。
  */
 const BUILTIN_NEWTAB_WIDGETS = 2
+/** 便签上限（core/notes.ts 的 `NOTE_LIMIT`）：条数文案里的「上限 N 条」按它派生。 */
+const NOTE_LIMIT = 20
 /**
  * 声明了 `widget` 的插件在清单里的先后（`resolvePluginWidgets` 就是按这个顺序输出的）。
  *
@@ -699,7 +701,8 @@ const READ_HUB = `(() => {
     customized: document
       .querySelector('[data-setting-customized]')
       ?.getAttribute('data-setting-customized') ?? null,
-    notice: document.querySelector('[data-panel-notice]')?.textContent?.trim() ?? null,
+    notice: textOfNode(document.querySelector('[data-panel-notice-text]')),
+    undoUninstall: Boolean(document.querySelector('[data-plugin-undo]')),
     emptyNav: Boolean(document.querySelector('[data-nav-empty]')),
     visibleSections: [...document.querySelectorAll('[data-panel-section]')]
       .filter((node) => node.offsetParent !== null)
@@ -777,6 +780,57 @@ const CLICK_HUB_UNINSTALL = `(() => {
   const id = document.querySelector('[data-panel-plugin]')?.getAttribute('data-plugin-id') ?? null
   el.click()
   return id
+})()`
+
+/** 点提示条上的「撤销」（M7-3）：窗口过了按钮就不在 DOM 里，点不到要如实返回 false。 */
+const CLICK_HUB_UNDO = `(() => {
+  const el = document.querySelector('[data-plugin-undo]')
+  if (!el) return false
+  el.click()
+  return true
+})()`
+
+/** 便签管理面（M7-2）：条数、空态、每行正文/出处、状态行、清空按钮与撤销入口。 */
+const READ_NOTES_PANEL = `(() => {
+  const textOfNode = (node) => node?.textContent?.trim() ?? null
+  const rows = [...document.querySelectorAll('[data-note-row]')]
+  return {
+    count: textOfNode(document.querySelector('[data-notes-count]')),
+    empty: textOfNode(document.querySelector('[data-notes-empty]')),
+    status: textOfNode(document.querySelector('[data-notes-status]')),
+    rows: rows.map((node) => ({
+      id: node.getAttribute('data-note-id'),
+      text: textOfNode(node.querySelector('[data-note-text]')),
+      meta: textOfNode(node.querySelector('[data-note-meta]')),
+    })),
+    clearDisabled: Boolean(document.querySelector('[data-notes-clear]')?.disabled),
+    canUndo: Boolean(document.querySelector('[data-notes-undo]')),
+    sectionVisible: [...document.querySelectorAll('[data-panel-section]')]
+      .filter((node) => node.offsetParent !== null)
+      .map((node) => node.getAttribute('data-panel-section')),
+  }
+})()`
+
+/** 点第 N 条便签的「删除」按钮（0 起）。 */
+const CLICK_NOTE_REMOVE = (index) => `(() => {
+  const el = [...document.querySelectorAll('[data-note-row]')][${index}]?.querySelector('[data-note-remove]')
+  if (!el) throw new Error('未找到第 ${index} 条便签的删除按钮')
+  el.click()
+  return true
+})()`
+
+const CLICK_NOTES_CLEAR = `(() => {
+  const el = document.querySelector('[data-notes-clear]')
+  if (!el || el.disabled) return false
+  el.click()
+  return true
+})()`
+
+const CLICK_NOTES_UNDO = `(() => {
+  const el = document.querySelector('[data-notes-undo]')
+  if (!el) return false
+  el.click()
+  return true
 })()`
 
 /** 按 key 改一行配置：四种控件的提交方式与母版一致（开关/胶囊点击，文本/滑块走 change）。 */
@@ -2146,9 +2200,10 @@ async function main() {
     const hubSelected = hub.items.find((item) => item.selected)?.id ?? null
 
     record(
-      '设置中心：左栏 = 项目四分区 + 已启用插件，默认落在「通用」',
-      hubSections.length === 4 &&
+      '设置中心：左栏 = 项目五分区 + 已安装插件，默认落在「通用」',
+      hubSections.length === 5 &&
         hubSections[0] === 'general' &&
+        hubSections.includes('notes') &&
         hub.groups.includes('project') &&
         hub.groups.includes('plugin') &&
         hubPlugins.includes('noah.ext.digest') &&
@@ -2206,6 +2261,89 @@ async function main() {
       `items=${JSON.stringify(filteredHub.items)} title=${JSON.stringify(filteredHub.title)}`,
     )
     await run(hubPage.sessionId, SEARCH_NAV(''))
+
+    // 便签管理面（M7-2）：插件写下的数据从「只能写」变成「看得见、删得掉、救得回」。
+    // 先往存储里种两条（正文与来源都取真机探针值），再走进「便签」分区。
+    const noteProbeA = '真机探针便签 A：先删我'
+    const noteProbeB = '真机探针便签 B：留着'
+    await run(
+      hubPage.sessionId,
+      `(async () => { await chrome.storage.local.set({ ${JSON.stringify(NOTE_STORAGE_CANDIDATES[0])}: [{ id: 'probe-a', text: ${JSON.stringify(noteProbeA)}, source: 'noah.ext.quick-note', createdAt: Date.now() - 2000 }, { id: 'probe-b', text: ${JSON.stringify(noteProbeB)}, source: 'noah.ext.quick-note', createdAt: Date.now() - 1000 }] }); return true })()`,
+    )
+    await run(hubPage.sessionId, `(() => { location.hash = '#section=notes'; return true })()`)
+    await run(hubPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, hubPage.sessionId, 'options.html')
+    await run(hubPage.sessionId, CLICK_NAV('notes'))
+    await sleep(400)
+    const notesPanel = await run(hubPage.sessionId, READ_NOTES_PANEL)
+    const notesCountExpect = textOf(text, 'optionsNotesCount')
+      .replace('{count}', '2')
+      .replace('{limit}', String(NOTE_LIMIT))
+    const quickNoteName = manifestOf('noah.ext.quick-note')?.name ?? ''
+
+    record(
+      '设置中心：便签分区可打开，条数与存储一致且标出上限',
+      notesPanel.sectionVisible.join(',') === 'notes' &&
+        notesPanel.rows.length === 2 &&
+        notesPanel.rows[0]?.text === noteProbeA &&
+        (notesPanel.rows[0]?.meta ?? '').includes(quickNoteName) &&
+        notesPanel.count === notesCountExpect &&
+        notesPanel.clearDisabled === false &&
+        notesPanel.empty === null,
+      `visible=${JSON.stringify(notesPanel.sectionVisible)} rows=${JSON.stringify(notesPanel.rows)} count=${JSON.stringify(notesPanel.count)} expect=${JSON.stringify(notesCountExpect)}`,
+    )
+
+    // 删一条：少一条、状态说清楚、给撤销入口；点撤销后按原始写入次序还原（A 在 B 前面）。
+    await run(hubPage.sessionId, CLICK_NOTE_REMOVE(0))
+    await sleep(350)
+    const afterRemove = await run(hubPage.sessionId, READ_NOTES_PANEL)
+    const notesUndoClicked = await run(hubPage.sessionId, CLICK_NOTES_UNDO)
+    await sleep(350)
+    const afterNoteUndo = await run(hubPage.sessionId, READ_NOTES_PANEL)
+
+    record(
+      '设置中心：删一条便签后条数减一，撤销按原次序还原',
+      afterRemove.rows.length === 1 &&
+        afterRemove.rows[0]?.text === noteProbeB &&
+        afterRemove.status === textOf(text, 'optionsNotesRemoved') &&
+        afterRemove.canUndo === true &&
+        notesUndoClicked === true &&
+        afterNoteUndo.rows.map((row) => row.text).join('|') === `${noteProbeA}|${noteProbeB}` &&
+        afterNoteUndo.status === textOf(text, 'optionsNotesRestored').replace('{count}', '1'),
+      `afterRemove=${JSON.stringify(afterRemove.rows)} status=${JSON.stringify(afterRemove.status)} undo=${notesUndoClicked} restored=${JSON.stringify(afterNoteUndo.rows)}`,
+    )
+
+    // 清空：整批消失、给空态文案、清空按钮转禁用。
+    const notesClearClicked = await run(hubPage.sessionId, CLICK_NOTES_CLEAR)
+    await sleep(350)
+    const afterClear = await run(hubPage.sessionId, READ_NOTES_PANEL)
+
+    record(
+      '设置中心：清空全部后列表转空态，条数归零且清空按钮禁用',
+      notesClearClicked === true &&
+        afterClear.rows.length === 0 &&
+        afterClear.empty === textOf(text, 'optionsNotesEmpty') &&
+        afterClear.count ===
+          textOf(text, 'optionsNotesCount')
+            .replace('{count}', '0')
+            .replace('{limit}', String(NOTE_LIMIT)) &&
+        afterClear.clearDisabled === true &&
+        afterClear.status === textOf(text, 'optionsNotesCleared').replace('{count}', '2'),
+      `cleared=${notesClearClicked} rows=${afterClear.rows.length} empty=${JSON.stringify(afterClear.empty)} count=${JSON.stringify(afterClear.count)} status=${JSON.stringify(afterClear.status)}`,
+    )
+
+    // 撤销清空：整批还回来，次序不变——用户看到的列表顺序就是原写入顺序。
+    const clearUndoClicked = await run(hubPage.sessionId, CLICK_NOTES_UNDO)
+    await sleep(350)
+    const afterClearUndo = await run(hubPage.sessionId, READ_NOTES_PANEL)
+
+    record(
+      '设置中心：撤销清空把整批便签按原次序还回来',
+      clearUndoClicked === true &&
+        afterClearUndo.rows.map((row) => row.text).join('|') === `${noteProbeA}|${noteProbeB}` &&
+        afterClearUndo.status === textOf(text, 'optionsNotesRestored').replace('{count}', '2'),
+      `undo=${clearUndoClicked} rows=${JSON.stringify(afterClearUndo.rows)} status=${JSON.stringify(afterClearUndo.status)}`,
+    )
 
     // 插件面板：选中已启用插件 → 右面板给出完整信息面与动作条；改一项 → 「已自定义」跟着变；
     // 恢复默认 → 回到 0 且按钮禁用。
@@ -2355,30 +2493,61 @@ async function main() {
       `panel=${JSON.stringify(readerHub.panel)} rows=${readerHub.settingRows} badge=${JSON.stringify(readerHub.items.find((item) => item.id === 'noah.ext.reader-pro')?.badge)}`,
     )
 
-    // 卸载：项从「已安装」掉回「可安装」，左栏消失、回落到首个分区，并说明去哪重装。
-    const paletteManifest = manifestOf('noah.ext.palette')
-    await run(hubPage.sessionId, CLICK_NAV('noah.ext.palette'))
+    // 卸载（M7-3）：卸载是唯一不可逆的动作，这一版给它 5 秒反悔窗口。
+    // 先把 digest 的一项配置改成非默认值（`customized` 因此是 1），卸载后撤销，
+    // 撤销必须把「记录 + 配置」一起还回来——只还记录会让这条红。
+    const digestBatchKey = (manifestOf('noah.ext.digest')?.settings ?? [])[0]?.key ?? ''
+    await run(hubPage.sessionId, CLICK_NAV('noah.ext.digest'))
+    await sleep(300)
+    await run(hubPage.sessionId, SET_SETTING(digestBatchKey, hubBatchProbe))
     await sleep(400)
-    const paletteHub = await run(hubPage.sessionId, READ_HUB)
     const hubUninstallId = await run(hubPage.sessionId, CLICK_HUB_UNINSTALL)
     await sleep(900)
     const afterUninstallHub = await run(hubPage.sessionId, READ_HUB)
-    const uninstallNotice = textOf(text, 'optionsPluginUninstalled').replace(
-      '{name}',
-      paletteManifest?.name ?? '',
-    )
+    const uninstallNotice = textOf(text, 'optionsPluginUninstallUndo').replace('{name}', digestName)
+
     record(
-      '设置中心：卸载后项消失、回落到首个分区并提示去市场重装',
-      paletteHub.pluginId === 'noah.ext.palette' &&
-        paletteHub.panel.uninstall === true &&
-        hubUninstallId === 'noah.ext.palette' &&
-        !afterUninstallHub.items.some((item) => item.id === 'noah.ext.palette') &&
+      '设置中心：卸载后项消失、回落到首个分区，并给出 5 秒撤销入口',
+      hubUninstallId === 'noah.ext.digest' &&
+        !afterUninstallHub.items.some((item) => item.id === 'noah.ext.digest') &&
         afterUninstallHub.items.find((item) => item.selected)?.id === 'general' &&
         afterUninstallHub.pluginId === null &&
         afterUninstallHub.visibleSections.join(',') === 'general' &&
         afterUninstallHub.hash === '#section=general' &&
+        afterUninstallHub.undoUninstall === true &&
         afterUninstallHub.notice === uninstallNotice,
-      `panel=${JSON.stringify(paletteHub.pluginId)} clicked=${JSON.stringify(hubUninstallId)} selected=${JSON.stringify(afterUninstallHub.items.find((item) => item.selected)?.id)} notice=${JSON.stringify(afterUninstallHub.notice)} expect=${JSON.stringify(uninstallNotice)} hash=${JSON.stringify(afterUninstallHub.hash)}`,
+      `clicked=${JSON.stringify(hubUninstallId)} selected=${JSON.stringify(afterUninstallHub.items.find((item) => item.selected)?.id)} undo=${afterUninstallHub.undoUninstall} notice=${JSON.stringify(afterUninstallHub.notice)} expect=${JSON.stringify(uninstallNotice)} hash=${JSON.stringify(afterUninstallHub.hash)}`,
+    )
+
+    // 撤销：左栏项回来、选中回到它、配置仍是刚才那个非默认值（`customized` 从存储派生）。
+    const hubUndoClicked = await run(hubPage.sessionId, CLICK_HUB_UNDO)
+    await sleep(900)
+    const afterUndoHub = await run(hubPage.sessionId, READ_HUB)
+
+    record(
+      '设置中心：撤销卸载后项回左栏，配置值原样还在',
+      hubUndoClicked === true &&
+        afterUndoHub.items.some((item) => item.id === 'noah.ext.digest') &&
+        afterUndoHub.pluginId === 'noah.ext.digest' &&
+        afterUndoHub.hash === '#plugin=noah.ext.digest' &&
+        afterUndoHub.panel.state === 'enabled' &&
+        afterUndoHub.settingRows === (manifestOf('noah.ext.digest')?.settings ?? []).length &&
+        afterUndoHub.customized === '1' &&
+        afterUndoHub.undoUninstall === false,
+      `undo=${hubUndoClicked} plugins=${JSON.stringify(afterUndoHub.items.filter((item) => item.kind === 'plugin').map((item) => item.id))} panel=${JSON.stringify(afterUndoHub.pluginId)} rows=${afterUndoHub.settingRows} customized=${JSON.stringify(afterUndoHub.customized)} hash=${JSON.stringify(afterUndoHub.hash)}`,
+    )
+
+    // 超出窗口：再卸一次，等 5 秒窗口过去，撤销按钮自己消失（不留一个点了没反应的入口）。
+    await run(hubPage.sessionId, CLICK_HUB_UNINSTALL)
+    await sleep(700)
+    const undoBarAlive = await run(hubPage.sessionId, READ_HUB)
+    await sleep(5200)
+    const undoBarExpired = await run(hubPage.sessionId, READ_HUB)
+
+    record(
+      '设置中心：撤销窗口过后入口自行消失',
+      undoBarAlive.undoUninstall === true && undoBarExpired.undoUninstall === false,
+      `alive=${undoBarAlive.undoUninstall} expired=${undoBarExpired.undoUninstall} notice=${JSON.stringify(undoBarExpired.notice)}`,
     )
     await client.send('Target.closeTarget', { targetId: hubPage.targetId })
 

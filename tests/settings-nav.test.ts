@@ -80,6 +80,7 @@ function storeWith(
 const SECTIONS: readonly SettingsSectionSource[] = [
   { id: 'general', title: { zh: '通用', en: 'General' } },
   { id: 'personal', title: { zh: '个性化', en: 'Personal' } },
+  { id: 'notes', title: { zh: '便签', en: 'Notes' } },
   { id: 'undo', title: { zh: '撤销窗口', en: 'Undo window' } },
   { id: 'about', title: { zh: '关于', en: 'About' } },
 ]
@@ -253,7 +254,7 @@ describe('设置中心导航', () => {
     const { entries } = navOf(records)
     const ids = entries.map((entry) => entry.id)
 
-    expect(ids).toEqual(['general', 'personal', 'undo', 'about', TIDY, SUSPENDER])
+    expect(ids).toEqual(['general', 'personal', 'notes', 'undo', 'about', TIDY, SUSPENDER])
 
     const general: SettingsNavTarget = { kind: 'section', section: 'general' }
     expect(nextTargetOf(entries, general, 1)).toEqual({ kind: 'section', section: 'personal' })

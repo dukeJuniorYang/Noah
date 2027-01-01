@@ -41,7 +41,7 @@ const BUNDLE_PATH = join(OUTPUT_DIR, 'background.js')
 const WXT_BIN = resolve(ROOT, 'node_modules/wxt/bin/wxt.mjs')
 const VERIFY_SCRIPT = resolve(ROOT, 'scripts/verify-extension.mjs')
 const DEFAULT_PORT = 9333
-/** 真机一轮的上限：84 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
+/** 真机一轮的上限：90 项断言里含多次页面重载与 300ms 等待，8 分钟足够宽裕。 */
 const VERIFY_TIMEOUT_MS = 8 * 60 * 1000
 const BUILD_TIMEOUT_MS = 5 * 60 * 1000
 /** 哨兵号：既一定随清单进产物，又不会被任何断言写死，是最省事的「变异已生效」凭据。 */
