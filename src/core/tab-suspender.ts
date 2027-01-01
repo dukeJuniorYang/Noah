@@ -63,6 +63,56 @@ export const SUSPENSION_IDLE_MAX = 60
 /** 承担休眠行为的那条插件与其配置键——后台读默认阈值时只认这一对。 */
 export const SUSPENSION_PLUGIN_ID = 'noah.ext.tab-suspender'
 export const SUSPENSION_IDLE_SETTING_KEY = 'idle-minutes'
+/** 「休眠时提醒」的配置键：开着才会在真的睡下标签之后弹一条通知。 */
+export const SUSPENSION_NOTIFY_SETTING_KEY = 'notify'
+
+/**
+ * 周期扫描（M7-6）：告警名与周期放在 core，后台注册与真机断言读的是同一个常量。
+ *
+ * 周期取 5 分钟而不是 1 分钟：阈值下限本来就是 5 分钟，5 分钟一轮最坏晚 5 分钟才睡下，
+ * 换来每小时 12 次唤醒而不是 60 次。MV3 的 service worker 每次被闹钟唤醒都要冷启动，
+ * 这个代价比「晚几分钟回收内存」更值钱。
+ */
+export const SUSPENSION_SWEEP_ALARM = 'noah.tab-suspender.sweep'
+export const SUSPENSION_SWEEP_PERIOD_MIN = 5
+
+/** 一条配置视图里本层要的两个值；`value` 已被仓储判定过类型，这里只做收敛。 */
+export interface SuspensionSettings {
+  readonly idleMinutes: number
+  readonly notify: boolean
+}
+
+/**
+ * 从插件视图的配置段取出休眠所需的两项。
+ *
+ * 插件不在视图里（未安装 / 已卸载）时给「最小阈值 + 不提醒」：阈值取 5 分钟而不是清单的
+ * 默认 30——没有清单可依时宁可保守，也不替用户假定一个更长的等待。
+ */
+export function suspensionSettingsOf(
+  settings: readonly { readonly key: string; readonly value: unknown }[] | undefined,
+): SuspensionSettings {
+  const valueOf = (key: string): unknown => settings?.find((setting) => setting.key === key)?.value
+
+  return {
+    idleMinutes: clampIdleMinutes(valueOf(SUSPENSION_IDLE_SETTING_KEY)),
+    notify: valueOf(SUSPENSION_NOTIFY_SETTING_KEY) === true,
+  }
+}
+
+/**
+ * 该不该发通知：开着「提醒」且这一轮**真的睡下了**标签。
+ *
+ * 只开提醒没睡下不发（否则每 5 分钟一条空提醒），睡下了但提醒关着也不发（用户没要）。
+ * 候选有、但全部失败（如全是特权页）同样不发——那件事对用户没有可行动的含义。
+ */
+export function shouldNotifySweep(result: SweepResult, notifyEnabled: boolean): boolean {
+  return notifyEnabled === true && result.discarded > 0
+}
+
+/** 通知正文的占位符展开：`{count}` 换成实际睡下的数量，其余字符原样保留。 */
+export function renderSuspensionNotice(template: string, count: number): string {
+  return template.replace('{count}', String(count))
+}
 
 /** 把配置里的阈值收敛进合法区间：越界夹紧、非有限值回落最小值。 */
 export function clampIdleMinutes(value: unknown): number {

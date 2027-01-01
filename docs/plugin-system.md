@@ -109,7 +109,7 @@ M5-15 起这条边界放宽了一格：入参可以是**模板**，用 `{<配置
 
 - 不设后台定时器：MV3 的 service worker 会被回收，定时器不可靠；过期判定放在读取侧，`isTrashRestorable(state, pluginId, now)` 同时校验「同一插件」与「未超窗口」，超了就当没有。
 - 窗口长度沿用设置页 `UndoBar` 的 5 秒口径（`UNDO_SECONDS`），不另立一套。
-- 已知窄口径：撤销入口目前只在**设置中心**（左栏项被卸的那一处）；市场详情页的卸载仍是无撤销的直删，与本节「共用同一入口」的初衷有差，等市场侧改造时再对齐。
+- 已知窄口径：~~撤销入口目前只在**设置中心**~~ **已对齐（M7-6）**：市场详情页的卸载也走同一个 `plugin-trash` 与 5 秒窗口，撤销条与设置中心同文案、同有效期；两处共用同一格 trash，本来就是「只留最后一格」的设计，跨页面同时卸载不同插件时后来者覆盖前者，属已知边界。
 
 **M7-5 追加：休眠行为真的接线了（手动版）**。`tab-suspender` 的 `idle-minutes` 从 M5-13 起就声明着，却没有任何宿主行为读它——真休眠要 `discard`，而「多久算闲置」只能靠 `lastAccessed`，Chromium 又只在授了 `tabs` 权限时才填这个字段。于是这一版做了三处决定：
 
@@ -117,7 +117,14 @@ M5-15 起这条边界放宽了一格：入参可以是**模板**，用 `{<配置
 - **判定在 `core/tab-suspender.ts`（纯函数）**：`isSuspendableTab` 的五条排除各对应一句用户能理解的话——正在看的、钉住的、放声音的、已经睡了的、没有可操作 id 的一律不动；此外 `lastAccessed` 缺失（拿不到闲置时长）与特权页（`chrome://` / `chrome-extension://` / `about:` / `devtools://` 等 `discard` 必失败）也跳过。`selectSuspensionCandidates` 保序、重复 id 只留第一条。
 - **执行在 `runtime/tab-suspender.ts`**：`query({})` → 挑候选 → 逐个 `discard`，失败按标签计数（不整批抛）。触发点是右键菜单里那一条命令，清单里 `tab-suspender` 的命令动作从 `toggle-enabled`（「暂停休眠」，对一个休眠器毫无意义）改成 `sweep-idle-tabs`（「立即休眠闲置标签」）；`tabs/sweep` 协议让界面 / 真机也能主动触发一次，`idleMinutes` 显式传入时不写回配置。
 
-**已知边界**：`notify`（「休眠时提醒」）仍无消费方——它要 `notifications` 权限，且真正有意义的时点是「后台周期扫描睡掉一批之后」，属自动版（`alarms` + `notifications`）。手动版的诚实口径是：这一项暂时只是记录，见 `docs/plan-2027-01.md` §5-1。
+**M7-6 追加：提醒自动版 + 市场撤销对齐**。`notify` 也从「声明着但没人读」变成了真消费方，`alarms` 与 `notifications` 两格权限随之上桌：
+- **权限加 `alarms` + `notifications`**（`BASE_PERMISSIONS` 同步扩到六格，`check-artifacts` 也按这个断言）。`alarms` 用于周期唤醒，`notifications` 只在「休眠时提醒」开关打开时才会被调用——默认关，关着一次都不会发。
+- **周期取 5 分钟**（`SUSPENSION_SWEEP_PERIOD_MIN`）：阈值下限本就是 5 分钟，再高的扫频只换来更多 MV3 冷启动；最坏晚 5 分钟睡下、每小时 12 次唤醒而不是 60 次。
+- **一处实现两处触发**：`sweepIdleTabsWithNotice` 是手动菜单与闹钟共用的唯一入口，回带 `{candidates, discarded, failed, notified}`；`tabs/sweep` 协议带上 `notified`，真机据此断言「提醒真的发过」。
+- **闹钟的四条命**：启动、插件装/启/停/卸、`runtime.onStartup`、`runtime.onInstalled` 都重注册一次；停用或卸载立即 `alarms.clear`。MV3 的 service worker 会被回收，闹钟不靠内存态存活，只靠 `syncSuspensionAlarm(enabled)` 的幂等重算。
+- **提醒只在真睡下时才发**：`shouldNotifySweep` 要求开关严格为 `true` 且 `discarded > 0`；候选为零或全部失败都不打扰用户。文案走 `t('suspenderNoticeTitle')` 与 `renderSuspensionNotice(t('suspenderNoticeBody'), count)`，只替换 `{count}`。
+**已知边界**：提醒与自动扫描都只在插件启用时工作（停用即清闹钟），周期是 5 分钟而非实时——`idle-minutes` 落在 5~10 之间时最坏晚 5 分钟才睡；手动菜单始终即时。
+
 
 示例（一个主题插件 + 一个带注入的扩展插件）：
 
@@ -233,7 +240,7 @@ M5-13 把「配什么」做成了母版，M5-14 让「配过什么」看得见�
 
 `batch-size` 从 read-later 迁到 digest，是因为「每次打开几条」原本就没有对应的宿主行为（宿主没有「批量打开」这件事），放在 read-later 上是「声明了却不通」的配置；Digest 才是那条链路上真正会用数字的一方。**判断标准：一个配置项要么有一个宿主已实现的行为在消费它，要么就不该被声明。**
 
-仍未接行为的一对是 tab-suspender 的 `idle-minutes` / `notify`：休眠标签需要 `tabs` 权限（`chrome.tabs.discard`），而我们到目前为止没有新增该权限的计划；它的行为落点会在 M5-7 小组件（「休眠数量」渲染）时重新评估。这条边界写在 §11。
+~~仍未接行为的一对是 tab-suspender 的 `idle-minutes` / `notify`~~ **M7-5 / M7-6 已收口**：`tabs` 一格换来 `lastAccessed`（手动一键整理 + 候选阈值），`alarms` + `notifications` 补上周期扫描与「真的睡下才提醒」。清单里已没有「声明了但没人读」的配置项。
 
 ## 4. 能力面（四类）
 
@@ -242,7 +249,7 @@ M5-13 把「配什么」做成了母版，M5-14 让「配过什么」看得见�
 | 能力 | 声明字段 | 宿主职责 | 生效位置 | 执行状态 |
 | --- | --- | --- | --- | --- |
 | `theme` 主题 | `tokens: Record<string,string>`（只允许 `--noah-*` 前缀） | 把 token 覆盖写到 `document.documentElement.style`（`html[data-plugin-theme="<id>"]` 便于撤销），启用时应用、停用或卸载时逐项移除 | popup / options / market / newtab 四页 | ✅ 已执行（M5-4） |
-| `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings` / `sweep-idle-tabs`（M7-5））+ 双语 `title` | 在 `contextMenus` 里注册一项 `noah:plugin:<id>`，点击后执行**预定义动作**（不是插件代码）；background 启动与安装态变化时重建菜单 | 右键菜单 | ✅ 已执行（M5-4） |
+| `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings` / `sweep-idle-tabs`） | 启用时建右键菜单项，停用时清空；`sweep-idle-tabs` 调 `sweepIdleTabsWithNotice`，睡下且开关开着时发系统通知 |
 | `widget` 小组件 | `widget`（`focus` / `note`）+ 双语 `title` | newtab 用**内置组件**渲染（`MacWidgetPlugin.vue`），不接受插件自带 HTML；插件只选「种类 + 标题」，**内容由宿主按 kind 提供**（`focus` 只读镜像本页专注剩余、`note` 读 `local:noahNotes`） | 新标签页右列（叠加在内置时钟/专注之后） | ✅ 已执行（M5-7，M7-4 收敛为两种） |
 | `inject` 页面注入 | `scripts` / `styles` / `matches` | 启用时 `scripting.registerContentScripts`（脚本必须是包内文件），停用或卸载时 `unregisterContentScripts`；注册前要求 `optional_host_permissions` 已授权，未授权则安装成功但能力挂起并在详情页标「待授权」 | 目标网页 | ✅ 已执行（M5-8，仅 MV3） |
 
@@ -434,16 +441,16 @@ expandApiInput(template, settings): ExpandedApiInput                        // �
 
 | 门 | 目标 | 断言结果 |
 | --- | --- | --- |
-| `inject: 'mv3'`（现在） | chrome-mv3 | `permissions` 恰为 `['storage','contextMenus','bookmarks','tabs','scripting']`；且**
-| `inject: 'mv3'`（现在） | firefox-mv2 | `permissions` 为 `['storage','contextMenus','bookmarks','tabs']`；不含 `scripting`
+| `inject: 'mv3'`（现在） | chrome-mv3 | `permissions` 恰为 `['storage','contextMenus','bookmarks','tabs','alarms','notifications','scripting']`；且 `optional_host_permissions` 恰为 `['<all_urls>']` |
+| `inject: 'mv3'`（现在） | firefox-mv2 | `permissions` 为 `['storage','contextMenus','bookmarks','tabs','alarms','notifications']`；不含 `scripting` 与 `optional_host_permissions` |
 | `inject: false` | 任意 | 同 firefox 那一栏（两条禁令都生效） |
 
 这样开门不需要「改写禁令」，只需改变门的值，断言自动从「禁止」翻成「必须有」，且不允许半开（有 `scripting` 却没有 host 授权等于能注入但无处注入，直接判失败）。已实测：门临时全开时 MV2 目标会立即报 2 项失败（多出 `scripting` 与 `optional_host_permissions`），这就是当初把它做成三态而不是布尔的原因——**Firefox 目标是 MV2，没有 `scripting` API 可用**。当前两端实测输出：
 
 ```
-✓ chrome-mv3  permissions 恰为 [bookmarks, contextMenus, scripting, storage, tabs]
+✓ chrome-mv3  permissions 恰为 [alarms, bookmarks, contextMenus, notifications, scripting, storage, tabs]
 ✓ chrome-mv3  optional_host_permissions 恰为 [<all_urls>]（inject 门已开）
-✓ firefox-mv2 permissions 恰为 [bookmarks, contextMenus, storage, tabs]
+✓ firefox-mv2 permissions 恰为 [alarms, bookmarks, contextMenus, notifications, storage, tabs]
 ✓ firefox-mv2 不含 scripting 权限（inject 门对本目标未开）
 ✓ firefox-mv2 不含 optional_host_permissions（inject 门对本目标未开）
 ```
@@ -462,7 +469,7 @@ expandApiInput(template, settings): ExpandedApiInput                        // �
 
 | 项 | 一期（现况） | 二期（能力执行，M5-4 起） |
 | --- | --- | --- |
-| manifest `permissions` | `storage` / `contextMenus` / `bookmarks`（M7-5 起再加 `tabs`，用于判闲置时长与 `discard`） | **已落地（M5-8）**：MV3 目标追加 `scripting`，MV2 目标不加 |
+| manifest `permissions` | `storage` / `contextMenus` / `bookmarks`（M7-5 起再加 `tabs` 判闲置与 `discard`；M7-6 再加 `alarms` 周期扫描与 `notifications` 休眠提醒） | **已落地**：`BASE_PERMISSIONS` 六格，`check-artifacts` 按目标逐格断言，多一格少一格都失败 |
 | `optional_host_permissions` | 不加 | **已落地（M5-8）**：MV3 目标加 `["<all_urls>"]`，由用户在启用注入型插件时手势授权；未授权则能力挂起 |
 | 远程代码 | 永不：所有资源随包 | 永不 |
 | 恶意清单防护 | `parseRegistry` 拒绝越界 token 前缀、非包内路径、未知 `kind`、权限与 matches 不一致 | 注入脚本仅允许包内路径，注册前按 `matches` 复核 |
@@ -549,7 +556,7 @@ expandApiInput(template, settings): ExpandedApiInput                        // �
 | 手势窗口中插入其它 await 导致授权弹窗被浏览器静默拒绝 | 「点了没反应」，且无任何报错 | `apply()` 里 `requestHostPermission()` 是第一条 await（§8.3 第 1 条）；拒绝后继续安装而不是中断 |
 | 用户从浏览器设置里手动收回 host 授权 | 已撤销但注册仍在跑，出现幽灵注入 | background 监听 `permissions.onRemoved` 重建注册表（§8.3 第 3 条），注销只按 `noah:plugin:` 前缀删自己的项 |
 | MV2（Firefox）没有 `scripting` API | 同一份注入能力在两端行为不同，容易被当成 bug | 门做成三态 `'mv3'`，MV2 侧 manifest 不带 `scripting` 与 optional host；`SUPPORTS_INJECT` 为假时 `injectStateOf` 回 `unsupported`、`buildInjectRegistrations` 返回空。MV2 要做到等价需要「`tabs.executeScript` + 导航期注入」另一套实现，属独立切片，当前明确不做 |
-| 配置值存下来了却不驱动行为 | 用户改了配置以为功能变了，实际只是记了个数 | 本期只承诺「母版 + 通道」：写入、校验、持久化、按状态解锁全部闭环，能力的消费侧（谁读这些值）逐项另开切片并写明。详情段不写「已生效」这类暗示，界面上就是一个可编辑的值；M5-14 起每接一个消费方，同步更新 §3.2 第 3 条。**M5-15 已接上第一条通道**（`consumes[].input` 占位展开，read-later 与 digest 两个消费方，真机断言覆盖「改配置 → 正文变」）；仍未接行为的是 tab-suspender 的 `idle-minutes` / `notify`，因为它们要的是 `tabs` 权限下的休眠动作，本轮明确不做 |
+| 配置值存下来了却不驱动行为 | 用户改了配置以为功能变了，实际只是记了个数 | M5 期只承诺「母版 + 通道」，消费侧逐项另开切片；M7 已把清单里最后两行（`idle-minutes` / `notify`）接成真行为，清单内不再存在「声明了但没人读」的配置 |
 | 声明的配置项没有任何消费方 | 「能改但没用」的配置越积越多，用户改了没反应等于骗人 | 判断标准写进 §3.4：一个配置项要么有一个宿主已实现的行为在消费它，要么就不该被声明。`batch-size` 因此从 read-later 迁到 digest——它原本在 read-later 上就属于「声明了却不通」 |
 | 入参模板把配置展开成不可控的长文案 | 便签被撑大、存储压力 | 展开结果受 `PLUGIN_API_INPUT_LIMIT`（200 字符）截断，且 `text` 自身另有 `maxLength` 上限；`notes.append` 落库再按 `NOTE_TEXT_LIMIT` 收一次 |
 | 「已自定义」被当成「配置生效了」 | 用户看到「已自定义 2 项」以为功能已经按新值跑 | 计数只描述「当前值 ≠ 声明默认值」这件事实，文案不带「生效」字样；设置页 hint 也只用「已自定义」而不是「已应用」 |

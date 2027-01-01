@@ -141,6 +141,9 @@ export const MESSAGE_KEYS = [
   'optionsNotesRestored',
   'optionsPluginUninstallUndo',
   'optionsUndoExpired',
+  'suspenderNoticeTitle',
+  'suspenderNoticeBody',
+  'marketUninstallUndo',
   'newtabSearchPlaceholder',
   'newtabEmpty',
   'newtabEmptyHint',
@@ -206,7 +209,7 @@ const FALLBACK: Record<MessageKey, string> = {
   optionsVersion: '版本',
   optionsPermissions: '权限',
   optionsPermissionsValue:
-    'storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）',
+    'storage：本地保存设置；contextMenus：右键菜单；bookmarks：新标签页读取书签（只读）；tabs：判断标签闲置时长并休眠；alarms：周期整理闲置标签；notifications：休眠时提醒（默认关闭）',
   menuToggle: '启用 Noah',
   menuOpenOptions: '打开设置',
   marketName: 'Noah 市场',
@@ -298,6 +301,9 @@ const FALLBACK: Record<MessageKey, string> = {
   optionsNotesRestored: '已恢复 {count} 条便签',
   optionsPluginUninstallUndo: '已卸载 {name}，5 秒内可撤销',
   optionsUndoExpired: '撤销窗口已过',
+  suspenderNoticeTitle: '闲置标签已休眠',
+  suspenderNoticeBody: '本次休眠了 {count} 个标签',
+  marketUninstallUndo: '已卸载 {name}，5 秒内可撤销',
   newtabSearchPlaceholder: '搜索书签，回车打开',
   newtabEmpty: '还没有可用的书签',
   newtabEmptyHint: '在浏览器书签栏添加站点后，会自动出现在下方 Dock',
@@ -468,6 +474,7 @@ export const copy = {
       inject: t('marketCapabilityInject'),
     },
     permissionHostAll: t('marketPermissionHostAll'),
+    uninstallUndo: t('marketUninstallUndo'),
     slides: [
       { title: t('marketSlideOneTitle'), hint: t('marketSlideOneHint') },
       { title: t('marketSlideTwoTitle'), hint: t('marketSlideTwoHint') },
@@ -493,5 +500,10 @@ export const copy = {
     clockWidget: t('newtabClockWidget'),
     noteCount: t('newtabNoteCount'),
     noteEmpty: t('newtabNoteEmpty'),
+  },
+  /** 系统通知（休眠时提醒，M7-6）：标题与正文都走词条表，正文带 `{count}` 占位。 */
+  notifications: {
+    suspenderTitle: t('suspenderNoticeTitle'),
+    suspenderBody: t('suspenderNoticeBody'),
   },
 } as const

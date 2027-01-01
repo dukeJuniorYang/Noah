@@ -4,11 +4,18 @@ import {
   idleCutoffOf,
   isRestrictedUrl,
   isSuspendableTab,
+  renderSuspensionNotice,
   selectSuspensionCandidates,
+  shouldNotifySweep,
+  suspensionSettingsOf,
   SUSPENSION_IDLE_MAX,
   SUSPENSION_IDLE_MIN,
   SUSPENSION_IDLE_SETTING_KEY,
+  SUSPENSION_NOTIFY_SETTING_KEY,
   SUSPENSION_PLUGIN_ID,
+  SUSPENSION_SWEEP_ALARM,
+  SUSPENSION_SWEEP_PERIOD_MIN,
+  type SweepResult,
   type TabFacts,
 } from '@/core/tab-suspender'
 
@@ -126,5 +133,70 @@ describe('与清单的对应关系', () => {
   it('插件 id 与配置键指向清单里真实存在的那一条', () => {
     expect(SUSPENSION_PLUGIN_ID).toBe('noah.ext.tab-suspender')
     expect(SUSPENSION_IDLE_SETTING_KEY).toBe('idle-minutes')
+    expect(SUSPENSION_NOTIFY_SETTING_KEY).toBe('notify')
+  })
+
+  it('周期扫描的闹钟名与周期是固定常量（后台注册与真机断言同一份）', () => {
+    expect(SUSPENSION_SWEEP_ALARM).toBe('noah.tab-suspender.sweep')
+    expect(SUSPENSION_SWEEP_PERIOD_MIN).toBe(5)
+  })
+})
+
+describe('配置到「阈值 + 提醒」的收敛（M7-6）', () => {
+  it('两项都在时各取各的，阈值照样夹进区间', () => {
+    expect(
+      suspensionSettingsOf([
+        { key: 'idle-minutes', value: 15 },
+        { key: 'notify', value: true },
+      ]),
+    ).toEqual({ idleMinutes: 15, notify: true })
+
+    expect(
+      suspensionSettingsOf([
+        { key: 'idle-minutes', value: 999 },
+        { key: 'notify', value: false },
+      ]),
+    ).toEqual({ idleMinutes: SUSPENSION_IDLE_MAX, notify: false })
+  })
+
+  it('视图缺失 / 空配置 / 类型不对时回落到最小阈值且不提醒', () => {
+    const fallback = { idleMinutes: SUSPENSION_IDLE_MIN, notify: false }
+
+    expect(suspensionSettingsOf(undefined)).toEqual(fallback)
+    expect(suspensionSettingsOf([])).toEqual(fallback)
+    expect(suspensionSettingsOf([{ key: 'notify', value: 'yes' }])).toEqual(fallback)
+  })
+
+  it('提醒只认布尔 true：任何真值猜测（1 / "true"）都不算开着', () => {
+    expect(suspensionSettingsOf([{ key: 'notify', value: 1 }]).notify).toBe(false)
+    expect(suspensionSettingsOf([{ key: 'notify', value: 'true' }]).notify).toBe(false)
+    expect(suspensionSettingsOf([{ key: 'notify', value: true }]).notify).toBe(true)
+  })
+})
+
+describe('该不该发提醒（M7-6）', () => {
+  const slept: SweepResult = { candidates: 3, discarded: 3, failed: 0 }
+  const partial: SweepResult = { candidates: 3, discarded: 2, failed: 1 }
+  const idle: SweepResult = { candidates: 0, discarded: 0, failed: 0 }
+  const allFailed: SweepResult = { candidates: 2, discarded: 0, failed: 2 }
+
+  it('开着提醒且真的睡下了才发，数量按睡下的算', () => {
+    expect(shouldNotifySweep(slept, true)).toBe(true)
+    expect(shouldNotifySweep(partial, true)).toBe(true)
+  })
+
+  it('没睡下（零候选 / 全部失败）不发：这种提醒对用户没有可行动的含义', () => {
+    expect(shouldNotifySweep(idle, true)).toBe(false)
+    expect(shouldNotifySweep(allFailed, true)).toBe(false)
+  })
+
+  it('提醒关着时即使睡下也不发', () => {
+    expect(shouldNotifySweep(slept, false)).toBe(false)
+  })
+
+  it('正文模板只替换 {count}，其余字符（含别的占位写法）原样保留', () => {
+    expect(renderSuspensionNotice('本次休眠了 {count} 个标签', 3)).toBe('本次休眠了 3 个标签')
+    expect(renderSuspensionNotice('Put {count} tab(s) to sleep', 1)).toBe('Put 1 tab(s) to sleep')
+    expect(renderSuspensionNotice('没有占位符', 5)).toBe('没有占位符')
   })
 })

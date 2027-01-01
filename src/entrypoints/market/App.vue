@@ -41,6 +41,9 @@ const {
   localizedText,
   capabilityLabel,
   injectState,
+  undoPlugin,
+  undoUninstall,
+  closeUndo,
 } = usePlugins()
 
 onMounted(async () => {
@@ -70,6 +73,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  // 撤销入口的计时器跟着页面走：关掉详情或离开市场都不该留一个指向已消失插件的按钮。
+  closeUndo()
 })
 
 /** 应用图标：顶栏左侧 20px 品牌标，与 popup 一致直接用打包后的扩展图标。 */
@@ -247,6 +252,17 @@ function resetPluginSettings(): void {
 
   void resetSettings(view)
 }
+
+/** 关闭详情时顺手收掉撤销入口：按钮指向的那一条已经不在面板里，留着只会误导。 */
+function closeDetail(): void {
+  closeUndo()
+  close()
+}
+
+/** 撤销提示的文案：模板与设置中心同一条（`{name}` 展开），入口只在窗口内出现。 */
+const undoText = computed(() =>
+  undoPlugin.value ? copy.market.uninstallUndo.replace('{name}', undoPlugin.value.name) : '',
+)
 </script>
 
 <template>
@@ -433,7 +449,7 @@ function resetPluginSettings(): void {
       aria-modal="true"
       :aria-label="selected.name"
     >
-      <div class="market__detail-scrim" @click="close" />
+      <div class="market__detail-scrim" @click="closeDetail" />
 
       <article class="market__detail-panel" :data-plugin-id="selected.id">
         <header class="market__detail-head">
@@ -454,7 +470,7 @@ function resetPluginSettings(): void {
               {{ versionOf(selected) }} · {{ installedVersionOf(selected) }}
             </p>
           </div>
-          <button class="market__detail-close" type="button" @click="close">✕</button>
+          <button class="market__detail-close" type="button" @click="closeDetail">✕</button>
         </header>
 
         <p class="market__detail-summary">{{ summaryOf(selected) }}</p>
@@ -603,6 +619,18 @@ function resetPluginSettings(): void {
         </section>
 
         <footer class="market__detail-actions">
+          <!-- 卸载撤销（M7-3 / M7-6）：与设置中心共用同一后台时间窗，5 秒后入口自己消失 -->
+          <p v-if="undoPlugin" class="market__detail-undo" data-market-undo="1">
+            <span class="market__detail-undo-text" data-market-undo-text>{{ undoText }}</span>
+            <button
+              class="market__detail-undo-action"
+              type="button"
+              data-market-undo-action="1"
+              @click="undoUninstall"
+            >
+              {{ copy.popup.undo }}
+            </button>
+          </p>
           <button
             class="market__detail-action"
             type="button"

@@ -18,8 +18,10 @@ import {
   clampIdleMinutes,
   SUSPENSION_IDLE_SETTING_KEY,
   SUSPENSION_PLUGIN_ID,
+  SUSPENSION_SWEEP_ALARM,
+  suspensionSettingsOf,
 } from '@/core/tab-suspender'
-import { sweepIdleTabs } from '@/runtime/tab-suspender'
+import { sweepIdleTabsWithNotice, syncSuspensionAlarm } from '@/runtime/tab-suspender'
 
 /**
  * 构建目标指纹（N-15）：WXT 在构建期注入 `import.meta.env.BROWSER` / `MANIFEST_VERSION`，
@@ -50,7 +52,50 @@ export default defineBackground(() => {
 
     await installContextMenus(settings, plugins)
     await syncPluginInjections(await plugins.list())
+    await syncSuspensionSweep()
   })()
+
+  /**
+   * 周期扫描的开关（M7-6）：闹钟只在 tab-suspender 启用时存在。
+   *
+   * 注册点有三处（启动、插件装启停卸、浏览器启动），因为 MV3 的 service worker 会被回收、
+   * 浏览器重启还会清掉闹钟——只注册一次等于下次重启后自动版悄悄失效。
+   */
+  async function syncSuspensionSweep(): Promise<void> {
+    const views = await plugins.list()
+    const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
+
+    await syncSuspensionAlarm(suspender?.state === 'enabled')
+  }
+
+  /**
+   * 闹钟到点后的自动整理：插件此刻仍是启用态才动手（闹钟可能比停用晚一步）。
+   * 阈值与「要不要提醒」都从配置读，与手动触发走同一条 `sweepIdleTabsWithNotice`。
+   */
+  async function runSuspensionSweep(): Promise<void> {
+    const views = await plugins.list()
+    const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
+
+    if (suspender?.state !== 'enabled') {
+      return
+    }
+
+    await sweepIdleTabsWithNotice(suspensionSettingsOf(suspender.settings))
+  }
+
+  browser.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name === SUSPENSION_SWEEP_ALARM) {
+      void runSuspensionSweep()
+    }
+  })
+
+  // 浏览器启动与扩展装/更时重注册：把「闹钟被重启清掉」这件事兜住。
+  browser.runtime.onStartup?.addListener(() => {
+    void syncSuspensionSweep()
+  })
+  browser.runtime.onInstalled?.addListener(() => {
+    void syncSuspensionSweep()
+  })
 
   registerContextMenuHandlers(settings, plugins)
 
@@ -64,6 +109,8 @@ export default defineBackground(() => {
   pluginItem.watch(() => {
     void installContextMenus(settings, plugins)
     void plugins.list().then((views) => syncPluginInjections(views))
+    // 启用 / 停用 / 卸载同步决定闹钟在不在——自动休眠不该在插件停用后继续跑。
+    void syncSuspensionSweep()
   })
 
   // 授权 / 撤销发生在市场页的手势里，但注册表在 background：监听权限变化后重建，
@@ -165,16 +212,20 @@ export default defineBackground(() => {
       case 'notes/restore':
         return okResponse(await notes.restore(normalizeNotes(message.records)))
 
-      // 整理闲置标签（M7-5）：阈值缺省时读 tab-suspender 自己的 `idle-minutes`，
-      // 有值时只用这一次（真机 / 单测钉时间用，不写回配置）。
+      // 整理闲置标签（M7-5 / M7-6）：阈值缺省时读 tab-suspender 自己的 `idle-minutes`，
+      // 有值时只用这一次（真机 / 单测钉时间用，不写回配置）；「要不要提醒」始终按配置走，
+      // 回带 `notified` 让调用方知道这一轮是否发了通知。
       case 'tabs/sweep': {
         const views = await plugins.list()
         const suspender = views.find((item) => item.id === SUSPENSION_PLUGIN_ID)
         const configured = suspender?.settings.find(
           (setting) => setting.key === SUSPENSION_IDLE_SETTING_KEY,
         )?.value
-        const idleMinutes = message.idleMinutes ?? clampIdleMinutes(configured)
-        const result = await sweepIdleTabs(idleMinutes)
+        const settings = suspensionSettingsOf(suspender?.settings)
+        const result = await sweepIdleTabsWithNotice({
+          ...settings,
+          idleMinutes: message.idleMinutes ?? clampIdleMinutes(configured),
+        })
 
         return okResponse(result)
       }

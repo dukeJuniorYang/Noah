@@ -524,6 +524,40 @@ const READ_TABS = `(async () => {
     url: tab.url ?? null,
   }))
 })()`
+
+/**
+ * 周期扫描的闹钟（M7-6）：`alarms` 从前只是清单里的一句声明，这一版才真的有消费方。
+ * 扩展页面能直接读 `chrome.alarms`，因此不需要新增协议——断言看的就是浏览器里真实存在的那一格。
+ */
+const READ_ALARMS = `(async () => {
+  const alarms = await chrome.alarms.getAll()
+  return alarms.map((alarm) => ({ name: alarm.name, period: alarm.periodInMinutes ?? null }))
+})()`
+
+/** 「休眠时提醒」的可观测面：扩展自己创建过的通知 id（桌面通知是否弹出不在这里断言）。 */
+const READ_NOTIFICATIONS = `(async () => Object.keys(await chrome.notifications.getAll()))()`
+
+/** 市场详情里的卸载撤销入口（M7-6）：入口在不在、文案是否按模板展开、撤销后的插件态。 */
+const READ_MARKET_UNDO = `(() => {
+  const notice = document.querySelector('[data-market-undo]')
+  const state = document.querySelector('.market__detail-setting-state')
+  return {
+    present: Boolean(notice),
+    text: notice?.querySelector('[data-market-undo-text]')?.textContent?.trim() ?? null,
+    label: notice?.querySelector('[data-market-undo-action]')?.textContent?.trim() ?? null,
+    action: document.querySelector('.market__detail-action')?.getAttribute('data-action') ?? null,
+    pluginState: state?.getAttribute('data-setting-state') ?? null,
+    customized: state?.getAttribute('data-setting-customized') ?? null,
+    idle: document.querySelector('[data-setting-input="idle-minutes"]')?.value ?? null,
+  }
+})()`
+
+const CLICK_MARKET_UNDO = `(() => {
+  const el = document.querySelector('[data-market-undo-action]')
+  if (!el) return false
+  el.click()
+  return true
+})()`
 /** 插件间 API 的服务端点调用：只给消费方 id 与 API 名，入参由清单里的 `consumes.input` 决定。 */
 const CALL_PLUGIN_API = (consumerId, api) =>
   `(async () => await chrome.runtime.sendMessage({ type: 'plugins/api', consumerId: ${JSON.stringify(consumerId)}, api: ${JSON.stringify(api)} }))()`
@@ -2772,6 +2806,15 @@ async function main() {
     const tabsAfterSweep = await run(optionsPage.sessionId, READ_TABS)
     const activeAfterSweep = tabsAfterSweep.find((tab) => tab.active)
     const sleptTabs = tabsAfterSweep.filter((tab) => tab.discarded === true)
+    /**
+     * 「普通网页标签」按协议判，**不比对具体 url 也不比对 tab id**：实测 `discard` 之后
+     * 浏览器可能把这一格的 `url` 清成空串，甚至换一个新的 tab id（同一轮里 704 → 705），
+     * 拿它认人必然时红时绿。这里只断言「候选恰好 1 个、睡下恰好 1 个、其余不动」——
+     * 候选集已由判定层保证只含普通网页标签，等价且稳定。
+     */
+    const isNormalPage = (tab) =>
+      /^(https?|data):/.test(String(tab.url ?? '')) || String(tab.url ?? '') === ''
+    const probeIds = tabsBeforeSweep.filter(isNormalPage).map((tab) => tab.id)
 
     record(
       '休眠：阈值放到 0 后只睡普通网页标签，活动与特权页不动',
@@ -2779,15 +2822,125 @@ async function main() {
         sweepNow.data.candidates === 1 &&
         sweepNow.data.discarded === 1 &&
         sweepNow.data.failed === 0 &&
+        probeIds.length === 1 &&
         sleptTabs.length === 1 &&
-        String(sleptTabs[0]?.url ?? '').startsWith('data:') &&
         activeAfterSweep?.discarded === false &&
         tabsAfterSweep
-          .filter((tab) => typeof tab.url === 'string' && !/^(https?|data):/.test(tab.url))
+          .filter((tab) => !isNormalPage(tab))
           .every((tab) => tab.discarded === false) &&
         suspendProbe !== undefined,
-      `sweep=${JSON.stringify(sweepNow)} tabs=${JSON.stringify(tabsAfterSweep)}`,
+      `sweep=${JSON.stringify(sweepNow)} probes=${JSON.stringify(probeIds)} tabs=${JSON.stringify(tabsAfterSweep)}`,
     )
+
+    // 提醒自动版与市场撤销（M7-6）：`notify` / `alarms` 从前只是清单里的两行字，这一版都有
+    // 真实消费方。顺序按「装 + 启用 → 闹钟在 → 提醒真的发 → 停用即清闹钟 → 卸载可撤销」走，
+    // 每一步都用浏览器自己的 API 观测（`chrome.alarms` / `chrome.notifications`），不靠界面文案猜。
+    const SUSPENSION_ID = 'noah.ext.tab-suspender'
+    const SUSPENSION_ALARM = 'noah.tab-suspender.sweep'
+    const SUSPENSION_PERIOD_MIN = 5
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'install'))
+    await sleep(600)
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+
+    const alarmsEnabled = await run(marketPage.sessionId, READ_ALARMS)
+
+    record(
+      '休眠：启用插件后注册 5 分钟周期扫描的闹钟',
+      alarmsEnabled.length === 1 &&
+        alarmsEnabled[0].name === SUSPENSION_ALARM &&
+        alarmsEnabled[0].period === SUSPENSION_PERIOD_MIN,
+      `alarms=${JSON.stringify(alarmsEnabled)}`,
+    )
+
+    // 配置改两处：阈值 15（给撤销断言一个「非默认值」）与提醒开；都在市场详情里改，走真实控件。
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(SUSPENSION_ID))
+    await sleep(300)
+    await run(marketPage.sessionId, SET_SETTING('idle-minutes', 15))
+    await sleep(400)
+    await run(marketPage.sessionId, SET_SETTING('notify', true))
+    await sleep(400)
+
+    const notifyProbe = await client.send('Target.createTarget', {
+      url: 'data:text/html,<title>noah-notify-probe</title>',
+    })
+    await client.send('Target.activateTarget', { targetId: optionsPage.targetId })
+    await sleep(500)
+
+    const notifiedSweep = await run(optionsPage.sessionId, SWEEP_TABS(0))
+    await sleep(700)
+    const notifications = await run(optionsPage.sessionId, READ_NOTIFICATIONS)
+
+    record(
+      '休眠：开着「休眠时提醒」且真的睡下标签时发一条通知',
+      notifiedSweep?.ok === true &&
+        notifiedSweep.data.discarded === 1 &&
+        notifiedSweep.data.notified === true &&
+        notifications.length === 1 &&
+        notifyProbe !== undefined,
+      `sweep=${JSON.stringify(notifiedSweep)} notifications=${JSON.stringify(notifications)}`,
+    )
+
+    // 关掉提醒再停用：先把「提醒」这一格放回默认，后续撤销断言里 `customized` 才只剩阈值那一项；
+    // 顺带验「停用即清闹钟」。
+    await run(marketPage.sessionId, SET_SETTING('notify', false))
+    await sleep(400)
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
+    await sleep(200)
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'disable'))
+    await sleep(700)
+    const alarmsDisabled = await run(marketPage.sessionId, READ_ALARMS)
+
+    record(
+      '休眠：停用插件后周期闹钟被清掉（自动版不会在停用后继续跑）',
+      alarmsDisabled.length === 0,
+      `alarms=${JSON.stringify(alarmsDisabled)}`,
+    )
+
+    await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'enable'))
+    await sleep(600)
+
+    // 卸载撤销：同一 5 秒窗口，卸载后市场详情里立刻给出入口，撤销要把「记录 + 配置」一起还回。
+    // 阈值 15 是刚改的非默认值，撤销回来若配置丢了这里就会读回 30。
+    await run(marketPage.sessionId, `(() => { location.reload(); return true })()`)
+    await waitForReady(client, marketPage.sessionId, 'market.html')
+    await run(marketPage.sessionId, OPEN_DETAIL_BY_ID(SUSPENSION_ID))
+    await sleep(300)
+
+    const beforeUninstall = await run(marketPage.sessionId, READ_MARKET_UNDO)
+    await run(marketPage.sessionId, CLICK_UNINSTALL)
+    await sleep(500)
+    const afterSuspendedUninstall = await run(marketPage.sessionId, READ_MARKET_UNDO)
+    const suspensionName = manifestOf(SUSPENSION_ID)?.name ?? ''
+
+    record(
+      'market 卸载后出现 5 秒撤销入口，文案按模板展开',
+      beforeUninstall.customized === '1' &&
+        beforeUninstall.idle === '15' &&
+        afterSuspendedUninstall.present === true &&
+        afterSuspendedUninstall.action === 'install' &&
+        afterSuspendedUninstall.text ===
+          textOf(text, 'marketUninstallUndo').replace('{name}', suspensionName) &&
+        afterSuspendedUninstall.label === textOf(text, 'actionUndo'),
+      `before=${JSON.stringify(beforeUninstall)} after=${JSON.stringify(afterSuspendedUninstall)}`,
+    )
+
+    await run(marketPage.sessionId, CLICK_MARKET_UNDO)
+    await sleep(800)
+    const afterUndo = await run(marketPage.sessionId, READ_MARKET_UNDO)
+
+    record(
+      'market 撤销卸载：插件回启用态，改过的配置一起回来',
+      afterUndo.present === false &&
+        afterUndo.action === 'disable' &&
+        afterUndo.pluginState === 'enabled' &&
+        afterUndo.customized === '1' &&
+        afterUndo.idle === '15',
+      `afterUndo=${JSON.stringify(afterUndo)}`,
+    )
+
+    await run(marketPage.sessionId, CLOSE_DETAIL_SAFE)
 
     const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))
     console.log(`存储恢复：${restoreResult}`)
