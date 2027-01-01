@@ -82,6 +82,33 @@ const inputOf = (pluginId, api, overrides = {}) => {
   return text.length === 0 ? null : text
 }
 const permissionsOf = (pluginId) => manifestOf(pluginId)?.permissions ?? []
+/**
+ * 面板摘要 = 清单 `summary[locale]` + 一条「{count} 位用户」（M6-1 起设置中心也显示用户数）。
+ *
+ * 用户数用 `toLocaleString('en-US')` 固定千分位：zh_CN 与 en 的分组规则一致，
+ * 写成 en-US 是为了不受跑脚本这台机器的默认 locale 影响。
+ */
+const summaryOf = (pluginId, locale, text) => {
+  const plugin = manifestOf(pluginId)
+  if (!plugin) return null
+  const summary = locale === 'en' ? plugin.summary?.en : plugin.summary?.zh
+  const users = textOf(text, 'marketCardUsers').replace(
+    '{count}',
+    Number(plugin.users ?? 0).toLocaleString('en-US'),
+  )
+  return `${summary} ${users}`
+}
+/** 面板权限文案：无声明 → 「不需要额外权限」；有声明 → 逐条映射（host:* 归成一句）后以 ` · ` 连接。 */
+const permissionTextOf = (pluginId, text) => {
+  const permissions = permissionsOf(pluginId)
+  return permissions.length > 0
+    ? permissions
+        .map((permission) =>
+          permission.startsWith('host:') ? textOf(text, 'marketPermissionHostAll') : permission,
+        )
+        .join(' · ')
+    : textOf(text, 'optionsPluginNoPermissions')
+}
 /** 菜单 id 的拼法：`noah:plugin:<id>` 与 `noah:plugin:<消费方>:api:<api>`。 */
 const menuIdOf = (pluginId) => `noah:plugin:${pluginId}`
 const apiMenuIdOf = (consumerId, api) => `${menuIdOf(consumerId)}:api:${api}`
@@ -2118,6 +2145,8 @@ async function main() {
     const hubBatchSpec = (manifestOf('noah.ext.digest')?.settings ?? [])[0]
     const hubBatchProbe = hubBatchSpec ? probeValueOf(hubBatchSpec) : null
     const digestManifest = manifestOf('noah.ext.digest')
+    /** 面板标题与停用提示里的插件名都来自清单 `name`——改名不该让断言变红（M6-1 变异 `plugin-name`）。 */
+    const digestName = digestManifest?.name ?? ''
     await run(hubPage.sessionId, CLICK_NAV('noah.ext.digest'))
     await sleep(300)
     // ⑦ 刚刚把 batch-size 改成了探针值，先恢复默认，让「改动 → 计数」这段从 0 起算。
@@ -2127,12 +2156,13 @@ async function main() {
 
     // 信息面：状态 / 版本 / 权限 / API / 注入行（非注入型不该有）/ 摘要；
     // 动作面：主按钮=停用、卸载与市场入口都在，无新版时不给更新按钮、非注入型不给授权按钮。
+    // 摘要与权限文案从清单派生（M6-1）：改用户数或权限声明，这里的期望自己会跟着变。
     record(
       '设置中心：插件面板给出状态、版本、权限、API 与整组动作（无新版时不出现更新按钮）',
       digestHub.pluginId === 'noah.ext.digest' &&
         digestHub.panel.state === 'enabled' &&
         digestHub.panel.version === digestManifest?.version &&
-        digestHub.panel.permissions === textOf(text, 'optionsPluginNoPermissions') &&
+        digestHub.panel.permissions === permissionTextOf('noah.ext.digest', text) &&
         digestHub.panel.consumes === (digestManifest?.consumes ?? []).length &&
         digestHub.panel.apiBroken === 0 &&
         digestHub.panel.inject === null &&
@@ -2144,9 +2174,8 @@ async function main() {
         digestHub.panel.market === true &&
         digestHub.panel.grant === false &&
         digestHub.panel.locked === false &&
-        typeof digestHub.panel.summary === 'string' &&
-        digestHub.panel.summary.length > 0,
-      `panel=${JSON.stringify(digestHub.panel)}`,
+        digestHub.panel.summary === summaryOf('noah.ext.digest', locale, text),
+      `panel=${JSON.stringify(digestHub.panel)} summaryExpect=${JSON.stringify(summaryOf('noah.ext.digest', locale, text))} permissionsExpect=${JSON.stringify(permissionTextOf('noah.ext.digest', text))}`,
     )
 
     await run(hubPage.sessionId, SET_SETTING(hubBatchSpec?.key ?? '', hubBatchProbe))
@@ -2163,7 +2192,7 @@ async function main() {
     record(
       '设置中心：插件面板复用同一份配置母版，改值后「已自定义」随之变化',
       digestHub.pluginId === 'noah.ext.digest' &&
-        digestHub.title === 'Digest' &&
+        digestHub.title === digestName &&
         digestHub.hash === '#plugin=noah.ext.digest' &&
         digestHub.settingRows === (manifestOf('noah.ext.digest')?.settings ?? []).length &&
         digestHub.customized === '0' &&
@@ -2192,8 +2221,8 @@ async function main() {
         afterDisableHub.panel.primary === 'enable' &&
         afterDisableHub.panel.uninstall === true &&
         afterDisableHub.hash === '#plugin=noah.ext.digest' &&
-        typeof afterDisableHub.notice === 'string' &&
-        afterDisableHub.notice.includes('Digest'),
+        afterDisableHub.notice ===
+          textOf(text, 'optionsPluginDisabledNotice').replace('{name}', digestName),
       `plugins=${JSON.stringify(afterDisableHub.items.filter((item) => item.kind === 'plugin').map((item) => item.id))} badge=${JSON.stringify(disabledDigestNav?.badge)} state=${JSON.stringify(afterDisableHub.panel.state)} locked=${afterDisableHub.panel.locked} primary=${JSON.stringify(afterDisableHub.panel.primary)} notice=${JSON.stringify(afterDisableHub.notice)} hash=${JSON.stringify(afterDisableHub.hash)}`,
     )
 
@@ -2251,7 +2280,7 @@ async function main() {
       readerHub.pluginId === 'noah.ext.reader-pro' &&
         readerHub.items.find((item) => item.id === 'noah.ext.reader-pro')?.badge === 'pending' &&
         readerHub.panel.inject === 'pending' &&
-        readerHub.panel.permissions === textOf(text, 'marketPermissionHostAll') &&
+        readerHub.panel.permissions === permissionTextOf('noah.ext.reader-pro', text) &&
         readerHub.panel.grant === true &&
         readerHub.panel.primary === 'disable' &&
         readerHub.panel.uninstall === true &&
