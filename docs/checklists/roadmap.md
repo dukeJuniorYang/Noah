@@ -14,7 +14,7 @@
 | M4 | 业务能力 | 首个业务面 | 由 M5 承接（插件体系即首个业务面）；独立业务切片仍待定 |
 | M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
 | M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
-| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 进行中（M7-0 / M7-1 / M7-2 / M7-3 / M7-4 完成，仅 M7-5 待办且需先拍 `tabs` 权限，编排见 `docs/plan-2027-01.md`） |
+| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线 | 完成（M7-0 / M7-1 / M7-2 / M7-3 / M7-4 / M7-5 全部交付，`notify` 留给自动版，见 `docs/plan-2027-01.md` §5-1） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
@@ -71,6 +71,7 @@
 | M7-4 | 小组件守卫 + `widget: clock` 定案（选方案 A：删死分支） | `docs/plan-2027-01.md` §3.2 G2 / C3 / C4 | `WIDGET_KINDS` 收敛为 `focus` / `note`（清单写 `clock` 解析期即拒）；真机插件小组件段 4 → 6 项、总数 82 → 84；变异 8 → 10 条（`widget-title` / `widget-order`）；单测 253、包体 316.07 / 315.62 kB（−0.23 / −0.22） | 完成 |
 | M7-2 | 便签管理面：让 `notes.append` 的落点可见、可删、可救 | `docs/plan-2027-01.md` §3.2 G3 | `core/notes.ts` 加 `removeNote` / `clearNotes` / `mergeNotes`；协议 `notes/list|remove|clear|restore`；设置中心新增「便签」分区（逐条删 + 清空，各带 5 秒撤销）；单测 +19（272）、词条 147、真机 +4（90） | 完成 |
 | M7-3 | 卸载撤销：`local:noahPluginsTrash` + 5 秒窗口 | `docs/plan-2027-01.md` §4.2 | `core/plugin-trash.ts` + `plugins/undo{id}`；撤销把记录与配置一起写回、非 uninstall 动作让 trash 失效、过期在读取侧判；真机 +3（净 +2，90） | 完成 |
+| M7-5 | 休眠行为接线（手动版）：`idle-minutes` 真的驱动一次整理 | `docs/plan-2027-01.md` §5-1 | 新增 `core/tab-suspender.ts` + `runtime/tab-suspender.ts`，`tabs/sweep` 协议，manifest 加 `tabs`；菜单动作 `toggle-enabled` → `sweep-idle-tabs`；单测 +11（283）、真机 +2（92）、包体 329.51 / 329.06 kB（上限 330 → 336、增长 96 → 100） | 完成 |
 
 ## 4. 暂缓边界
 
@@ -99,6 +100,7 @@
 | 2027-01-01 | 设置中心与插件管理面（M6-0 / M6-1） | 两栏设置中心（hash 深链 / 键盘循环）+ 完整插件管理面（四态徽章 / 动作条 / 补授权 / 停用保留）；`docs/ui-spec.md` v2.8 |
 | 2027-01-01 | 方案 v2、观测补强与小组件收敛（M7-0 / M7-1 / M7-4） | 新增 `docs/plan-2027-01.md`（剩余功能清单 + M7/M8 编排）；修六处文档债；新增右键菜单结构单测与 `EXTENSION_BLOCKED` 错误码；包体与 zip 数值不变 |
 | 2027-01-01 | 便签管理面与卸载撤销（M7-2 / M7-3） | 设置中心新增「便签」分区（逐条删 / 清空 / 5 秒撤销），协议补 `notes/list|remove|clear|restore`；卸载落 `local:noahPluginsTrash` 并给 5 秒撤销；单测 272、真机 90（zh/en）、词条 147、包体 327.86 / 327.41 kB、`TOTAL_GROWTH_LIMIT_KB` 86 → 96 |
+| 2027-01-01 | 休眠行为接线（M7-5，手动版） | manifest 加 `tabs`（只为 `lastAccessed` 与 `discard`）；新增 `core/tab-suspender.ts` / `runtime/tab-suspender.ts` / `tabs/sweep` 协议；菜单动作改 `sweep-idle-tabs`；单测 283、真机 92（zh/en）、包体 329.51 / 329.06 kB、增长 95.91 / 95.46 kB（上限 336 / 100）；`notify` 仍留自动版 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。

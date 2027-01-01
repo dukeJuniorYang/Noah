@@ -505,6 +505,25 @@ const READ_PLUGIN_COMMANDS = `(async () => await chrome.runtime.sendMessage({ ty
 
 const READ_PLUGIN_VIEWS = `(async () => await chrome.runtime.sendMessage({ type: 'plugins/get' }))()`
 
+/**
+ * 手动整理闲置标签（M7-5）：阈值显式传入，宿主不写回配置——真机需要把「多久算闲置」
+ * 钉在 0 与 60 两个极端上，配置里那份默认值留给用户。
+ */
+const SWEEP_TABS = (idleMinutes) =>
+  `(async () => await chrome.runtime.sendMessage({ type: 'tabs/sweep', idleMinutes: ${idleMinutes} }))()`
+
+/** 读全部标签的四件事：判定只看 id / active / pinned / discarded，不需要 `tabs` 权限。 */
+const READ_TABS = `(async () => {
+  const tabs = await chrome.tabs.query({})
+  return tabs.map((tab) => ({
+    id: tab.id ?? null,
+    active: Boolean(tab.active),
+    pinned: Boolean(tab.pinned),
+    discarded: Boolean(tab.discarded),
+    lastAccessed: tab.lastAccessed ?? null,
+    url: tab.url ?? null,
+  }))
+})()`
 /** 插件间 API 的服务端点调用：只给消费方 id 与 API 名，入参由清单里的 `consumes.input` 决定。 */
 const CALL_PLUGIN_API = (consumerId, api) =>
   `(async () => await chrome.runtime.sendMessage({ type: 'plugins/api', consumerId: ${JSON.stringify(consumerId)}, api: ${JSON.stringify(api)} }))()`
@@ -2722,6 +2741,52 @@ async function main() {
     await run(
       newtabPage.sessionId,
       `document.querySelector('.newtab__launchpad-close')?.click() ?? true`,
+    )
+
+    // 休眠（M7-5）：`idle-minutes` 从这一版起真的驱动行为——手动整理只动「确实闲置够久」的后台标签。
+    // 两条阈值分开跑：先 60 分钟（一个刚打开的标签都不合格，纯零误伤），再放到 0（后台标签该睡）。
+    //
+    // 为什么要专门开一枚探针标签：本脚本自带的所有标签都是 `about:blank` / `chrome-extension://`，
+    // 而这两类协议 `discard` 必失败、已被判定层挡掉；不补一枚普通网页标签，这条断言永远测不到副作用。
+    const suspendProbe = await client.send('Target.createTarget', {
+      url: 'data:text/html,<title>noah-suspend-probe</title>',
+    })
+    await client.send('Target.activateTarget', { targetId: optionsPage.targetId })
+    await sleep(500)
+
+    const sweepIdle = await run(optionsPage.sessionId, SWEEP_TABS(60))
+    const tabsBeforeSweep = await run(optionsPage.sessionId, READ_TABS)
+
+    record(
+      '休眠：阈值 60 分钟时候选为 0，不会误伤刚打开的标签',
+      sweepIdle?.ok === true &&
+        sweepIdle.data.candidates === 0 &&
+        sweepIdle.data.discarded === 0 &&
+        tabsBeforeSweep.some((tab) => tab.active) &&
+        tabsBeforeSweep.every((tab) => tab.discarded === false),
+      `sweep=${JSON.stringify(sweepIdle)} tabs=${JSON.stringify(tabsBeforeSweep)}`,
+    )
+
+    const sweepNow = await run(optionsPage.sessionId, SWEEP_TABS(0))
+    await sleep(700)
+    const tabsAfterSweep = await run(optionsPage.sessionId, READ_TABS)
+    const activeAfterSweep = tabsAfterSweep.find((tab) => tab.active)
+    const sleptTabs = tabsAfterSweep.filter((tab) => tab.discarded === true)
+
+    record(
+      '休眠：阈值放到 0 后只睡普通网页标签，活动与特权页不动',
+      sweepNow?.ok === true &&
+        sweepNow.data.candidates === 1 &&
+        sweepNow.data.discarded === 1 &&
+        sweepNow.data.failed === 0 &&
+        sleptTabs.length === 1 &&
+        String(sleptTabs[0]?.url ?? '').startsWith('data:') &&
+        activeAfterSweep?.discarded === false &&
+        tabsAfterSweep
+          .filter((tab) => typeof tab.url === 'string' && !/^(https?|data):/.test(tab.url))
+          .every((tab) => tab.discarded === false) &&
+        suspendProbe !== undefined,
+      `sweep=${JSON.stringify(sweepNow)} tabs=${JSON.stringify(tabsAfterSweep)}`,
     )
 
     const restoreResult = await run(optionsPage.sessionId, RESTORE(snapshot))

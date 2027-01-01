@@ -34,6 +34,7 @@ export const COMMAND_ACTIONS = [
   'open-market',
   'toggle-enabled',
   'reset-settings',
+  'sweep-idle-tabs',
 ] as const
 export type CommandAction = (typeof COMMAND_ACTIONS)[number]
 
