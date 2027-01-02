@@ -231,13 +231,15 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | Listed Version | `0.1.2` |
 | Last Updated | Jan. 2, 2027 |
 | Default Locale | **中文 (简体)**（`zh-cn`） |
-| Summary / Description 所在 locale | `zh-cn` 这一套——**但里面挂的是英文文案** |
-| `en-US` 一套 | 空 |
+| `zh-cn` 一套 | Summary = 英文 99 字符句、Description = 英文全文 **2123** 字符（2027-01-02 表单级别实测） |
+| `en-US` 一套 | Name `Noah`、Summary = **另一版**英文 93 字符、Description **未创建**（表单里没有 `description_en-us` 字段） |
 | Images | 只有 AMO 默认图标占位（自定义 icon 未上传）、Screenshots **0 张** |
 
 **2027-01-02 二次复核（新一轮 DevHub 读取，结论未变）**：Status 仍是 `Awaiting Review`、Listed Version `0.1.2`、Last Updated `Jan. 2, 2027`；`zh-cn` 这一套的 Summary 仍是那句英文 `Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`、Description 仍是英文全文；Add-on icon 一格为空、Screenshots 仍 0 张。**审核没有翻转，`en-US` 也没有凭空出现**——这两个绝对值不靠猜，每次复核都按这张表逐格读。
 
-所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填，且顺序有讲究**：现在英文访客能看懂，是因为默认 locale 里放的本来就是英文；如果只把 `zh-cn` 换成中文而不管 `en-US`，英文访客会立刻看到中文。**先落 `en-US`，再改 `zh-cn`**，中间不留这个窗口。
+**2027-01-02 表单级复核（改口径的一条）**：前两次读的是 Overview 摘要页，看到的是「`en-US` 空」。直接读 `edit_describe/edit` 这个**真正的表单**后发现两处要更正——① `en-US` 不是空：`name_en-us` = `Noah`、`summary_en-us` = **93 字符的旧稿**（`Tab guard, desktop-style new tab, notes, focus timer and a plugin market — all stored locally`，没有 `plus`、结尾无句号），只是缺 Description；② `zh-cn` 的 Description 是 **2123** 字符，与仓库第二节的 2139 差 16，属提交时的手改版本。**结论：线上文案与仓库文案并不逐字相同，补这一轮时两套都按仓库原文整段重贴，把漂移一并抹掉。**
+
+所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填**。原来那句「先落 `en-US` 再改 `zh-cn`、不留中间窗口」是**基于「两个 locale 分两次保存」的假设**——表单级实测推翻了这个假设：`edit_describe/edit` 是**一个表单里同时渲染 `_en-us` / `_zh-cn` / `_init` 三组字段**，只有一个 `Save Changes`，一次提交同时写两套，不存在「英文访客先看到中文」的中间态。顺序因此不再是正确性问题，只是操作习惯问题。
 
 > 审核期间改 listing 这一点：本文件早前写过「会打回队列」，那只是按保守假设定的口径，未经实测；版号审核与产品页文案在 AMO 上是两件事。仍按已定案执行——**等审核结果出来再动**，不拿排队时间去赌。
 
@@ -251,6 +253,8 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | Categories | Appearance / Bookmarks / Tabs |
 | License | All Rights Reserved |
 | Email / Website | `futbyte@qq.com` / `https://github.com/dukeJuniorYang/Noah` |
+
+> 这一步的实质不是「从零填英文」：`en-US` 已有 Name `Noah` 与 **93 字符旧稿** Summary，缺的是 Description。所以动作是「把 Summary 换成上表这句正式稿 + 补一份 Description」，见第九节执行卡第 2 步。
 
 ### 8.2 第二步：`zh-CN` 一套（换成中文）
 
@@ -294,8 +298,8 @@ single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 bo
 
 | 项 | 取值 |
 | --- | --- |
-| Add-on icon | 上传 `public/icon-128.png`（128×128 PNG）——现在挂的还是 AMO 默认灰图标 |
-| Screenshots | 8 张，`zh-CN` 与 `en-US` 各 4 张，顺序见下表 |
+| Add-on icon | 上传 `public/icon-128.png`（128×128 PNG）——现在挂的还是 AMO 默认灰图标；控件是 `input[name=icon_upload]`，接受 png/jpeg |
+| Screenshots | 8 张，`zh-CN` 与 `en-US` 各 4 张，顺序见下表；控件是 `input[name=uploads]`（多选），**每张必须填 caption**（Media 页提示 `Please provide a caption for this screen…`），文案取第三节表里对应那一格 |
 
 截图文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面，弹窗那张太窄，不适合当门面：
 
@@ -359,21 +363,36 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 
 适用情形一（`package.json` 仍是 `0.1.2`，见 8.2.1）。整段是**控制台操作清单**，不涉及任何源码改动——`src/`、manifest、`package.json` 一律不碰，所以也不需要重跑 gate。
 
+**先记住这张表单的形状**（2027-01-02 表单级实测）：`/developers/addon/noah-desktop/edit_describe/edit` 是**一个表单、一个 `Save Changes`**，里面同时渲染三组字段——`*_en-us`（英文一套）、`*_zh-cn`（中文一套，当前默认）、`*_init`（新增 locale 用的空槽）。所以填两套语言**不用来回切 locale**，一次保存同时写两份，不存在「先填哪个」的顺序问题。
+
+实测字段限长（`maxlength` 属性直读，不是猜的）：
+
+| 字段 | DOM name | maxlength | 我们的长度 |
+| --- | --- | --- | --- |
+| Name | `name_en-us` / `name_zh-cn` | 50 | 4（`Noah`） |
+| Slug | `slug` | 30 | 12（`noah-desktop`） |
+| Summary | `summary_en-us` / `summary_zh-cn` | **250** | 99 / 47 |
+| Description | `description_zh-cn` / `description_init` | **15000** | 2139 / 754 |
+| 支持邮箱 | `support_email_*` | 100 | 14 |
+| 支持网址 | `support_url_*` | 255 | 38 |
+
 | 步 | 动作 | 做完当场回读校验 |
 | --- | --- | --- |
-| 1 | DevHub → Edit Product Page，locale 选 **English (US)**（页面上的 `Localize for` 选择器；地址栏加 `#en-us` 等价） | 表单标题下显示 `English (United States)` |
-| 2 | 按 8.1 填 `en-US`：Name `Noah`、Summary **99 字符**、Description **2139 字符**（第二节代码块原文，含 `■` 标题行）、Email `futbyte@qq.com`、Website 仓库地址 | Summary 与 Description 回读长度与文案一致；语言是英文 |
-| 3 | 切到 **中文 (简体)**，按 8.2 填：Summary **47 字符**、Description **754 字符**（第一节原文；末段按 8.2.1 选情形） | 回读 47 / 754；末段「■ 关于本版」与包内版本一致 |
-| 4 | Images → Add-on icon：上传 `public/icon-128.png` | 该格不再是 AMO 默认灰图标 |
-| 5 | Images → Screenshots：按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套（`04-newtab` → `03-market` → `02-options` → `01-popup`） | 回读 8 张、两套各 4 张；首张是 `04-newtab` |
-| 6 | View Product Page 分别以 `en-US` / `zh-cn` 看一遍 | 两套语言不串、图标与封面正常、末尾版本行与包一致 |
+| 1 | 打开 `https://addons.mozilla.org/en-US/developers/addon/noah-desktop/edit_describe/edit`（登录态） | 页面上同时出现 `name_en-us` 与 `name_zh-cn` 两组字段 |
+| 2 | **en-US**：Summary 从 93 字符旧稿改成 **99 字符**正式句（8.1 原文，含 `plus`、结尾有句号）；Description 粘 **2139** 字符（第二节代码块原文） | 回读 `summary_en-us` 长度 99、`description_en-us` 出现且长度 2139 |
+| 3 | **zh-cn**：Summary 换成 **47 字符**中文（8.2 原文）；Description 整段换成 **754** 字符中文（第一节原文，末段按 8.2.1 选情形） | 回读 47 / 754；末段「■ 关于本版」与包内版本一致 |
+| 4 | 点一次 `Save Changes` | 页面跳到保存成功态；再读一遍两套长度与语言 |
+| 5 | Images 页（`/edit_media/edit`）：`input[name=icon_upload]` 传 `public/icon-128.png` | Media 页该格显示新图标（不再默认灰） |
+| 6 | Images 页：`input[name=uploads]`（多选，接受 png/jpeg）按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套，**每张填 caption** | 回读 8 张、每张都带说明、首张 `04-newtab` |
+| 7 | View Product Page 以 `en-US` / `zh-cn` 各看一遍 | 语言不串、图标与封面正常、末行版本与包一致 |
 
-四条操作坑（都是真机点过才知道的）：
+五个操作坑：
 
-- **切 locale 会弹「未保存改动」确认**（`You have unsaved changes in the {0} locale…`），三个按钮是 Save / Discard / Cancel——点 Cancel 等于放弃这次编辑，别在填完字之前切语言。
-- **`?lang=en-us` 会被丢弃**，AMO 只认页面上的 locale 选择器（或 `#en-us` 锚点）；靠改查询串切语言会以为切了、实际还在 `zh-cn`，于是把英文又存进中文那一套。
-- **Summary 上限 250 字符**，47 / 99 都远低于上限，不会被截断；但粘贴时别带上 Markdown 的反引号与链接。
-- **图标与截图上传后缩略图有缓存**，产品页要刷新一次才看得到新图；回读「有没有传上」看 DevHub 的 Media 页，不看产品页。
+- **en-US 的 Description 目前没有独立字段**：当前表单里只有 `description_zh-cn`（英文全文 2123）与一个空的 `description_init`，**没有 `description_en-us`**。第 2 步要把英文 Description 放进去时，先填那个空的 Description 框再保存，保存后回读是否出现 `description_en-us`；这一步是整张卡里唯一「字段可能不按预期出现」的地方，以保存后的回读为准，不要凭界面猜。
+- **截图上必须填 caption**（Media 页有 `Please provide a caption for this screen…`），文案取第三节表里对应那一格（zh 图配中文、en 图配英文），别留空。
+- **`?lang=en-us` 与 `#en-us` 都不改变这个表单渲染的字段集**（实测两次读取字段名完全一致：`_en-us` + `_zh-cn` + `_init`）。它们是侧栏本地化入口，不是这个表单的开关——别为了「切语言」去改地址栏。
+- **Summary 上限 250 / Description 上限 15000**，47 / 99 / 754 / 2139 都远低于上限，不会被截断；粘贴时别带上 Markdown 反引号与列表符号。
+- **图标与截图缩略图有缓存**：判断「有没有传上」看 Media 页，不看产品页；产品页要刷新一次才看得到新图。
 
 复核时机：AMO 审核通过（收到邮件 / DevHub 的 Status 变成 `Approved` 或产品页公开）之后再动；审核期间不改产品页这条定案不变（理由见第八节那段注）。
 
