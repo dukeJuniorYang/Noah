@@ -1,7 +1,7 @@
 # Noah 商店文案（listing）
 
-> 版本：v0.1.2（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
-> 两套文案：`zh-CN` 与 `en`。字段长度上限按 Chrome 商店表单：名称 ≤ 45 字符、短描述 ≤ 132 字符、详细描述 ≤ 16000 字符。
+> 版本：v0.1.2（2027-01-02）｜上架目标：**Firefox AMO（已提交，待审核）/ Edge Add-ons（待账号）**；**Chrome Web Store 不上架**（国内无法使用该商店，`chrome` 包只作为 Edge 的上传物）
+> 两套文案：`zh-CN` 与 `en`。字段长度上限仍按 Chrome 商店表单取值（名称 ≤ 45、短描述 ≤ 132、详细描述 ≤ 16000），比 AMO / Edge 更严，一套字稿两边都能用。
 > 截图脚本：`scripts/capture-store-shots.mjs`，产出 `docs/store/screenshots/<locale>/0*.png`；隐私说明见 [`privacy.md`](privacy.md)。
 
 ## 一、zh-CN
@@ -122,7 +122,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | Name | 第一节 / 第二节的「名称」 |
 | Short description | 短描述（≤132） |
 | Detailed description | 详细描述代码块 |
-| Category | 效率 / Productivity |
+| Category | AMO：Appearance / Bookmarks / Tabs；Edge：效率（Productivity），次选工具 |
 | Languages | 中文（简体）+ English |
 | Screenshots | 第三节四张（zh 与 en 各一套） |
 | Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
@@ -131,7 +131,8 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | Firefox → Sources（必要时） | 第五节：`noah-0.1.2-sources.zip` |
 | Firefox → 数据收集声明 | 已写在包内：`browser_specific_settings.gecko.data_collection_permissions.required = ['none']`（AMO 2025-11-03 起强制，`privacy.md` 头部与 `check:artifacts` 断言同源） |
 
-> 提交动作（`wxt submit`）仍是「明确不做」：材料齐备只到「可提审」，真正上传由人工在控制台完成。
+> 已不适用：Chrome Web Store。该商店不在上架目标内（国内不可用），本表只按 AMO 与 Edge 的字段口径看。
+> 提交动作（`wxt submit`）仍是「明确不做」，一律人工在控制台完成；AMO 已按此方式提交（见第七节）。
 
 ## 五、上传物与 Firefox sources 口径
 
@@ -139,7 +140,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 | 文件 | 用途 | 体积（0.1.2） |
 | --- | --- | --- |
-| `noah-0.1.2-chrome.zip` | Chrome Web Store / Edge Add-ons（MV3） | 120.04 kB |
+| `noah-0.1.2-chrome.zip` | 仅 Edge Add-ons（MV3；Chrome 商店不上架） | 120.04 kB |
 | `noah-0.1.2-firefox.zip` | Firefox AMO（MV2） | 119.92 kB |
 | `noah-0.1.2-sources.zip` | 仅 AMO 审核按需上传 | 约 525 kB |
 
@@ -150,9 +151,9 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 ## 六、审核备注与权限说明（可直接粘贴）
 
-**提交顺序**：AMO（反馈最快）→ Chrome Web Store（审核最严，重点看权限）→ Edge Add-ons（最慢，材料与 Chrome 同套）。同一份 `noah-0.1.2-chrome.zip` 同时用于 Chrome 与 Edge。
+**提交顺序**：AMO（已提交，2027-01-02）→ Edge Add-ons。Chrome 商店不上架，`noah-0.1.2-chrome.zip` 只作为 Edge 的上传物。
 
-Chrome 的「Permission justification」、AMO 的「Notes to reviewer」、Edge 的「Notes for certification」都贴下面这段英文（Edge 可再附中文版）：
+AMO 的「Notes to reviewer」、Edge 的「Notes for certification」都贴下面这段英文（Edge 可再附中文版）：
 
 ```text
 Noah is a local-only browser extension: no account, no server, no analytics, no network
@@ -192,8 +193,8 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | 商店 | 版本 | 提交日期 | 状态 | 回执 / 驳回理由 | 后续动作 |
 | --- | --- | --- | --- | --- | --- |
 | Firefox AMO | `0.1.2` | 2027-01-02 | 已提交，待人工审核 | 清单后台 `noah-desktop`，扩展 id `noah@futbyte.dev`，Developer Hub 流水号见 `developers/addon/noah-desktop/` | 等确认邮件；被驳回按理由改，通过后补 zh-CN 翻译与截图组 |
-| Chrome Web Store | `0.1.2` | 待提交 | 未提交（**阻塞：开发者账号未注册、$5 未付**） | — | 付费后才能上传 `noah-0.1.2-chrome.zip`；权限备注见第六节 |
-| Edge Add-ons | `0.1.2` | 待提交 | 未提交 | — | 同一份 chrome zip；附中文备注 |
+| Chrome Web Store | — | — | **不上架**（产品决定：该商店国内无法使用） | — | 无需动作；`chrome` 包只给 Edge 用 |
+| Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
 
 ### AMO 提交实况（2027-01-02）
 
