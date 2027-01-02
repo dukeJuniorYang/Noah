@@ -1,8 +1,9 @@
 # Noah 隐私说明（商店用）
 
-> 版本：v0.1.1（2027-01-02）｜适用目标：Chrome / Edge（MV3）、Firefox（MV2）
+> 版本：v0.1.2（2027-01-02）｜适用目标：Chrome / Edge（MV3）、Firefox（MV2）
 > 用途：Chrome Web Store / Edge Add-ons / Firefox AMO 的「隐私实践」表单与商店页「隐私说明」栏位。
 > 口径：本文件是**对外承诺**，与代码行为必须一致；改动权限或数据流时同 PR 更新本文件。
+> AMO 声明：Firefox 包在 `browser_specific_settings.gecko.data_collection_permissions` 里固定声明 **`required: ['none']`**（AMO 自 2025-11-03 起对**新提交**强制要求，缺这项会被提交端点挡下），与本文件口径一致。
 
 ## 一句话
 

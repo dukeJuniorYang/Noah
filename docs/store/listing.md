@@ -1,6 +1,6 @@
 # Noah 商店文案（listing）
 
-> 版本：v0.1.1（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
+> 版本：v0.1.2（2027-01-02）｜目标：Chrome Web Store（主）/ Edge Add-ons / Firefox AMO
 > 两套文案：`zh-CN` 与 `en`。字段长度上限按 Chrome 商店表单：名称 ≤ 45 字符、短描述 ≤ 132 字符、详细描述 ≤ 16000 字符。
 > 截图脚本：`scripts/capture-store-shots.mjs`，产出 `docs/store/screenshots/<locale>/0*.png`；隐私说明见 [`privacy.md`](privacy.md)。
 
@@ -41,7 +41,7 @@ Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面
 默认不授予、随时可撤销。详见商店页的隐私说明。
 
 ■ 关于本版
-v0.1.1 是首个上架版本：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
+v0.1.2 是首个上架版本：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
 ```
 
 ## 二、en
@@ -90,7 +90,7 @@ permissions (storage, context menus, bookmarks, tabs); site access for injecting
 optional, off by default and revocable at any time. See the privacy notice on this page.
 
 ■ About this release
-v0.1.1 is the first published version: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
+v0.1.2 is the first published version: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
 one source tree.
 ```
 
@@ -128,7 +128,8 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
 | Privacy practices → 权限用途 | `privacy.md` 第三节的表 |
 | Privacy policy URL | 本仓库 `docs/store/privacy.md` 的公开地址 |
-| Firefox → Sources（必要时） | 第五节：`noah-0.1.1-sources.zip` |
+| Firefox → Sources（必要时） | 第五节：`noah-0.1.2-sources.zip` |
+| Firefox → 数据收集声明 | 已写在包内：`browser_specific_settings.gecko.data_collection_permissions.required = ['none']`（AMO 2025-11-03 起强制，`privacy.md` 头部与 `check:artifacts` 断言同源） |
 
 > 提交动作（`wxt submit`）仍是「明确不做」：材料齐备只到「可提审」，真正上传由人工在控制台完成。
 
@@ -136,11 +137,11 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 `npm run zip` / `npm run zip:firefox` 产出三个 zip（版本号随 `package.json` 走）：
 
-| 文件 | 用途 | 体积（0.1.1） |
+| 文件 | 用途 | 体积（0.1.2） |
 | --- | --- | --- |
-| `noah-0.1.1-chrome.zip` | Chrome Web Store / Edge Add-ons（MV3） | 120.04 kB |
-| `noah-0.1.1-firefox.zip` | Firefox AMO（MV2） | 119.89 kB |
-| `noah-0.1.1-sources.zip` | 仅 AMO 审核按需上传 | 约 524 kB |
+| `noah-0.1.2-chrome.zip` | Chrome Web Store / Edge Add-ons（MV3） | 120.04 kB |
+| `noah-0.1.2-firefox.zip` | Firefox AMO（MV2） | 119.92 kB |
+| `noah-0.1.2-sources.zip` | 仅 AMO 审核按需上传 | 约 525 kB |
 
 两点必须写清楚，避免审核或复核时误判：
 

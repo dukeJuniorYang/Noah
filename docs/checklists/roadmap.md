@@ -79,6 +79,7 @@
 | M8-5 | 商店材料：隐私说明 / 商店文案 / zh+en 四页截图 | `docs/store/` | `privacy.md` + `listing.md` + 8 张截图全目视通过；`scripts/capture-store-shots.mjs` 可复现；`extDescription` 换真话（PR #73） | 完成 |
 | M8-3 | 依赖许可证扫描（N-04）：`check-licenses.mjs` + `NOTICE` + gate 第十步 | `package.json` scripts | 270 包无强 copyleft；`NOTICE` 入库且随依赖漂移即红；负路（塞 GPL 假包）退出 1 并点名（PR #74） | 完成 |
 | M8-5 补丁 | 商店提审批次：`bookmarks` 隐私误述改「纯只读」+ 版本定版 `0.1.1` | `docs/store/privacy.md` | 隐私说明与实现一致（全仓无 `bookmarks.create/remove/update`）；`package.json` / `package-lock.json` / `CHANGELOG` 三处 `0.1.1` 对齐；`npm run gate` 十步全绿（PR #75） | 完成 |
+| M8-提交准备 | 补 AMO 强制的数据收集声明 + 版本 `0.1.2` + sources 口径 | `docs/store/listing.md` 第五节 / AMO 政策 | firefox 清单 `gecko.data_collection_permissions.required = ['none']`（Firefox 140 起读取，<140 忽略）；`check:artifacts` 新增断言；firefox 包体 335.14 kB（+0.05）、zip 119.92 kB；tag `v0.1.2` + Release 三资产；Chrome / Edge / Firefox 三端包均可提交 | 完成 |
 
 ## 4. 暂缓边界
 
@@ -112,6 +113,8 @@
 | 2027-01-02 | 版本与 Release（M8-4） | `CHANGELOG.md` 的 `[Unreleased]` 归档为 `## [0.1.0] - 2027-01-02`；`v0.1.0` 注记 tag 双端推送；`gh release create v0.1.0` 挂三资产（chrome / firefox / sources zip），title「Noah v0.1.0 — 首发版」，`--latest` |
 | 2027-01-02 | 商店材料（M8-5） | `docs/store/privacy.md`（不收集数据 / 无网络请求 / 权限逐条用途 / 留存与撤销）+ `listing.md`（zh/en 名称、短描述 ≤132、详细描述、分类、关键词、四页截图文案、提审表单对照）；新增 `scripts/capture-store-shots.mjs` 产出 8 张截图（popup 320×268、其余 1280×800 @2x）；`extDescription` 从占位话术换成产品一句话（`copy.ts` 回落表与 `_locales` 同源）；词条仍 151、包体 335.55 / 335.09 kB |
 | 2027-01-02 | 依赖许可证扫描（M8-3） | `scripts/check-licenses.mjs` 直读 `node_modules` 的 `license`（SPDX 归一 + 白名单 + 拒强 copyleft），`--write` 生成并校验 `NOTICE`；`gate` 九步 → 十步，CI 自动覆盖；实测 270 包无强 copyleft；踩坑：`NOTICE` 若列平台专用二进制或用「另有 N 个」跨平台必漂，改为排除且不写数量 |
+| 2027-01-02 | 商店提审批次（PR #77） | `docs/store/listing.md` 新增第五节「上传物与 Firefox sources 口径」（三 zip 体积、截图可复现方式、sources 仍含哪些源码）；`CHANGELOG` 的 `[0.1.1]` 补记 `zip.excludeSources` 与 6.09 MB → 524 kB |
+| 2027-01-02 | 版本 `0.1.2`：补 AMO 强制的数据收集声明 | 对表提审时发现 Mozilla 自 2025-11-03 起要求新提交声明 `browser_specific_settings.gecko.data_collection_permissions`，缺则提交端点直接挡下——`v0.1.1` 的 Firefox 包因此还提交不了；firefox 清单补 `required: ['none']`（与 `privacy.md` 一致）、`check:artifacts` 新增断言钉住、版本抬到 `0.1.2` 并重发 tag/Release；firefox 包体 335.09 → 335.14 kB |
 | 2027-01-02 | 版本定版 `0.1.1` + 隐私说明纠偏（PR #75） | `v0.1.0` 已发布，商店不接受重复版本号 → `package.json` / `package-lock.json` 抬到 `0.1.1`，`[Unreleased]` 归档为 `## [0.1.1] - 2027-01-02`；同时修掉隐私说明里 `bookmarks` 权限的误述（原称「按住 ⌘/Ctrl 点 Dock 会新建书签」，实际全仓无 `bookmarks.create/remove/update`，改为「纯只读」）；`docs/README.md` 索引与 `docs/ui-spec.md` 适用版本同步 |
 | 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 

@@ -50,7 +50,15 @@ export default defineConfig({
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
-            gecko: { id: 'noah@futbyte.dev', strict_min_version: '115.0' },
+            gecko: {
+              id: 'noah@futbyte.dev',
+              strict_min_version: '115.0',
+              // AMO 自 2025-11-03 起要求**新提交**必须声明数据收集范围（Firefox 140 起读取该键），
+              // 缺这项会被提交端点挡下。Noah 自身不发任何网络请求、不采集也不外传数据，
+              // 故声明 required: ['none']——与 docs/store/privacy.md 的口径逐条一致。
+              // 注意：Firefox < 140 只是忽略这个键，不影响安装与运行。
+              data_collection_permissions: { required: ['none'] },
+            },
           },
         }
       : {}),
