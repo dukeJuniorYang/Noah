@@ -48,7 +48,7 @@ cd C:\programWorkStation\Noah; Select-String -Path package.json,package-lock.jso
 cd C:\programWorkStation\Noah; npm run gate
 ```
 
-预期：十步全绿；单测 **≥ 300**；`check:artifacts` 报的包体 ≤ 340 kB、zip ≤ 124 kB；许可证 270 包无强 copyleft。`0.1.2` 的实测基线是单测 300、包体 337.19 / 336.79 kB、zip 120.42 / 120.29 kB——若这次顶到上限，先停下调预算再发，别带着"差一点点"上架。
+预期：十步全绿；单测 **≥ 300**；`check:artifacts` 报的包体 ≤ 340 kB、zip ≤ 124 kB；许可证 270 包无强 copyleft。`0.1.2` 之后合入 #87 的实测基线是单测 300、包体 337.19 / 336.79 kB、**增长 103.59 / 103.19 kB（余量只剩 2.41 / 2.81 kB）**、zip 120.42 / 120.29 kB——若这次顶到增长上限，先停下调预算再发，别带着"差一点点"上架。
 
 真机两遍（zh / en），每遍都要 **`98/98`**；端口自选未被占用的，`--user-data-dir` 必须是全新目录：
 
