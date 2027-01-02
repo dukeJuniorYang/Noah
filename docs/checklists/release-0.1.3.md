@@ -71,14 +71,14 @@ cd C:\programWorkStation\Noah; Get-ChildItem .output\*.zip | ForEach-Object { "{
 
 ## 6. 改商店页（约 20 分钟）
 
-操作细节见 `docs/store/listing.md` 第九节，粘什么见第十一节（四段正文与 8 条 caption 都在那里，别另写）。
+操作细节见 `docs/store/listing.md` 第九节；**照做就看第十一节 11.5 那张「粘贴顺序表」**（十二个动作从上往下，四段正文与 8 条 caption 的取值都在 11.2 / 11.3，别另写）。
 
 | 顺序 | 动作 | 取值 | 回读 |
 | --- | --- | --- | --- |
 | 1 | `edit_describe/edit`：一个表单贴四段 | `summary_zh-cn` **47** / `description_zh-cn` **860** / `summary_en-us` **99** / `description_en-us` **2432**（页面合并成 2416） | 四段长度对得上；`en-US` 的 Description 字段出现 |
 | 2 | 一次 `Save Changes` | 同上（一个表单三组字段，同时写两套） | 产品页 `zh-cn` / `en-US` 各是各的语言，不串 |
 | 3 | Images → `input[name=icon_upload]` | `docs/store/brand/icon-300.png`（300×300） | Media 页出现自定义图标（产品页有缓存，别在那看） |
-| 4 | Images → `input[name=uploads]`，两套各四张 | `docs/store/screenshots/{zh-CN,en-US}/01..04.png`，**每张填 caption**（第十一节 11.3） | Media 页 8 张、每张都有 caption |
+| 4 | Images → `input[name=uploads]`，两套各四张（顺序：`04-newtab` → `03-market` → `02-options` → `01-popup-wide`） | `docs/store/screenshots/{zh-CN,en-US}/`，**每张填 caption**（11.3） | Media 页 8 张、每张都有 caption、首张是 `04-newtab` |
 
 **末段口径**：包已是 0.1.3，`description_*` 直接用仓库第一/二节现原文（含「■ 关于本版 v0.1.3」与「■ About this release v0.1.3」）。`listing.md` 8.2.1 的「情形一（0.1.2 末段）」已标记不适用，别往回退。
 
