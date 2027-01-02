@@ -9,6 +9,7 @@
 - 剩余工作开成 Issue（#82~#89）：M8-1 看板、M8-2 Gitee Go、AMO 补图与 zh 翻译、M8-6 真机进 CI、三条遗留口径决策（trash 单格、守护内存信息、popup 窄图）、Edge 挂起；新增 `stage: M8` 标签供看板分组。`listing.md` 台账与 `plan-2027-01.md` §4.2 的 M8-1 / M8-2 行已挂上 Issue 号。
 - `edge smoke` 工作流（M8-6 / #85）：`windows-latest` 上用 runner 自带的 Edge 侧载 `.output/chrome-mv3`，轮询 CDP 端口就绪后跑 `scripts/verify-extension.mjs` 并计时。2027-01-02 实测 **3/3 绿**：Windows Server 2025 + Edge `159.0.4402.55`，CDP 2.5 s 就绪、`targets=9`，真机 **97/97 项**、真机段 **91.7 s**、job 约 2 分钟。**不进 required checks**——它整段依赖 runner 预装的 Edge，浏览器自动升级属于外部漂移，不该有权力卡住合并；只在 `main` push 与手动 dispatch 上跑。
 - `docs/store/listing.md` 第八节：AMO 审核通过后要补的两件事——`zh-CN` 本地化字段（Name / Summary / Description / Categories / License 逐字段给值，摘要 47 字符）与截图上传顺序（按信息量排，`04-newtab` 当封面，不按文件名排；zh 与 en 两套都传）。
+- ADR-0003「卸载撤销保持单格」（#86 定案）：撤销是手滑兜底、不是回收站，两个 5 秒窗口叠在一起人也来不及挑，多格要动 storage schema + `isTrashRestorable` + `UndoBar` + 5 条真机断言而只覆盖「5 秒内连卸两个插件」这种窄场景。代价写进 ADR：连卸两个时第一个的配置不可恢复，是有意识接受的；正路是给配置加导出/导入，不是把撤销窗做成队列。
 
 ### Changed
 - 上架目标收窄：**Chrome Web Store 定案不上架**（该商店国内无法使用），`noah-<version>-chrome.zip` 只作为 Edge Add-ons 的上传物。同步改口径的位置：`docs/store/listing.md` 头部目标行与第四/五/六/七节（提审对照表里 Chrome 那套字段标为「已不适用」）、`docs/store/privacy.md` 用途行、`docs/checklists/roadmap.md`（M8 里程碑、M8-提交行、暂缓边界）、`docs/plan-2027-01.md`（§1 结论、§4.2 任务表）。
