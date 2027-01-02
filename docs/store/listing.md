@@ -230,12 +230,12 @@ AMO 的 listing **按语言各存一套**，2027-01-02 的提交只填了 `en-US
 | AMO 字段 | zh-CN 取值 |
 | --- | --- |
 | Name | `Noah` |
-| Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，上限 250） |
-| Description | 第一节「详细描述」代码块原文，一字不改（含 `■ 四个入口` / `■ 重点功能` / `■ 数据与隐私` / `■ 关于本版` 四段） |
+| Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，AMO 上限 250；本节写作时按字符数实测过一遍，直接整句粘贴，别让输入框自己截断） |
+| Description | 第一节「详细描述」代码块原文，一字不改——**唯一例外是末段「■ 关于本版」的版本号**：补这一套时若包已抬到 `0.1.3`，那句要从 `v0.1.2 是首个上架版本` 改成 `v0.1.3`（并把新增能力写进去），否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
 | Categories | Appearance / Bookmarks / Tabs（与 en-US 一致，AMO 分类表无 Productivity） |
 | License | All Rights Reserved |
 | Homepage / Support email | `https://github.com/dukeJuniorYang/Noah` / `futbyte@qq.com` |
-| Privacy policy | 同 en-US，指向 `docs/store/privacy.md` 的公开地址 |
+| Privacy policy | 与 en-US 提交时填的完全同一条：`https://github.com/dukeJuniorYang/Noah/blob/main/docs/store/privacy.md`（台账第七节有记，别写成相对路径或仓库首页） |
 
 ### 8.2 截图组（8 张，zh 与 en 各一套）
 
