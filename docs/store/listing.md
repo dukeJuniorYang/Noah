@@ -198,7 +198,7 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | --- | --- | --- | --- | --- | --- |
 | Firefox AMO | `0.1.2` | 2027-01-02 | 已提交，待人工审核 | 清单后台 `noah-desktop`，扩展 id `noah@futbyte.dev`，Developer Hub 流水号见 `developers/addon/noah-desktop/` | 等确认邮件；被驳回按理由改，通过后补 zh-CN 翻译与截图组 |
 | Chrome Web Store | — | — | **不上架**（产品决定：该商店国内无法使用） | — | 无需动作；`chrome` 包只给 Edge 用 |
-| Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**，见 Issue [#89](https://github.com/dukeJuniorYang/Noah/issues/89)） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
+| Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**，见 Issue [#89](https://github.com/dukeJuniorYang/Noah/issues/89)）；**提交物料已备齐**（`screenshots/edge/{zh-CN,en-US}/` 四张 1280×800 + `public/icon-128.png`，字段口径见 8.4） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
 
 ### AMO 提交实况（2027-01-02）
 
@@ -306,15 +306,30 @@ single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 bo
 
 两套图都传：AMO 会按访问者语言取对应那一套。
 
-### 8.4 Edge 用的 1280×800 一套（#88 已闭环）
+### 8.4 Edge 用的 1280×800 一套（#88 已闭环；尺寸口径 2027-01-02 按官方文档校正）
 
-Edge Add-ons 的截图要求是 **1280×800 起**（没有 320 窄图这一说），所以提 Edge 时把 `01-popup.png` 换成合成好的 `01-popup-wide.png`，其余三张直接复用：
+Edge 的截图**不是"1280×800 起"，而是必须恰为 `1280×800` 或 `640×480`**，最多 6 张（官方文档 Step 7「Screenshots」）。所以「把 `01-popup.png` 换成 `01-popup-wide.png`、其余三张直接复用」这个旧口径是错的——那四张是 @2x（**2560×1600** 与 640×536），原样传会被表单判尺寸不符。
 
-| 上传顺序 | 文件 | 备注 |
+现成的一套放在 `docs/store/screenshots/edge/{zh-CN,en-US}/`，由仓库里那四张 @2x 用高质量双三次缩到 `1280×800` 得到（2:1 缩小，文字仍清晰；不引图像库，`System.Drawing` 一行画完）。弹窗窄图（640×536）**不进这一套**——它的比例与 1280×800 不同，硬缩会把人像和卡片拉变形：
+
+| 上传顺序 | 文件（`screenshots/edge/<locale>/`） | 备注 |
 | --- | --- | --- |
 | 1 | `04-newtab.png` | 封面同 AMO |
-| 2 | `01-popup-wide.png` | 弹窗窄图的 1280×800 合成版（口径见第三节） |
+| 2 | `01-popup-wide.png` | 弹窗的 1280×800 合成版（口径见第三节） |
 | 3 | `03-market.png` | |
 | 4 | `02-options.png` | |
 
-合成图由 `scripts/capture-store-shots.mjs` 在同一次运行里产出，不额外引图像库，也不需要手动修图；重拍时 zh / en 各跑一遍即可（第三节命令）。
+Edge 其余必填/可选字段的取值（官方文档 Step 5–7）：
+
+| 字段 | 取值 / 要求 | 我们的材料 |
+| --- | --- | --- |
+| 扩展徽标（Extension logo） | **每语言必填**，1:1，建议 300×300、最小 128×128 | 传 `public/icon-128.png`（128×128，达标但只是下限；想更好看再出 300×300 版） |
+| 小型促销图（可选） | 440×280 | 未做，留空 |
+| 大型促销图（可选） | 1400×560 | 未做，留空 |
+| 短描述（Short description） | **从 manifest 的 `description` 读，不能单独改** | 已是 `extDescription`（zh「标签守护、桌面式新标签页、便签、专注计时与插件市场，数据只存本地」/ en 同源），要改就得重打包 |
+| 描述（Description） | 每语言必填，**250–10000 字符** | 中文 754 字符、英文 2139 字符，达标 |
+| 分类 | Productivity（效率） | — |
+| 隐私页 | 用途声明 / 权限逐条理由 / 是否用远程代码 / 数据使用声明 / 隐私政策 URL | 第六节英文稿逐条覆盖；URL 用 `privacy.md` 的公开地址 |
+| 认证测试备注 | Notes for certification | 第六节英文稿（可附中文版） |
+
+`noah-<version>-chrome.zip` 是这次的上传物（MV3）；Edge 从包里读 manifest，所以改文案只能重打包，这一点与 AMO 相同。
