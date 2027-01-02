@@ -1,0 +1,118 @@
+name: edge smoke
+
+# M8-6（Issue #85）：在 GitHub 托管 runner 上装 Edge、侧载 `.output/chrome-mv3`、
+# 跑 `scripts/verify-extension.mjs`（纯 CDP）。2027-01-02 探针实测 3/3 全绿
+# （Windows Server 2025 + Edge 159.0.4402.55，97/97 项、真机段 91.7 秒、job 约 2 分钟）。
+#
+# 结论是「跑得通但**不进 required checks**」，理由：
+#   - 它整段依赖 runner 预装的 Edge，浏览器自动升级属于外部漂移，不该有权力卡住合并；
+#   - windows runner 按 2 倍额度计费，每个 PR 都多花一份没必要。
+# 因此只在 `main` push 与手动 dispatch 上跑：主分支回归看得见，PR 不被它拖慢。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge-smoke:
+    name: edge smoke (sideload + CDP)
+    # 单个 job 卡死最常见的形态是「浏览器起来但 CDP 连不上」——verify 脚本会一直等，
+    # 故显式给超时，避免占满默认 360 分钟额度。
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # 只需 chrome-mv3 产物；gate 的其余九步与本探针无关，跳过以免把探针耗时算进门禁。
+      - run: npm ci
+      - run: npm run prepare
+      - run: npm run build
+
+      - name: report browser and runner facts
+        shell: pwsh
+        run: |
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (-not (Test-Path -LiteralPath $edge)) {
+            $edge = Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'
+          }
+          if (-not (Test-Path -LiteralPath $edge)) {
+            throw 'Edge 不在 runner 上，探针前提不成立'
+          }
+          "edge=$edge" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Get-Item -LiteralPath $edge).VersionInfo.ProductVersion
+          (Get-CimInstance Win32_OperatingSystem).Caption
+
+      - name: launch Edge with the built extension
+        shell: pwsh
+        run: |
+          $profile = Join-Path $env:RUNNER_TEMP 'noah-edge-profile'
+          $ext = (Resolve-Path -LiteralPath '.output/chrome-mv3').Path
+          "ext=$ext" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $args = @(
+            '--remote-debugging-port=9333',
+            "--user-data-dir=$profile",
+            '--no-first-run',
+            '--no-default-browser-check',
+            '--lang=zh-CN',
+            "--load-extension=$ext",
+            "--disable-extensions-except=$ext",
+            'about:blank'
+          )
+          Start-Process -FilePath $env:edge -ArgumentList $args
+          # 轮询 CDP 端口：起来就继续，起不来立刻失败并打印进程信息（避免后续 22 分钟干等）。
+          $ready = $false
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 2
+            try {
+              $version = Invoke-RestMethod -Uri 'http://127.0.0.1:9333/json/version' -TimeoutSec 3
+              $ready = $true
+              "cdp=$($version.Browser)" | Write-Output
+              break
+            } catch {
+              if ($i % 10 -eq 0) { "waiting CDP ($i/60)..." | Write-Output }
+            }
+          }
+          if (-not $ready) {
+            Get-Process msedge -ErrorAction SilentlyContinue | Select-Object Id, StartTime, Path | Format-Table | Out-String | Write-Output
+            throw 'CDP 端口 60 次轮询（约 120s）仍未就绪'
+          }
+          # 侧载是否真的生效：`/json/list` 里应出现扩展自己的目标或版本信息里带扩展路径。
+          $targets = Invoke-RestMethod -Uri 'http://127.0.0.1:9333/json/list' -TimeoutSec 5
+          "targets=$($targets.Count)" | Write-Output
+          $targets | ForEach-Object { "  $($_.type)  $($_.url)" } | Write-Output
+
+      - name: run verify-extension (timed)
+        shell: pwsh
+        run: |
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          try {
+            node scripts/verify-extension.mjs --port 9333 --extension $env:ext 2>&1 |
+              Tee-Object -FilePath "$env:RUNNER_TEMP/verify.log"
+            $code = $LASTEXITCODE
+          } finally {
+            $sw.Stop()
+            "verify_seconds=$([math]::Round($sw.Elapsed.TotalSeconds,1))" | Write-Output
+            "verify_exit=$code" | Write-Output
+          }
+          if ($code -ne 0) { throw "verify-extension 退出码 $code" }
+
+      - name: upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: edge-smoke-logs
+          path: ${{ runner.temp }}/verify.log
+          if-no-files-found: warn
+          retention-days: 7
