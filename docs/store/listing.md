@@ -147,3 +147,50 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 - **sources.zip 不含商店截图**：`wxt.config.ts` 用 `zip.excludeSources: ['docs/store/screenshots']` 排掉了第三节那 8 张 PNG——它们是**提审材料**、不参与构建，留在里面会让 sources 从 0.5 MB 涨到 6.1 MB。审核若问「截图从哪来」，答：由 `scripts/capture-store-shots.mjs`（`--demo`）在本仓库真实界面上拍得，参数与画面见第三节，可原样复现。
 - **sources.zip 仍含全部可重建源码**：`src/` 源码树、`package.json` / `package-lock.json`、`tsconfig` / `vitest` / `wxt.config.ts`、`scripts/`、`public/`、`docs/`（除截图）；不含 `.env`、`node_modules`、`.git`、`.output`、`.wxt`（由 `check:artifacts` 逐条断言）。
+
+## 六、审核备注与权限说明（可直接粘贴）
+
+**提交顺序**：AMO（反馈最快）→ Chrome Web Store（审核最严，重点看权限）→ Edge Add-ons（最慢，材料与 Chrome 同套）。同一份 `noah-0.1.2-chrome.zip` 同时用于 Chrome 与 Edge。
+
+Chrome 的「Permission justification」、AMO 的「Notes to reviewer」、Edge 的「Notes for certification」都贴下面这段英文（Edge 可再附中文版）：
+
+```text
+Noah is a local-only browser extension: no account, no server, no analytics, no network
+requests at runtime, and no remote code. Everything (settings, notes, plugin state,
+bookmark rendering) stays in the browser's local storage. Permission justifications:
+
+- storage: persist the user's own settings, notes and enabled-plugin state locally.
+- contextMenus: build the action/page context menus (built-in actions plus commands
+  contributed by the plugins the user has enabled).
+- bookmarks: READ-ONLY. The new-tab page renders the user's bookmark tree as dock icons.
+  The extension never creates, edits, moves or deletes bookmarks (no bookmarks.create /
+  update / move / remove call exists in the codebase).
+- tabs: needed for the tab guard. Chromium only populates lastAccessed when the tabs
+  permission is granted, so without it the "idle for N minutes" calculation is impossible.
+  We read url and lastAccessed, and set autoDiscardable=false so the browser does not
+  discard tabs under memory pressure. The extension never closes, discards, freezes or
+  reloads a tab.
+- scripting (Chromium only, MV3): used exclusively to register the two optional "inject"
+  plugins' content scripts at runtime via scripting.registerContentScripts. Nothing is
+  registered unless the user enables such a plugin AND grants the optional host permission;
+  registrations are removed when the plugin is disabled or uninstalled. The manifest
+  declares no static content_scripts, and scripts run in the ISOLATED world only.
+- optional_host_permissions "<all_urls>": declared as OPTIONAL only for those inject
+  plugins. It is never granted by default and never requested on install; it is requested
+  from a user gesture when the user enables an inject plugin, and can be revoked at any
+  time from the extension's settings page.
+
+Data collection: nothing is collected or transmitted (the extension makes zero network
+requests). On AMO this is declared in the manifest via
+browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
+```
+
+中文版（Edge 用）：本扩展纯本地运行，无账号、无服务器、无统计、无任何网络请求，不加载远程代码；`bookmarks` 仅**只读**用于把书签渲染成程序坞图标（全仓无 `bookmarks.create/update/move/remove`）；`tabs` 仅用于读取 `lastAccessed` / `url` 并设置 `autoDiscardable=false` 阻止浏览器回收标签，从不关闭、休眠或重载标签；`scripting` 仅在用户启用注入型插件并授予可选 host 权限后，通过 `scripting.registerContentScripts` 动态注册该插件的脚本（清单里没有任何静态 `content_scripts`，脚本只跑在 ISOLATED 世界），插件停用或卸载即注销；可选 `optional_host_permissions` 默认不授予、需用户手势授权、可随时撤销。
+
+## 七、提交台账
+
+| 商店 | 版本 | 提交日期 | 状态 | 回执 / 驳回理由 | 后续动作 |
+| --- | --- | --- | --- | --- | --- |
+| Firefox AMO | `0.1.2` | 待提交 | 未提交 | — | 上传 `noah-0.1.2-firefox.zip`；被索要源码时传 sources |
+| Chrome Web Store | `0.1.2` | 待提交 | 未提交 | — | 上传 `noah-0.1.2-chrome.zip`；权限备注见第六节 |
+| Edge Add-ons | `0.1.2` | 待提交 | 未提交 | — | 同一份 chrome zip；附中文备注 |
