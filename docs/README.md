@@ -14,6 +14,7 @@
 | [`store/listing.md`](store/listing.md) | **商店材料（v0.1.2, 2027-01-02）**：zh/en 名称、短描述、详细描述、分类与关键词、四页截图（`screenshots/<locale>/` 与说明文案）、提审表单对照 |
 | [`store/privacy.md`](store/privacy.md) | **隐私说明（v0.1.2, 2027-01-02）**：不收集数据 / 无网络请求 / 权限逐条用途 / 数据留存与撤销 / 第三方与联系 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M8）、M0 收尾清单、任务台账（N-01~N-18、M5~M8）与暂缓边界 |
+| [`checklists/release-0.1.3.md`](checklists/release-0.1.3.md) | **0.1.3 发版清单（2027-01-02 建立）**：前置条件、7 处版本/文案对齐、门禁与真机、tag 与 Release、AMO 上传新版本、出错时的处理 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |
 | [`decisions/0002-界面层采用-vue.md`](decisions/0002-界面层采用-vue.md) | ADR-0002：界面层采用 Vue 3、框架只入 `entrypoints`、`compile` 换 `vue-tsc`、ESLint 取 `flat/essential` 的理由与体积代价 |
 | [`decisions/0003-卸载撤销保持单格.md`](decisions/0003-卸载撤销保持单格.md) | ADR-0003：插件卸载撤销只留一格（手滑兜底 ≠ 回收站）；连续卸载两个插件时第一个的配置不可恢复，是有意识接受的代价；改多格需另立 ADR |
