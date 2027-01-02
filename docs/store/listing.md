@@ -191,6 +191,27 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 
 | 商店 | 版本 | 提交日期 | 状态 | 回执 / 驳回理由 | 后续动作 |
 | --- | --- | --- | --- | --- | --- |
-| Firefox AMO | `0.1.2` | 待提交 | 未提交 | — | 上传 `noah-0.1.2-firefox.zip`；被索要源码时传 sources |
-| Chrome Web Store | `0.1.2` | 待提交 | 未提交 | — | 上传 `noah-0.1.2-chrome.zip`；权限备注见第六节 |
+| Firefox AMO | `0.1.2` | 2027-01-02 | 已提交，待人工审核 | 清单后台 `noah-desktop`，扩展 id `noah@futbyte.dev`，Developer Hub 流水号见 `developers/addon/noah-desktop/` | 等确认邮件；被驳回按理由改，通过后补 zh-CN 翻译与截图组 |
+| Chrome Web Store | `0.1.2` | 待提交 | 未提交（**阻塞：开发者账号未注册、$5 未付**） | — | 付费后才能上传 `noah-0.1.2-chrome.zip`；权限备注见第六节 |
 | Edge Add-ons | `0.1.2` | 待提交 | 未提交 | — | 同一份 chrome zip；附中文备注 |
+
+### AMO 提交实况（2027-01-02）
+
+实际走的表单取值，与上面第一~六节的差异只在这里，复审时按这张表看：
+
+| 表单字段 | 实际提交值 | 备注 |
+| --- | --- | --- |
+| 分发方式 | On this site（listed） | 公开上架，非 unlisted/enterprise |
+| 版本 / 包 | `0.1.2` / `noah-0.1.2-firefox.zip`（122795 B） | 自动校验 0 error、3 warning |
+| Add-on URL（slug） | `noah-desktop` | `noah` 已被占用，AMO 当场报「This slug is already in use」，改用 `noah-desktop` |
+| Name | `Noah` | 上传包内名称自动带入，未改 |
+| Summary | en 短描述（99 字符，上限 250） | 包内 `description` 带入的是中文，已按 en 文案覆盖 |
+| Description | en 详细描述（2104 字符） | 第二节文案原样 |
+| Categories | Appearance / Bookmarks / Tabs（各 1） | AMO 分类表里没有 Productivity，按实际功能选这三项 |
+| License | All Rights Reserved | 与仓库 `LICENSE`（源码可见、保留所有权利）一致 |
+| Privacy Policy | 勾选 + `https://github.com/dukeJuniorYang/Noah/blob/main/docs/store/privacy.md` | 指向公开仓库里的 `privacy.md` |
+| Support email / website | `futbyte@qq.com` / `https://github.com/dukeJuniorYang/Noah` | 账号本身已公开该邮箱 |
+| Notes to Reviewer | 第六节英文成稿 + 两段补充 | 补充 1：`innerHTML` 警告来自 Vue 3 运行时（`src/` 内 0 匹配）；补充 2：sources.zip 在 GitHub Release 可下载 |
+| Need to submit source code? | Yes → 上传 `noah-0.1.2-sources.zip`（526912 B） | 因为用了 Vite/Rollup 打包 + 压缩 + Vue SFC 编译；`README.md` 内含 Node ≥22 / npm ≥10 与 `npm install` + `npm run build:firefox` 步骤 |
+
+> 3 条 warning 里唯一与拒绝风险相关的是 `Unsafe assignment to innerHTML`，已实测定位到打包后的 `useThemeMode-*.js`（Vue 运行时静态模板插入），扩展自身代码零匹配，已在 Reviewer Notes 里主动写明。
