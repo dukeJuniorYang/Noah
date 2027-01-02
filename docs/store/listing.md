@@ -221,25 +221,56 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 
 > 3 条 warning 里唯一与拒绝风险相关的是 `Unsafe assignment to innerHTML`，已实测定位到打包后的 `useThemeMode-*.js`（Vue 运行时静态模板插入），扩展自身代码零匹配，已在 Reviewer Notes 里主动写明。
 
-## 八、AMO 审核通过后要补的两件事（#84）
+## 八、AMO 待办（#84）：locale 与媒体，2027-01-02 实测校正
 
-AMO 的 listing **按语言各存一套**，2027-01-02 的提交只填了 `en-US`（表单默认 locale 是 en-US，上传包里的中文 `description` 会被带进默认 locale，已按 en 文案覆盖），`zh-CN` 一套是空的，截图也一张没传。两件事都等审核出结果再做——**审核期间改 listing 会把提交打回队列，白等一轮**。
+**先看现状，再谈补什么**。下面这些不是从 API 状态码推断的，是在**登录状态**的 Developer Hub（`/developers/addon/noah-desktop/edit`）上逐字读到的：
 
-### 8.1 zh-CN 本地化字段（可直接粘贴）
+| 项 | 实测值 |
+| --- | --- |
+| Status | **Awaiting Review**（待人工审核） |
+| Listed Version | `0.1.2` |
+| Last Updated | Jan. 2, 2027 |
+| Default Locale | **中文 (简体)**（`zh-cn`） |
+| Summary / Description 所在 locale | `zh-cn` 这一套——**但里面挂的是英文文案** |
+| `en-US` 一套 | 空 |
+| Images | 只有 AMO 默认图标占位（自定义 icon 未上传）、Screenshots **0 张** |
 
-| AMO 字段 | zh-CN 取值 |
+所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填，且顺序有讲究**：现在英文访客能看懂，是因为默认 locale 里放的本来就是英文；如果只把 `zh-cn` 换成中文而不管 `en-US`，英文访客会立刻看到中文。**先落 `en-US`，再改 `zh-cn`**，中间不留这个窗口。
+
+> 审核期间改 listing 这一点：本文件早前写过「会打回队列」，那只是按保守假设定的口径，未经实测；版号审核与产品页文案在 AMO 上是两件事。仍按已定案执行——**等审核结果出来再动**，不拿排队时间去赌。
+
+### 8.1 第一步：`en-US` 一套（把现有英文搬过去）
+
+| AMO 字段 | `en-US` 取值 |
 | --- | --- |
 | Name | `Noah` |
-| Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，AMO 上限 250；本节写作时按字符数实测过一遍，直接整句粘贴，别让输入框自己截断） |
-| Description | 第一节「详细描述」代码块原文，一字不改——**唯一例外是末段「■ 关于本版」的版本号**：补这一套时若包已抬到 `0.1.3`，那句要从 `v0.1.2 是首个上架版本` 改成 `v0.1.3`（并把新增能力写进去），否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
-| Categories | Appearance / Bookmarks / Tabs（与 en-US 一致，AMO 分类表无 Productivity） |
+| Summary | `Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`（这是 2027-01-02 提交时实际填的原文，逐字沿用，别改写） |
+| Description | 第二节「详细描述」代码块原文，一字不改 |
+| Categories | Appearance / Bookmarks / Tabs |
 | License | All Rights Reserved |
-| Homepage / Support email | `https://github.com/dukeJuniorYang/Noah` / `futbyte@qq.com` |
-| Privacy policy | 与 en-US 提交时填的完全同一条：`https://github.com/dukeJuniorYang/Noah/blob/main/docs/store/privacy.md`（台账第七节有记，别写成相对路径或仓库首页） |
+| Email / Website | `futbyte@qq.com` / `https://github.com/dukeJuniorYang/Noah` |
 
-### 8.2 截图组（8 张，zh 与 en 各一套）
+### 8.2 第二步：`zh-CN` 一套（换成中文）
 
-文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面，弹窗那张太窄，不适合当门面：
+| AMO 字段 | `zh-CN` 取值 |
+| --- | --- |
+| Name | `Noah` |
+| Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，AMO 上限 250；整句粘贴，别让输入框截断） |
+| Description | 第一节「详细描述」代码块原文。**唯一例外是末段「■ 关于本版」的版本号**：若补这一套时包已抬到 `0.1.3`，那句要从 `v0.1.2 是首个上架版本` 改成 `v0.1.3` 并把新增能力写进去，否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
+| Categories | Appearance / Bookmarks / Tabs（与 `en-US` 一致） |
+| License | All Rights Reserved |
+| Email / Website | 同上 |
+
+两套填完，切到 `en-US` 与 `zh-cn` 各看一遍产品页，确认语言不再串（产品页要审核通过后才公开）。
+
+### 8.3 图标与截图（与 locale 无关，做一次就够）
+
+| 项 | 取值 |
+| --- | --- |
+| Add-on icon | 上传 `public/icon-128.png`（128×128 PNG）——现在挂的还是 AMO 默认灰图标 |
+| Screenshots | 8 张，`zh-CN` 与 `en-US` 各 4 张，顺序见下表 |
+
+截图文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面，弹窗那张太窄，不适合当门面：
 
 | 上传顺序 | 文件 | 为什么排这儿 |
 | --- | --- | --- |
@@ -250,7 +281,7 @@ AMO 的 listing **按语言各存一套**，2027-01-02 的提交只填了 `en-US
 
 两套图都传：AMO 会按访问者语言取对应那一套。
 
-### 8.3 Edge 用的 1280×800 一套（#88 已闭环）
+### 8.4 Edge 用的 1280×800 一套（#88 已闭环）
 
 Edge Add-ons 的截图要求是 **1280×800 起**（没有 320 窄图这一说），所以提 Edge 时把 `01-popup.png` 换成合成好的 `01-popup-wide.png`，其余三张直接复用：
 
