@@ -11,6 +11,7 @@
  *
  * 产出（默认写到 `docs/store/screenshots/<locale>/`）：
  *   `01-popup.png`（按页面自身尺寸，popup 本来就不是整页）
+ *   `01-popup-wide.png`（把弹窗居中合成到 1280×800 画布，**Edge 提审用**；AMO 用窄图）
  *   `02-options.png` `03-market.png` `04-newtab.png`（1280×800，商店推荐尺寸）
  *
  * 口径：
@@ -19,8 +20,9 @@
  *      不自己选词条表：拍出来的就是浏览器真实渲染的那一版；
  *   3. 不等动画：`document.fonts.ready` + 两帧 rAF + 固定 400ms，够新标签页的壁纸与玻璃层稳定。
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 const PAGES = [
   // popup 是弹窗，不是整页：宽度取 `popup/style.css` 里写死的 320，高度量出来。
@@ -38,6 +40,21 @@ const PAGES = [
 ]
 const FULL_WIDTH = 1280
 const FULL_HEIGHT = 800
+const POPUP_WIDTH = 320
+
+/**
+ * `01-popup-wide.png` 的画布文案（Issue #88）。
+ *
+ * 为什么要有这张：Edge Add-ons 的截图要求 1280×800 起，而弹窗本身只有 320 宽。
+ * 直接放大等于把界面糊掉，所以做成**合成图**——左侧一句主张，右侧是原尺寸弹窗（1:1，不缩放），
+ * 底衬与阴影都画在合成页里，界面像素一个都不改。
+ *
+ * 文案两套，取法与界面语言同源（`chrome.i18n.getUILanguage()`），保证 zh 图配中文、en 图配英文。
+ */
+const WIDE_COPY = {
+  zh: { lead: '一眼看清状态', sub: '一键启用 · 主题三态 · 数据只在本机' },
+  en: { lead: 'State at a glance', sub: 'One switch · Three theme modes · Stored locally' },
+}
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -150,6 +167,121 @@ async function waitReady(client, sessionId) {
     await sleep(250)
   }
   throw new Error('页面 10 秒内没有就绪')
+}
+
+/**
+ * 拍一张「合成专用」的弹窗图（不落盘，商店那张窄图还是 `01-popup.png`）。
+ *
+ * 为什么不能直接拿 `01-popup.png` 去贴：弹窗页的底色不是纯色，而是那套品牌壁纸
+ * （`.md-wall` 里的远山/近山/湖面/反光四层渐变，实测四角 `#aebed5` → `#cdcfd0`）。
+ * 整块贴上画布必然留下矩形接缝，看起来像窗口被切了一刀。
+ *
+ * 处理办法是把它当一扇「小窗」：只多藏掉底部那条空的撤销条（`UndoBar` 没有状态时只剩一条
+ * 空玻璃，留着像没画完），其余像素原样；合成页给整块套圆角与投影，壁纸的四边就成了窗口轮廓。
+ */
+async function capturePopupWindow(client, extensionId) {
+  const { targetId } = await client.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+  })
+  const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true })
+  try {
+    await client.send('Page.enable', {}, sessionId)
+    await client.send(
+      'Emulation.setDeviceMetricsOverride',
+      { width: POPUP_WIDTH, height: 900, deviceScaleFactor: 2, mobile: false },
+      sessionId,
+    )
+    await waitReady(client, sessionId)
+    await sleep(400)
+    const height = await evaluate(
+      client,
+      sessionId,
+      `(() => {
+        const footer = document.querySelector('main > footer')
+        if (footer) footer.style.display = 'none'
+        const main = document.querySelector('main')
+        return Math.ceil(main ? main.getBoundingClientRect().bottom : 0)
+      })()`,
+    )
+    if (!height) throw new Error('量不到弹窗内容高度，合成会截到空白')
+    console.log(`· 合成用弹窗 ${POPUP_WIDTH}×${height}（已隐藏空撤销条）`)
+    const shot = await client.send(
+      'Page.captureScreenshot',
+      {
+        format: 'png',
+        fromSurface: true,
+        clip: { x: 0, y: 0, width: POPUP_WIDTH, height, scale: 1 },
+      },
+      sessionId,
+    )
+    return shot.data
+  } finally {
+    await client.send('Target.closeTarget', { targetId })
+  }
+}
+
+/**
+ * 把弹窗合成到 1280×800 画布（Issue #88）。
+ *
+ * 做法是「用浏览器画」而不是引图像库：临时写一个合成页（`file://`），页里放一张 `<img>` 显式
+ * 设 `width: 320px`（拿到的 PNG 是 @2x，640 物理像素压回 320 CSS 像素，1:1 呈现，不放大不糊），
+ * 再按 1280×800 @2x 截一次。这样零新依赖，配色与字体跟仓库其他截图同源（系统字体栈）。
+ */
+async function composeWidePopup(client, outDir, locale, extensionId) {
+  const copy = WIDE_COPY[String(locale).toLowerCase().startsWith('zh') ? 'zh' : 'en']
+  const base64 = await capturePopupWindow(client, extensionId)
+  const html = `<!doctype html>
+<html lang="${locale}"><head><meta charset="utf-8"><title>Noah</title><style>
+  *{box-sizing:border-box}
+  body{position:relative;margin:0;width:${FULL_WIDTH}px;height:${FULL_HEIGHT}px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;gap:68px;color:#1d1d1f;
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    background:radial-gradient(1000px 660px at 24% 22%,#ffffff 0%,#f4f4f6 58%,#e9eaee 100%)}
+  .copy{position:relative;max-width:470px}
+  .badge{display:inline-flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.14em;
+    text-transform:uppercase;color:#6e6e73}
+  .dot{width:9px;height:9px;border-radius:50%;background:#0a84ff;box-shadow:0 0 0 6px rgba(10,132,255,.14)}
+  h1{margin:22px 0 16px;font-size:64px;line-height:1.04;letter-spacing:-.025em}
+  p{margin:0;font-size:21px;line-height:1.55;color:#3c3c43}
+  /* 弹窗按「小窗」处理：圆角把壁纸四边收成窗口轮廓，再加一圈柔光投影。 */
+  .shot{overflow:hidden;border-radius:18px;
+    box-shadow:0 28px 60px rgba(31,35,41,.22),0 4px 12px rgba(31,35,41,.10),
+      0 0 0 1px rgba(31,35,41,.07)}
+  .shot img{display:block;width:${POPUP_WIDTH}px}
+</style></head><body>
+  <div class="copy">
+    <span class="badge"><i class="dot"></i>Noah</span>
+    <h1>${copy.lead}</h1>
+    <p>${copy.sub}</p>
+  </div>
+  <div class="shot"><img src="data:image/png;base64,${base64}" alt="Noah popup"></div>
+</body></html>`
+
+  const tmpFile = join(tmpdir(), `noah-wide-popup-${process.pid}-${Date.now()}.html`)
+  writeFileSync(tmpFile, html, 'utf8')
+  try {
+    const url = `file:///${tmpFile.replaceAll('\\', '/')}`
+    const { targetId } = await client.send('Target.createTarget', { url })
+    const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true })
+    await client.send('Page.enable', {}, sessionId)
+    await client.send(
+      'Emulation.setDeviceMetricsOverride',
+      { width: FULL_WIDTH, height: FULL_HEIGHT, deviceScaleFactor: 2, mobile: false },
+      sessionId,
+    )
+    await waitReady(client, sessionId)
+    await sleep(400)
+    const shot = await client.send(
+      'Page.captureScreenshot',
+      { format: 'png', fromSurface: true, captureBeyondViewport: false },
+      sessionId,
+    )
+    writeFileSync(resolve(outDir, '01-popup-wide.png'), Buffer.from(shot.data, 'base64'))
+    console.log(`✓ 01-popup-wide.png  ${FULL_WIDTH}×${FULL_HEIGHT}（@2x，合成）`)
+    await client.send('Target.closeTarget', { targetId })
+  } finally {
+    rmSync(tmpFile, { force: true })
+  }
 }
 
 async function main() {
@@ -316,6 +448,9 @@ async function main() {
 
     await client.send('Target.closeTarget', { targetId })
   }
+
+  // 四张拍完再合成宽图（宽图里的弹窗是另外重拍的「小窗」版，口径与窄图一致）。
+  await composeWidePopup(client, outDir, locale, extensionId)
 
   client.ws.close()
 }
