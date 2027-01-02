@@ -90,6 +90,8 @@ describe('i18n 词条表', () => {
           'total',
           'idle',
           'minutes',
+          // 按窗口分组那一行（M7-8 / #87）：`index` 是展示位次，不是 windowId。
+          'index',
         ]).toContain(placeholder)
       }
     }

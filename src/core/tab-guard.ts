@@ -201,18 +201,69 @@ export function idleTabsOf(tabs: readonly TabFacts[], options: IdleScanOptions):
 }
 
 /**
- * 一次盘点的结果，也就是界面上那两个数字的来源：
- * - `total`：当前所有窗口的标签总数（含特权页，用户看到的「我有多少个标签」就是它）
- * - `idle`：其中闲置到阈值的候选数（只是候选，不关）
- * - `guarded`：普通页里已经设成 `autoDiscardable = false` 的个数
+ * 一个窗口的盘点结果（M7-8 / Issue #87）。
+ *
+ * 为什么要按窗口拆：总数字只会往上走，用户看到「共 37 个标签」时没法知道是哪一个窗口在堆积。
+ * 按窗口分组是**零新权限**的做法——`tabs.query` 本来就带 `windowId`，不需要 `processes` 之类
+ * 会扩大审核面的能力。只做只读统计，不做「一键关掉」：那与 `privacy.md` 里「从不关闭你的页面」
+ * 的对外承诺冲突。
  */
+export interface GuardWindowDigest {
+  readonly windowId: number
+  readonly total: number
+  readonly idle: number
+}
+
+/** 一次盘点：总数、闲置候选、已守护，外加按窗口分组的明细。 */
 export interface GuardDigest {
   readonly total: number
   readonly idle: number
   readonly guarded: number
+  readonly windows: readonly GuardWindowDigest[]
 }
 
-export const EMPTY_GUARD_DIGEST: GuardDigest = { total: 0, idle: 0, guarded: 0 }
+export const EMPTY_GUARD_DIGEST: GuardDigest = { total: 0, idle: 0, guarded: 0, windows: [] }
+
+/**
+ * 按窗口分组统计。
+ *
+ * 只统计带合法 `windowId` 的标签——`WINDOW_ID_NONE`（-1）表示「不属于任何窗口」，把它们塞进
+ * 某一组只会让数字对不上。排序固定为「标签多的窗口在前，同数按 windowId 升序」，界面因此不会
+ * 每次刷新都跳序。
+ */
+export function windowDigestsOf(
+  tabs: readonly TabFacts[],
+  options: IdleScanOptions,
+): GuardWindowDigest[] {
+  const idleIds = new Set(
+    idleTabsOf(tabs, options)
+      .map((tab) => tab.id)
+      .filter((id): id is number => typeof id === 'number'),
+  )
+  const byWindow = new Map<number, { total: number; idle: number }>()
+
+  for (const tab of tabs) {
+    const windowId = tab.windowId
+
+    if (typeof windowId !== 'number' || !Number.isInteger(windowId) || windowId < 0) {
+      continue
+    }
+
+    const entry = byWindow.get(windowId) ?? { total: 0, idle: 0 }
+
+    entry.total += 1
+
+    if (typeof tab.id === 'number' && idleIds.has(tab.id)) {
+      entry.idle += 1
+    }
+
+    byWindow.set(windowId, entry)
+  }
+
+  return [...byWindow.entries()]
+    .map(([windowId, entry]) => ({ windowId, total: entry.total, idle: entry.idle }))
+    .sort((left, right) => right.total - left.total || left.windowId - right.windowId)
+}
 
 export function digestOf(tabs: readonly TabFacts[], options: IdleScanOptions): GuardDigest {
   const guardable = selectGuardTargets(tabs)
@@ -221,6 +272,7 @@ export function digestOf(tabs: readonly TabFacts[], options: IdleScanOptions): G
     total: tabs.length,
     idle: idleTabsOf(tabs, options).length,
     guarded: guardable.filter((tab) => tab.autoDiscardable === false).length,
+    windows: windowDigestsOf(tabs, options),
   }
 }
 

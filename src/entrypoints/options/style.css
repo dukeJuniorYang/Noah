@@ -312,6 +312,30 @@ body {
   text-align: right;
 }
 
+/* 标签守护的按窗口分组（M7-8 / #87）：整体右对齐，跟上面那行总结数字同一列 */
+.guard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.guard__windows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: right;
+}
+
+.guard__window {
+  color: var(--md-ink-muted);
+  font-size: var(--noah-font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
 .hub__empty {
   margin: 0;
   padding: 6px 0 2px;

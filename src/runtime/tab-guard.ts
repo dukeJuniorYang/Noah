@@ -12,6 +12,7 @@
 import { browser } from 'wxt/browser'
 import {
   digestOf,
+  EMPTY_GUARD_DIGEST,
   selectGuardTargets,
   type GuardDigest,
   type GuardSettings,
@@ -89,7 +90,7 @@ export async function digestTabs(
   now: number = Date.now(),
 ): Promise<GuardDigest> {
   if (typeof browser.tabs?.query !== 'function') {
-    return { total: 0, idle: 0, guarded: 0 }
+    return EMPTY_GUARD_DIGEST
   }
 
   const tabs = (await browser.tabs.query({})) as TabFacts[]

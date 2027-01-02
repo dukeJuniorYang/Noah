@@ -19,6 +19,7 @@ import {
   renderIdleHint,
   selectGuardTargets,
   type TabFacts,
+  windowDigestsOf,
 } from '@/core/tab-guard'
 
 const NOW = 1_700_000_000_000
@@ -181,19 +182,93 @@ describe('digestOf', () => {
   it('总数含特权页，闲置只数候选，已守护数看 autoDiscardable', () => {
     const digest = digestOf(
       [
-        tab({ id: 1, lastAccessed: NOW - 1 * MINUTE, autoDiscardable: false }),
-        tab({ id: 2, lastAccessed: NOW - 5 * MINUTE, autoDiscardable: false }),
-        tab({ id: 3, url: 'chrome://settings', autoDiscardable: true }),
-        tab({ id: 4, lastAccessed: NOW - 90 * MINUTE, autoDiscardable: true }),
+        tab({ id: 1, windowId: 10, lastAccessed: NOW - 1 * MINUTE, autoDiscardable: false }),
+        tab({ id: 2, windowId: 10, lastAccessed: NOW - 5 * MINUTE, autoDiscardable: false }),
+        tab({ id: 3, windowId: 11, url: 'chrome://settings', autoDiscardable: true }),
+        tab({ id: 4, windowId: 11, lastAccessed: NOW - 90 * MINUTE, autoDiscardable: true }),
       ],
       { idleMinutes: 30, now: NOW },
     )
 
-    expect(digest).toEqual({ total: 4, idle: 1, guarded: 2 })
+    expect(digest).toEqual({
+      total: 4,
+      idle: 1,
+      guarded: 2,
+      windows: [
+        { windowId: 10, total: 2, idle: 0 },
+        { windowId: 11, total: 2, idle: 1 },
+      ],
+    })
   })
 
   it('空快照给全零', () => {
     expect(digestOf([], { idleMinutes: 30, now: NOW })).toEqual(EMPTY_GUARD_DIGEST)
+  })
+})
+
+describe('windowDigestsOf', () => {
+  it('按窗口分组，闲置只数该窗口内的候选', () => {
+    const windows = windowDigestsOf(
+      [
+        tab({ id: 1, windowId: 10, lastAccessed: NOW - 1 * MINUTE }),
+        tab({ id: 2, windowId: 10, lastAccessed: NOW - 40 * MINUTE }),
+        tab({ id: 3, windowId: 10, lastAccessed: NOW - 50 * MINUTE }),
+        tab({ id: 4, windowId: 12, lastAccessed: NOW - 5 * MINUTE }),
+      ],
+      { idleMinutes: 30, now: NOW },
+    )
+
+    expect(windows).toEqual([
+      { windowId: 10, total: 3, idle: 2 },
+      { windowId: 12, total: 1, idle: 0 },
+    ])
+  })
+
+  it('排序固定为标签多的在前，同数按 windowId 升序', () => {
+    const windows = windowDigestsOf(
+      [
+        tab({ id: 1, windowId: 42 }),
+        tab({ id: 2, windowId: 7 }),
+        tab({ id: 3, windowId: 7 }),
+        tab({ id: 4, windowId: 11 }),
+        tab({ id: 5, windowId: 11 }),
+      ],
+      { idleMinutes: 30, now: NOW },
+    )
+
+    expect(windows.map((window) => window.windowId)).toEqual([7, 11, 42])
+  })
+
+  it('WINDOW_ID_NONE 与缺失 windowId 不进任何组', () => {
+    const windows = windowDigestsOf(
+      [
+        tab({ id: 1, windowId: -1 }),
+        tab({ id: 2 }),
+        tab({ id: 3, windowId: 20, lastAccessed: NOW - 1 * MINUTE }),
+      ],
+      { idleMinutes: 30, now: NOW },
+    )
+
+    expect(windows).toEqual([{ windowId: 20, total: 1, idle: 0 }])
+  })
+
+  it('传了 windowId 选项时只有该窗口会记闲置', () => {
+    const windows = windowDigestsOf(
+      [
+        tab({ id: 1, windowId: 10, lastAccessed: NOW - 90 * MINUTE }),
+        tab({ id: 2, windowId: 11, lastAccessed: NOW - 90 * MINUTE }),
+      ],
+      { idleMinutes: 30, now: NOW, windowId: 11 },
+    )
+
+    expect(windows).toEqual([
+      { windowId: 10, total: 1, idle: 0 },
+      { windowId: 11, total: 1, idle: 1 },
+    ])
+  })
+
+  it('空快照没有窗口', () => {
+    expect(windowDigestsOf([], { idleMinutes: 30, now: NOW })).toEqual([])
   })
 })
 
