@@ -128,7 +128,7 @@ Noah/
 ├── scripts/                # 真机验证脚本（CDP 装载扩展 + 四入口链路断言）
 ├── docs/                   # 方案、UI 规格、ADR、架构、里程碑与任务台账
 ├── .github/                # CI、CODEOWNERS、dependabot、SECURITY
-├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，与 static gate 对等）
+├── .gitee/workflows/       # Gitee Go 流水线定义（static-gate.yml，暂未启用，留作模板）
 ├── wxt.config.ts           # 扩展清单与构建配置
 └── package.json
 ```

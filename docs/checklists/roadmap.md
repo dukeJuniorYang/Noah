@@ -15,7 +15,7 @@
 | M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
 | M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
 | M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线与提醒 | 完成（M7-0~M7-7 全部交付：M7-5 手动休眠 → M7-6 自动提醒 → **M7-7 用户叫停 `tabs.discard`，改「标签守护」**，清单键 `notify` 也随之改名 `protect`，见 `docs/plan-2027-01.md` §5-1） |
-| M8 | 收口与分发 | 版本与 Release、商店材料、依赖许可证扫描、真实上架、Projects 看板、Gitee Go 流水线、真机进 CI | 部分完成（M8-3 / M8-4 / M8-5 / 提交准备 已交付，版本定版 `0.1.2`；**AMO 已提交待审核**，Chrome 决定不上架，Edge 待微软账号；M8-1 / M8-2 缺外部前置，M8-6 为观察项） |
+| M8 | 收口与分发 | 版本与 Release、商店材料、依赖许可证扫描、真实上架、Projects 看板、Gitee Go 流水线、真机进 CI | 部分完成（M8-3 / M8-4 / M8-5 / 提交准备 / **M8-1 看板** 已交付，版本定版 `0.1.2`；**AMO 已提交待审核**，Chrome 决定不上架，Edge 待微软账号；**M8-2 决定不做**，M8-6 为观察项） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
 
@@ -32,8 +32,8 @@
 - [x] Gitee 镜像同步（`git push gitee main` 已通）
 - [x] 真实扩展环境验证：popup ↔ background ↔ `chrome.storage` 链路（`scripts/verify-extension.mjs`，10/10 项通过）
 - [x] 远端 Issue 模板（issue forms：任务 / 缺陷 + 关闭空 Issue）与标签体系（`type` / `area` / `stage` / `status` 四组共 15 个）
-- [ ] Projects 看板四列（阻塞：当前 PAT 仅 `repo, workflow` 两个 scope，缺 `project`）
-- [ ] Gitee Go 静态门禁流水线（定义已入库 `.gitee/workflows/static-gate.yml`，待在控制台建流水线并核对公共池可用性；Gitee 侧分支保护的前置）
+- [x] Projects 看板四列（`https://github.com/users/dukeJuniorYang/projects/3`，四列 `待办` / `在做` / `待审核（商店）` / `已完成`，`#82`~`#89` 全部入列；由网页会话直接建，绕开了 PAT 缺 `project` scope 的死结）
+- [x] ~~Gitee Go 静态门禁流水线~~ **决定不做**（`#83` wontfix）：门禁只认 GitHub Actions 一条，Gitee 仓保持只读镜像；`.gitee/workflows/static-gate.yml` 留作可复用模板，需要时再建
 
 ## 3. 任务台账
 
@@ -119,6 +119,7 @@
 | 2027-01-02 | 版本定版 `0.1.1` + 隐私说明纠偏（PR #75） | `v0.1.0` 已发布，商店不接受重复版本号 → `package.json` / `package-lock.json` 抬到 `0.1.1`，`[Unreleased]` 归档为 `## [0.1.1] - 2027-01-02`；同时修掉隐私说明里 `bookmarks` 权限的误述（原称「按住 ⌘/Ctrl 点 Dock 会新建书签」，实际全仓无 `bookmarks.create/remove/update`，改为「纯只读」）；`docs/README.md` 索引与 `docs/ui-spec.md` 适用版本同步 |
 | 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 | 2027-01-02 | AMO 真实上架（M8-提交） | 人工在 AMO 控制台提交 `0.1.2`：listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + sources.zip，校验 0 error / 3 warning；状态「待人工审核」。同时定案 **Chrome 商店不上架**（国内不可用），上架目标收窄为 AMO + Edge |
+| 2027-01-02 | M8-1 看板建成 / M8-2 定案不做 | 剩余工作先开成 Issue #82~#89 并打 `stage: M8` 标签，再建 Projects v2 看板（四列、`#82`~`#89` 入列）；`project` scope 走不通——device flow 的 Authorize 按钮恒 `disabled`，改由网页会话建板。Gitee Go 流水线（#83）标 wontfix：镜像侧不承载 PR/Review，第二条门禁只是重复消耗额度，门禁只认 GitHub Actions 一条 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
@@ -134,9 +135,9 @@
 | --- | --- |
 | `type:` | `feature` / `bug` / `docs` / `chore` |
 | `area:` | `core` / `runtime` / `entrypoints` / `ci` / `docs`（对应 `docs/architecture.md` 的分层） |
-| `stage:` | `M0` / `M1` / `M2`（对应里程碑） |
+| `stage:` | `M0` / `M1` / `M2` / `M8`（对应里程碑） |
 | `status:` | `blocked`（等外部条件）/ `needs-decision`（等口径拍板） |
 
 另有 `deps` 标记依赖升级与许可证事项。
 
-看板列口径已定，待有 `project` scope 的凭据后建：**待办 → 进行中 → 待验收 → 完成**；一条 Issue 同一时刻只在一列，「待验收」表示 PR 已开但 `static gate` 未绿或未合并。
+看板已建：`https://github.com/users/dukeJuniorYang/projects/3`「Noah 交付看板」，View 1 为表格、View 2 为看板，四列 **待办 / 在做 / 待审核（商店） / 已完成**（`Status` 字段的三个默认选项已改成中文，另加「待审核（商店）」）。一条 Issue 同一时刻只在一列；「待审核（商店）」留给「材料已交、等商店审核」一类事项，当前 AMO `0.1.2` 在审核中但未单开 Issue。建板走的是已登录网页会话——PAT 的 device flow 在 Authorize 页恒 `disabled`，`project` scope 拿不到。
