@@ -43,6 +43,8 @@ cd C:\programWorkStation\Noah; git add -A; git commit -m "chore(release): 0.1.3"
 
 ## 4. Release 三资产（约 2 分钟）
 
+**顺序定案（2027-01-02）**：保持「tag → Release → 传包」这个次序不变。Release 只是记录动作，早做晚做都不影响 AMO 审核队列，所以不做「先传包再补 Release」的调整。
+
 对外说明已定稿在 `docs/release-notes/0.1.3.md`（**只写用户可见变化**，中英各一段；工程批次条目留在 `CHANGELOG.md` 的 `[0.1.3]` 段，不对外）。直接引用它，不要临场改词：
 
 ```powershell
