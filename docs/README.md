@@ -11,8 +11,8 @@
 | [`ui-spec.md`](ui-spec.md) | **界面与交互规格（v3.3, 2027-01-02）**：四入口信息架构、macOS 系统设计令牌（语义色 / 22px 控件规范 / 尺寸与间距）、Apple 图标网格、popup/options/market/newtab 交互细则、撤销状态机、数据模型、稳定 id 契约、落点清单与验收；§24 记标签守护 |
 | [`plan-2027-01.md`](plan-2027-01.md) | **方案 v2（2027-01-02 更新）**：现状基线、未实现功能清单（真缺口 / 覆盖缺口 / 工程尾巴 / 文档债）、M7（八片）与 M8 切片编排、预算余量与待拍板 |
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
-| [`store/listing.md`](store/listing.md) | **商店材料（v0.1.2, 2027-01-02）**：zh/en 名称、短描述、详细描述、分类与关键词、四页截图（`screenshots/<locale>/` 与说明文案）、提审表单对照 |
-| [`store/privacy.md`](store/privacy.md) | **隐私说明（v0.1.2, 2027-01-02）**：不收集数据 / 无网络请求 / 权限逐条用途 / 数据留存与撤销 / 第三方与联系 |
+| [`store/listing.md`](store/listing.md) | **商店材料（v0.1.3, 2027-01-02）**：zh/en 名称、短描述、详细描述、分类与关键词、四页截图（`screenshots/<locale>/` 与说明文案）、提审表单对照 |
+| [`store/privacy.md`](store/privacy.md) | **隐私说明（v0.1.3, 2027-01-02）**：不收集数据 / 无网络请求 / 权限逐条用途 / 数据留存与撤销 / 第三方与联系 |
 | [`store/compliance.md`](store/compliance.md) | **三商店上架合规矩阵（2027-01-02 建立）**：Chrome / AMO / Edge 各家硬条件与我们的证据、Chrome 单用途·权限理由·数据使用三段现成文本、差距台账、`check:store` 56 条断言口径；只求「可上架」不提交 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M8）、M0 收尾清单、任务台账（N-01~N-18、M5~M8）与暂缓边界 |
 | [`checklists/release-0.1.3.md`](checklists/release-0.1.3.md) | **0.1.3 发版清单（2027-01-02 建立）**：前置条件、7 处版本/文案对齐、门禁与真机、tag 与 Release、AMO 上传新版本、出错时的处理 |
