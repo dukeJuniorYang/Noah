@@ -15,7 +15,7 @@ import { useThemeMode } from '@/composables/useThemeMode'
 import { hasInjectCapability } from '@/core/plugin-inject'
 import type { PluginSettingValue } from '@/core/plugin-settings'
 import { isUpdateAvailable, type PluginAction, type PluginView } from '@/core/plugins'
-import { GUARD_PLUGIN_ID, type GuardDigest } from '@/core/tab-guard'
+import { GUARD_PLUGIN_ID, type GuardDigest, type GuardWindowDigest } from '@/core/tab-guard'
 import {
   buildSettingsNav,
   firstTargetOf,
@@ -580,6 +580,19 @@ const guardDigestText = computed(() => {
     .replace('{minutes}', String(digest.idleMinutes))
 })
 
+/**
+ * 每个窗口一行的文案（M7-8 / Issue #87）。
+ *
+ * 序号用展示位次而不是 `windowId`：Chrome 的窗口 id 是内部自增的，可能从 700 多开始，
+ * 摆到界面上只会让人以为「窗口 731 是什么」。
+ */
+function guardWindowText(digest: GuardWindowDigest, index: number): string {
+  return copy.options.guardWindow
+    .replace('{index}', String(index + 1))
+    .replace('{total}', String(digest.total))
+    .replace('{idle}', String(digest.idle))
+}
+
 function refreshPluginSettingsStats(): void {
   const configurable = views.value.filter(
     (plugin) => plugin.state !== 'available' && plugin.settings.length > 0,
@@ -1009,16 +1022,35 @@ onUnmounted(() => {
                   </svg>
                 </SettingsIconChip>
               </template>
-              <span
-                class="hub__capabilities"
-                data-guard-digest="1"
-                :data-guard-total="guardDigest.total"
-                :data-guard-idle="guardDigest.idle"
-                :data-guard-guarded="guardDigest.guarded"
-                :data-guard-minutes="guardDigest.idleMinutes"
-              >
-                {{ guardDigestText }}
-              </span>
+              <div class="guard">
+                <span
+                  class="hub__capabilities"
+                  data-guard-digest="1"
+                  :data-guard-total="guardDigest.total"
+                  :data-guard-idle="guardDigest.idle"
+                  :data-guard-guarded="guardDigest.guarded"
+                  :data-guard-minutes="guardDigest.idleMinutes"
+                >
+                  {{ guardDigestText }}
+                </span>
+                <!-- 按窗口分组（M7-8 / #87）：仍然是只读统计，不提供「关掉」入口 -->
+                <ul
+                  v-if="guardDigest.windows.length > 1"
+                  class="guard__windows"
+                  data-guard-windows="1"
+                >
+                  <li
+                    v-for="(windowDigest, index) in guardDigest.windows"
+                    :key="windowDigest.windowId"
+                    class="guard__window"
+                    data-guard-window="1"
+                    :data-guard-window-total="windowDigest.total"
+                    :data-guard-window-idle="windowDigest.idle"
+                  >
+                    {{ guardWindowText(windowDigest, index) }}
+                  </li>
+                </ul>
+              </div>
             </SettingRow>
 
             <SettingRow v-if="injectDeclared" :title="copy.market.capabilities.inject">

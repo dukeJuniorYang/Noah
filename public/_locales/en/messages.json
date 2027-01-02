@@ -441,6 +441,9 @@
   "optionsGuardValue": {
     "message": "{total} tabs open, {idle} idle for over {minutes} min"
   },
+  "optionsGuardWindow": {
+    "message": "Window {index}: {total} open, {idle} idle"
+  },
   "marketUninstallUndo": {
     "message": "Uninstalled {name} — undo within 5 seconds"
   },

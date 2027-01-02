@@ -542,6 +542,20 @@ const READ_GUARD_DIGEST = `(() => {
   }
 })()`
 
+/** 守护摘要下面按窗口分的那几行（M7-8 / #87）：每行的总数、闲置与展开后的文案。 */
+const READ_GUARD_WINDOWS = `(() => {
+  const list = document.querySelector('[data-guard-windows]')
+  const rows = [...document.querySelectorAll('[data-guard-window]')]
+  return {
+    present: Boolean(list),
+    rows: rows.map((row) => ({
+      text: row.textContent?.trim() ?? null,
+      total: row.getAttribute('data-guard-window-total') ?? null,
+      idle: row.getAttribute('data-guard-window-idle') ?? null,
+    })),
+  }
+})()`
+
 /** 市场详情里的卸载撤销入口（M7-6）：入口在不在、文案是否按模板展开、撤销后的插件态。 */
 const READ_MARKET_UNDO = `(() => {
   const notice = document.querySelector('[data-market-undo]')
@@ -2866,6 +2880,12 @@ async function main() {
     await sleep(400)
 
     // 设置中心那行摘要（M7-7）：数字必须与 `tabs/guard` 同源，文案按模板展开。
+    // 按窗口分组（M7-8 / #87）需要至少两个窗口才看得见，这里先开一个新窗口再重载面板。
+    await client.send('Target.createTarget', {
+      url: 'data:text/html,<title>noah-guard-window</title>',
+      newWindow: true,
+    })
+    await sleep(600)
     await run(optionsPage.sessionId, `(() => { location.reload(); return true })()`)
     await waitForReady(client, optionsPage.sessionId, 'options.html')
     await run(optionsPage.sessionId, CLICK_NAV(SUSPENSION_ID))
@@ -2886,6 +2906,31 @@ async function main() {
         guardPanel.minutes === '15' &&
         guardPanel.text === guardExpectedText,
       `panel=${JSON.stringify(guardPanel)} digest=${JSON.stringify(digestPanelSource)} expect=${JSON.stringify(guardExpectedText)}`,
+    )
+
+    // 按窗口分组（M7-8 / #87）：两行以上、每行文案按模板展开、各行合计等于总结数字。
+    const guardWindows = await run(optionsPage.sessionId, READ_GUARD_WINDOWS)
+    const windowRows = guardWindows?.rows ?? []
+    const windowTemplate = textOf(text, 'optionsGuardWindow')
+    const windowTextsOk = windowRows.every((row, index) => {
+      const expected = windowTemplate
+        .replace('{index}', String(index + 1))
+        .replace('{total}', String(row.total))
+        .replace('{idle}', String(row.idle))
+
+      return row.text === expected
+    })
+    const windowTotalSum = windowRows.reduce((sum, row) => sum + Number(row.total), 0)
+    const windowIdleSum = windowRows.reduce((sum, row) => sum + Number(row.idle), 0)
+
+    record(
+      '设置中心按窗口分组：行数与文案对得上，各行标签/闲置合计等于总数',
+      guardWindows?.present === true &&
+        windowRows.length >= 2 &&
+        windowTextsOk &&
+        windowTotalSum === digestPanelSource?.data?.total &&
+        windowIdleSum === digestPanelSource?.data?.idle,
+      `windows=${JSON.stringify(guardWindows)} sum=${windowTotalSum}/${windowIdleSum} digest=${JSON.stringify(digestPanelSource?.data)}`,
     )
 
     await run(marketPage.sessionId, SEND_PLUGIN_ACTION(SUSPENSION_ID, 'enable'))

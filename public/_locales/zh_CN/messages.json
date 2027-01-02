@@ -441,6 +441,9 @@
   "optionsGuardValue": {
     "message": "共 {total} 个标签，{idle} 个闲置超过 {minutes} 分钟"
   },
+  "optionsGuardWindow": {
+    "message": "窗口 {index}：{total} 个标签，{idle} 个闲置"
+  },
   "marketUninstallUndo": {
     "message": "已卸载 {name}，5 秒内可撤销"
   },

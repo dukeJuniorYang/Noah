@@ -14,7 +14,7 @@
 | M4 | 业务能力 | 首个业务面 | 由 M5 承接（插件体系即首个业务面）；独立业务切片仍待定 |
 | M5 | 插件体系与插件市场 | 声明式清单 + 宿主执行四类能力（theme / command / inject / widget）、跨插件 API、配置母版与消费通道 | 完成（M5-0~M5-15 全部合入，方案见 `docs/plugin-system.md`） |
 | M6 | 设置中心 | 左导航 + 右面板的两栏设置中心，补成完整插件管理面 | 完成（M6-0 / M6-1） |
-| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线与提醒 | 完成（M7-0~M7-7 全部交付：M7-5 手动休眠 → M7-6 自动提醒 → **M7-7 用户叫停 `tabs.discard`，改「标签守护」**，清单键 `notify` 也随之改名 `protect`，见 `docs/plan-2027-01.md` §5-1） |
+| M7 | 补消费侧与观测 | 文档纠偏、右键菜单结构单测、被阻止错误码、便签管理面、卸载撤销、小组件守卫、休眠接线与提醒 | 完成（M7-0~M7-8 全部交付：M7-5 手动休眠 → M7-6 自动提醒 → **M7-7 用户叫停 `tabs.discard`，改「标签守护」**，清单键 `notify` 也随之改名 `protect`，见 `docs/plan-2027-01.md` §5-1；M7-8 再按窗口分组统计，见 `docs/plugin-system.md` §5-1 M7-8 追加） |
 | M8 | 收口与分发 | 版本与 Release、商店材料、依赖许可证扫描、真实上架、Projects 看板、Gitee Go 流水线、真机进 CI | 部分完成（M8-3 / M8-4 / M8-5 / 提交准备 / **M8-1 看板** 已交付，版本定版 `0.1.2`；**AMO 已提交待审核**，Chrome 决定不上架，Edge 待微软账号；**M8-2 决定不做**；**M8-6 已实测可行**——`edge smoke` 3/3 绿，只在 `main` push 上跑、不进必跑） |
 
 > 里程碑与任务定义以 [`docs/project-plan.md`](../project-plan.md) §7 为准，本表只维护状态。
@@ -75,6 +75,7 @@
 | M7-5 | 休眠行为接线（手动版）：`idle-minutes` 真的驱动一次整理 | `docs/plan-2027-01.md` §5-1 | 新增 `core/tab-suspender.ts` + `runtime/tab-suspender.ts`，`tabs/sweep` 协议，manifest 加 `tabs`；菜单动作 `toggle-enabled` → `sweep-idle-tabs`；单测 +11（283）、真机 +2（92）、包体 329.51 / 329.06 kB（上限 330 → 336、增长 96 → 100） | 完成 |
 | M7-6 | 提醒自动版 + 市场卸载撤销：`notify` 真的会发，市场与设置中心共用同一撤销窗口 | `docs/plan-2027-01.md` §5-1 | 新增 `suspensionSettingsOf` / `shouldNotifySweep` / `renderSuspensionNotice` 与 `sweepIdleTabsWithNotice` / `syncSuspensionAlarm`；`alarms.onAlarm` + `onStartup` + `onInstalled` 重注册；manifest 加 `alarms` / `notifications`；市场详情页 `[data-market-undo]`；单测 +8（291）、真机 +5（97）、包体 333.86 / 333.41 kB（上限 336 → 340、增长 100 → 106、切片预算 124） | 完成 |
 | M7-7 | 取消标签休眠，改「标签守护」：普通标签全量 `autoDiscardable=false` + 只读盘点提示 | `docs/plan-2027-01.md` §5-1 / §5-4 | 删 `core/tab-suspender.ts` / `runtime/tab-suspender.ts`（含 `discard` 与闹钟），新增 `core/tab-guard.ts` / `runtime/tab-guard.ts`；协议 `tabs/sweep` → `tabs/guard`（只读）+ `tabs/protect`（守护）；清单 `notify` → `protect`（默认 true）、动作 `sweep-idle-tabs` → `guard-tabs`；设置中心加 `[data-guard-digest]` 摘要行；manifest 摘掉 `alarms` / `notifications`（回到四格 + `scripting`）；单测 291 → 295、真机仍 97（五条守护断言替换三条闹钟/提醒断言）、词条 150 → 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124、切片预算 124 → 127 | 完成 |
+| M7-8 | 标签守护按窗口分组统计（Issue #87）：摘要下面每个窗口一行，仍只读、不做一键关闭 | `docs/plugin-system.md` §5-1 M7-8 追加 | `core/tab-guard.ts` 加 `windowDigestsOf` / `GuardWindowDigest`，`GuardDigest.windows` 经 `tabs/guard` spread 透传；设置中心摘要下新增 `[data-guard-windows]` 列表（仅多窗口时出现）；词条 `optionsGuardWindow`（152）；单测 295 → 300、真机 97 → 98（zh/en 各 98/98）、包体 337.19 / 336.79 kB、zip 120.42 / 120.29 kB | 完成 |
 | M8-4 | 版本与 Release：归档 `[Unreleased]`、打 tag、挂 zip 与 sources | `docs/plan-2027-01.md` §4.2 | `## [0.1.0] - 2027-01-02` 归档；`v0.1.0` 双端 tag（`v0.1.0^{commit}` = `a43ff08`）；Release 三资产 + `--latest`（PR #72） | 完成 |
 | M8-5 | 商店材料：隐私说明 / 商店文案 / zh+en 四页截图 | `docs/store/` | `privacy.md` + `listing.md` + 8 张截图全目视通过；`scripts/capture-store-shots.mjs` 可复现；`extDescription` 换真话（PR #73） | 完成 |
 | M8-3 | 依赖许可证扫描（N-04）：`check-licenses.mjs` + `NOTICE` + gate 第十步 | `package.json` scripts | 270 包无强 copyleft；`NOTICE` 入库且随依赖漂移即红；负路（塞 GPL 假包）退出 1 并点名（PR #74） | 完成 |
@@ -121,6 +122,7 @@
 | 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 | 2027-01-02 | AMO 真实上架（M8-提交） | 人工在 AMO 控制台提交 `0.1.2`：listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + sources.zip，校验 0 error / 3 warning；状态「待人工审核」。同时定案 **Chrome 商店不上架**（国内不可用），上架目标收窄为 AMO + Edge |
 | 2027-01-02 | M8-1 看板建成 / M8-2 定案不做 | 剩余工作先开成 Issue #82~#89 并打 `stage: M8` 标签，再建 Projects v2 看板（四列、`#82`~`#89` 入列）；`project` scope 走不通——device flow 的 Authorize 按钮恒 `disabled`，改由网页会话建板。Gitee Go 流水线（#83）标 wontfix：镜像侧不承载 PR/Review，第二条门禁只是重复消耗额度，门禁只认 GitHub Actions 一条 |
+| 2027-01-02 | 标签守护按窗口分组（M7-8 / #87） | 总数字只会往上走，看不出哪个窗口在堆积 → `windowDigestsOf` 按 `windowId` 分组（忽略 `WINDOW_ID_NONE`、按标签数降序），`GuardDigest.windows` 经 `tabs/guard` 透传，设置中心摘要下多窗口时逐行显示「窗口 N：X 个标签，Y 个闲置」；零新权限、零新配置；**一键手动关闭仍不做**（与 `privacy.md` 承诺冲突）。单测 295 → 300、真机 97 → 98（zh/en 各 98/98）、词条 152、包体 337.19 / 336.79 kB |
 | 2027-01-02 | 弹窗 1280×800 合成图（#88） | Edge Add-ons 要求截图 1280×800 起、弹窗只有 320 宽：`capture-store-shots.mjs` 增 `composeWidePopup`，临时写合成页用浏览器自己画（不引图像库），弹窗原尺寸 1:1 贴上，产出 `01-popup-wide.png`（zh/en 各一张）。踩坑：弹窗页底色是品牌壁纸（`.md-wall` 四层渐变），整块直贴留矩形接缝、透明底也无效（壁纸是页面元素画的），最终单拍一张「小窗版」（只藏底部空撤销条）+ 18px 圆角与柔光投影收边 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
