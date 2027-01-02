@@ -7,6 +7,7 @@
 ## [0.1.3] - 2027-01-02
 
 ### Changed
+- **两条对外口径定案（2027-01-02，用户拍板）**：① 审核翻转后改 AMO 产品页走**四段整段覆盖**，不留线上 0.1.2 的旧措辞（0.1.2 英文只有两动词、中文拿「不休眠」当卖点，而 M7-7 早已删掉 `discard`；只换末段会造出「前三段旧、末段新」的拼接稿）。落点：`listing.md` 第十一节开头加定案引注、11.5「前提」行点名整段覆盖、第九节先后注补一句、操作单第 6 步「末段口径」补一句。② 窄图 `01-popup.png`（320×268 @2x，640×536）**保留但不使用**——§3 截图表该行与口径备注都标了「仅库存、不上传」，留它是给 Chrome 的 `640×400` 规备料与「弹窗真实高度」留证，删了要重拍。
 - **`listing.md` 新增 11.5「粘贴顺序表」**（#84 落地稿）：十二个动作从上往下——`edit_describe/edit` 四段（`summary_zh-cn` 47 / `description_zh-cn` 860 / `summary_en-us` 99 / `description_en-us` 2432）→ 一次 `Save Changes` → `/edit_media/edit` 传 300×300 图标 → 按 `04-newtab` → `03-market` → `02-options` → `01-popup-wide` 传 zh 四张并逐张填 caption → 切 `en-US` 同序再传 → 两个语言各看一次产品页；每行都写「粘什么 / 长度或尺寸 / 当场回读」，审核翻转后不必回翻 11.2 / 11.3。
 - 顺带纠掉一处截图口径分叉：`listing.md` §8.3 的上传清单第 4 张仍写着更早的 `01-popup.png`（640×536 窄图、`caption` 在 11.3 里没有对应条目），改为 **`01-popup-wide.png`（2560×1600，与其余三张同比例）**，与 11.3 / 11.5 对齐；操作单第 6 步也改指 11.5，并把上传顺序写进那一行。
 - **守护承诺统一成四动词口径**（关闭 / 丢弃 / 冻结 / 重载 ↔ `closes, discards, freezes or reloads`）：此前五种写法并存——`listing.md` 英文「About this release」只有两动词（`never closes or discards`）、中文「关于本版」三动词且拿「不休眠」当卖点（「休眠」是 M7-5 的旧功能，早被 M7-7 删除）、`compliance.md` §2.3 的 `tabs` 一条用 `reloads` 代替 `freezes`、`listing.md` 第六节中文版权说明写「不关闭、休眠或重载」。现在 `listing.md` 第一/第二节正文与 8.2.1 现成文案、第六节、`compliance.md` §2.3、`privacy.md`、`docs/release-notes/0.1.3.md`、`plugin-system.md` 全部改成同一句。

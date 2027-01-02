@@ -80,7 +80,7 @@ cd C:\programWorkStation\Noah; Get-ChildItem .output\*.zip | ForEach-Object { "{
 | 3 | Images → `input[name=icon_upload]` | `docs/store/brand/icon-300.png`（300×300） | Media 页出现自定义图标（产品页有缓存，别在那看） |
 | 4 | Images → `input[name=uploads]`，两套各四张（顺序：`04-newtab` → `03-market` → `02-options` → `01-popup-wide`） | `docs/store/screenshots/{zh-CN,en-US}/`，**每张填 caption**（11.3） | Media 页 8 张、每张都有 caption、首张是 `04-newtab` |
 
-**末段口径**：包已是 0.1.3，`description_*` 直接用仓库第一/二节现原文（含「■ 关于本版 v0.1.3」与「■ About this release v0.1.3」）。`listing.md` 8.2.1 的「情形一（0.1.2 末段）」已标记不适用，别往回退。
+**末段口径**：包已是 0.1.3，`description_*` 直接用仓库第一/二节现原文（含「■ 关于本版 v0.1.3」与「■ About this release v0.1.3」）。`listing.md` 8.2.1 的「情形一（0.1.2 末段）」已标记不适用，别往回退。四段是**整段覆盖**（2027-01-02 定案，不留线上 0.1.2 的旧措辞——它的英文只有两动词、中文还写着「不休眠」）。
 
 ## 7. 回填（约 10 分钟）
 
