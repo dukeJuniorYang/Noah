@@ -1,0 +1,79 @@
+# 0.1.3 发版清单
+
+> 建立于 2027-01-02。背景：`0.1.2` 已提交 AMO 待审，之后又合入了 #87（守护按窗口分组）与 #88（弹窗 1280×800 合成图），用户定案**不单独发版，攒到 #84（AMO 补 locale 与媒体）补完再一次性发 `0.1.3`**。
+> 这份清单只解决一件事：发版当天不需要再做任何决定，只剩照做与核对。
+
+## 前置条件（两条都满足才开工）
+
+1. **AMO 审核已通过**：DevHub 状态从 `Awaiting Review` 变为 `Approved`（或收到 Mozilla 邮件）。审核期间上传新版本会把队列位置重置，白等一轮。
+2. **#84 已按 `docs/store/listing.md` 第八节做完**：8.1 `en-US` → 8.2 `zh-CN` → 8.3 图标与 8 张截图。
+
+## 一、版本与文案对齐（7 处，漏一处就是"包与描述不符"）
+
+| # | 文件 | 改什么 |
+| --- | --- | --- |
+| 1 | `package.json` | `version` → `0.1.3` |
+| 2 | `package-lock.json` | 同上，**两处**（根 `version` 与 `packages[""].version`），由 `npm version` 自动完成 |
+| 3 | `CHANGELOG.md` | `## [Unreleased]` 归档为 `## [0.1.3] - <发版日>`，并在顶部重开一个空的 `## [Unreleased]` |
+| 4 | `docs/store/listing.md` | 第一节「■ 关于本版」：`v0.1.2` → `v0.1.3`，并补一句新能力（守护按窗口分组）；第八节 8.2 已提示过同源 |
+| 5 | `docs/README.md` | 两行索引里的 `v0.1.2` 标签（`store/listing.md` 与 `store/privacy.md`） |
+| 6 | `docs/store/privacy.md` | 头部 `版本：v0.1.2（2027-01-02）` 一行 |
+| 7 | `docs/ui-spec.md` | 头部 `适用版本：0.1.2` |
+
+**不动**：`docs/plan-2027-01.md` 与 `docs/checklists/roadmap.md` 里的历史行——沿革是事实记录，只允许新增发版那一行，不许回头改旧行。
+
+```powershell
+cd C:\programWorkStation\Noah; npm version 0.1.3 --no-git-tag-version
+```
+
+跑完确认 lock 里两处都跟上了：
+
+```powershell
+cd C:\programWorkStation\Noah; Select-String -Path package.json,package-lock.json -Pattern '"version": "0\.1\.3"'
+```
+
+## 二、门禁与真机（数字对不上就停）
+
+```powershell
+cd C:\programWorkStation\Noah; npm run gate
+```
+
+预期：十步全绿；单测 **≥ 300**；`check:artifacts` 报的包体 ≤ 340 kB、zip ≤ 124 kB；许可证 270 包无强 copyleft。`0.1.2` 的实测基线是单测 300、包体 337.19 / 336.79 kB、zip 120.42 / 120.29 kB——若这次顶到上限，先停下调预算再发，别带着"差一点点"上架。
+
+真机两遍（zh / en），每遍都要 **`98/98`**；端口自选未被占用的，`--user-data-dir` 必须是全新目录：
+
+```powershell
+cd C:\programWorkStation\Noah; $port = 9451; $ext = (Resolve-Path '.output\chrome-mv3').Path; $profile = Join-Path $env:TEMP "noah-verify-013-$(Get-Date -Format HHmmss)"; Start-Process 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' -ArgumentList @("--remote-debugging-port=$port", "--user-data-dir=$profile", '--no-first-run','--no-default-browser-check','--lang=zh-CN', "--load-extension=$ext", "--disable-extensions-except=$ext", 'about:blank'); Start-Sleep 10; node scripts/verify-extension.mjs --port $port
+```
+
+把 `--lang=zh-CN` 换成 `--lang=en-US`、端口换成 `9453` 再跑一遍。
+
+## 三、tag 与 Release
+
+```powershell
+cd C:\programWorkStation\Noah; git add -A; git commit -m "chore(release): 0.1.3"; git tag -a v0.1.3 -m "Noah v0.1.3"; git push origin v0.1.3; git push gitee v0.1.3
+```
+
+注记 tag（`-a`）是硬要求：历史上 `git rev-parse v0.1.0^{commit}` 就是靠它取到提交，轻量 tag 会解析失败。
+
+```powershell
+cd C:\programWorkStation\Noah; gh release create v0.1.3 --title "Noah v0.1.3 — 守护按窗口分组" --notes-file CHANGELOG-0.1.3.md --latest .output/noah-0.1.3-chrome.zip .output/noah-0.1.3-firefox.zip .output/noah-0.1.3-sources.zip
+```
+
+`--notes-file` 的内容先按 `CHANGELOG` 的 `[0.1.3]` 段单独存一份再传；三资产必须是 `npm run gate` 刚产出的那份，不要复用旧 zip。
+
+## 四、AMO 上传新版本 + 回填
+
+1. DevHub → `Upload New Version` → 传 `noah-0.1.3-firefox.zip`；
+2. 源码问答照旧 `Yes` → 传 `noah-0.1.3-sources.zip`；
+3. "What's new" 写两条：按窗口分组的守护摘要、商店截图口径修正（不必提内部重构）；
+4. 提交后在 `docs/store/listing.md` 第七节台账补一行（日期 / 版本 / 校验结果）、`roadmap.md` 沿革补一行。
+
+## 五、出错时怎么办
+
+| 情况 | 处理 |
+| --- | --- |
+| `gate` 红 | 停下修，不发版；tag 都还没打，代价为零 |
+| tag 已打、Release 创建失败 | `gh release delete v0.1.3 --yes` 后重跑创建；tag 可保留（指向同一提交） |
+| 已提交 AMO 才发现包有问题 | **只能发 `0.1.4`**。AMO 不接受同版本号重复提交，也别尝试删除已提交版本——那会让 listing 空窗 |
+| 真机断言某一条挂 | 先看是不是环境漂移（Edge 大版本升级、端口被占、profile 未新建），再判断是不是真回归 |
