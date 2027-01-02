@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- 弹窗的 1280×800 合成图（#88 闭环）：Edge Add-ons 要求截图 1280×800 起，而弹窗只有 320 宽。`scripts/capture-store-shots.mjs` 在同一次运行里多产一张 `01-popup-wide.png`（zh/en 各一张，落 `docs/store/screenshots/<locale>/`）——不引图像库，临时写一个合成页用浏览器自己画：左侧一句主张（文案跟界面语言同源），右侧弹窗**原尺寸**贴上去（源图 @2x 压回 320 CSS 像素是 1:1，不放大不糊）。
+  - 踩坑：弹窗图不能直接贴。弹窗页底色是品牌壁纸（`.md-wall` 的远山/近山/湖面/反光四层渐变，实测四角 `#aebed5` → `#cdcfd0`），整块贴到画布上那道矩形接缝读起来像「窗口被切了一刀」。透明底也不行——壁纸是页面内的元素画的，不是 `html` 背景色，刷透明没用。最后按「一扇小窗」处理：合成时单独重拍一张弹窗，只藏掉底部那条空的撤销条（`UndoBar` 无状态时只剩空玻璃），整体套 18px 圆角 + 柔光投影，壁纸四边就成了窗口轮廓。
+  - 界面像素除那条空撤销条外一处未改；`docs/store/listing.md` 第三节补该文件与口径、新增 8.3 节给 Edge 的上传顺序。
 - 提交台账与 AMO 提交实况（`docs/store/listing.md` 第七节）：逐字段记下 AMO `0.1.2` 的真实提交值——listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + `sources.zip`、自动校验 0 error / 3 warning，以及被驳回时该改哪一处。
 - 剩余工作开成 Issue（#82~#89）：M8-1 看板、M8-2 Gitee Go、AMO 补图与 zh 翻译、M8-6 真机进 CI、三条遗留口径决策（trash 单格、守护内存信息、popup 窄图）、Edge 挂起；新增 `stage: M8` 标签供看板分组。`listing.md` 台账与 `plan-2027-01.md` §4.2 的 M8-1 / M8-2 行已挂上 Issue 号。
 - `edge smoke` 工作流（M8-6 / #85）：`windows-latest` 上用 runner 自带的 Edge 侧载 `.output/chrome-mv3`，轮询 CDP 端口就绪后跑 `scripts/verify-extension.mjs` 并计时。2027-01-02 实测 **3/3 绿**：Windows Server 2025 + Edge `159.0.4402.55`，CDP 2.5 s 就绪、`targets=9`，真机 **97/97 项**、真机段 **91.7 s**、job 约 2 分钟。**不进 required checks**——它整段依赖 runner 预装的 Edge，浏览器自动升级属于外部漂移，不该有权力卡住合并；只在 `main` push 与手动 dispatch 上跑。

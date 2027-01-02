@@ -105,6 +105,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | 文件 | 尺寸 | 画面 | 说明文案（zh / en） |
 | --- | --- | --- | --- |
 | `01-popup.png` | 320×268 @2x | 弹窗：品牌卡 + 启用开关 + 主题三态 | 「一眼看清状态，一键启用」/ "State at a glance, one switch to enable" |
+| `01-popup-wide.png` | 1280×800 @2x | **合成**：左侧同一句主张，右侧原尺寸弹窗（1:1，不缩放） | 同上（画布文案取 `WIDE_COPY`） |
 | `02-options.png` | 1280×800 @2x | 设置中心：左栏项目 + 已装插件面板（守护摘要与两个配置项） | 「设置中心：即改即存，5 秒可撤销」/ "Settings: saves instantly, undo in 5 seconds" |
 | `03-market.png` | 1280×800 @2x | 插件市场发现页：头图、三入口、插件网格（已安装角标） | 「插件市场：装得上，也卸得干净」/ "Market: install, and uninstall cleanly" |
 | `04-newtab.png` | 1280×800 @2x | 新标签页：菜单栏 + 时钟 + 专注 + 玻璃程序坞（书签即应用） | 「新标签页做成了桌面」/ "A new tab that feels like a desktop" |
@@ -112,6 +113,9 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 口径备注：
 
 - 弹窗按内容高度裁切（320 宽），不放大到 1280×800 画布——商店要求的最小边 320、最大 1280 都满足。
+- `01-popup-wide.png` 是给**要求 1280×800 的商店**（Edge）准备的合成图：不引图像库，临时写一个合成页用浏览器自己画，弹窗原尺寸贴上去（源图是 @2x，压回 320 CSS 像素刚好 1:1，不放大不糊）。
+  - 弹窗那块**不是** `01-popup.png` 直接贴：弹窗页底色是品牌壁纸（`.md-wall` 四层渐变），整块贴会留一道矩形接缝，像窗口被切了。所以合成时单独重拍一张：藏掉底部那条空的撤销条（`UndoBar` 无状态时只剩空玻璃），整体套 18px 圆角 + 柔光投影，读作「一扇小窗」。
+  - 界面像素除上述空撤销条外一处未改；文案两套跟界面语言同源（`chrome.i18n.getUILanguage()`），zh 图配中文、en 图配英文。
 - 三张整页图统一 1280×800 @2x；截图期临时隐藏滚动条，不改仓库样式。
 - `--demo` 的演示态是**真实界面**上的真实状态（真装了插件、真建了书签），不是合成图；不带 `--demo` 拍出来就是首次安装的空白态（`docs/store/screenshots/<locale>` 会被覆盖，重拍请带同一组参数）。
 
@@ -246,4 +250,15 @@ AMO 的 listing **按语言各存一套**，2027-01-02 的提交只填了 `en-US
 
 两套图都传：AMO 会按访问者语言取对应那一套。
 
-> Edge Add-ons 的截图要求是 **1280×800 起**（无 320 窄图这一说），所以 `01-popup.png` 提 Edge 之前必须合成到 1280×800 画布——这就是 Issue [#88](https://github.com/dukeJuniorYang/Noah/issues/88) 那条决策要拍的板。
+### 8.3 Edge 用的 1280×800 一套（#88 已闭环）
+
+Edge Add-ons 的截图要求是 **1280×800 起**（没有 320 窄图这一说），所以提 Edge 时把 `01-popup.png` 换成合成好的 `01-popup-wide.png`，其余三张直接复用：
+
+| 上传顺序 | 文件 | 备注 |
+| --- | --- | --- |
+| 1 | `04-newtab.png` | 封面同 AMO |
+| 2 | `01-popup-wide.png` | 弹窗窄图的 1280×800 合成版（口径见第三节） |
+| 3 | `03-market.png` | |
+| 4 | `02-options.png` | |
+
+合成图由 `scripts/capture-store-shots.mjs` 在同一次运行里产出，不额外引图像库，也不需要手动修图；重拍时 zh / en 各跑一遍即可（第三节命令）。

@@ -121,6 +121,7 @@
 | 2027-01-02 | 取消休眠、改标签守护（M7-7） | 用户叫停 `tabs.discard`：改对普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），内存只做只读盘点（标签数 + 闲置候选数，不加 `processes` 权限、不显示每标签内存）；协议 `tabs/sweep` → `tabs/guard` + `tabs/protect`；清单 `notify` → `protect`（默认开）、动作 `guard-tabs`；manifest 摘掉 `alarms` / `notifications`；单测 291 → 295、真机仍 97（zh/en 各 97/97）、词条 151、包体 335.29 / 334.84 kB、zip 上限 120 → 124（切片预算 127）；`M7 八片全部完成` |
 | 2027-01-02 | AMO 真实上架（M8-提交） | 人工在 AMO 控制台提交 `0.1.2`：listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + sources.zip，校验 0 error / 3 warning；状态「待人工审核」。同时定案 **Chrome 商店不上架**（国内不可用），上架目标收窄为 AMO + Edge |
 | 2027-01-02 | M8-1 看板建成 / M8-2 定案不做 | 剩余工作先开成 Issue #82~#89 并打 `stage: M8` 标签，再建 Projects v2 看板（四列、`#82`~`#89` 入列）；`project` scope 走不通——device flow 的 Authorize 按钮恒 `disabled`，改由网页会话建板。Gitee Go 流水线（#83）标 wontfix：镜像侧不承载 PR/Review，第二条门禁只是重复消耗额度，门禁只认 GitHub Actions 一条 |
+| 2027-01-02 | 弹窗 1280×800 合成图（#88） | Edge Add-ons 要求截图 1280×800 起、弹窗只有 320 宽：`capture-store-shots.mjs` 增 `composeWidePopup`，临时写合成页用浏览器自己画（不引图像库），弹窗原尺寸 1:1 贴上，产出 `01-popup-wide.png`（zh/en 各一张）。踩坑：弹窗页底色是品牌壁纸（`.md-wall` 四层渐变），整块直贴留矩形接缝、透明底也无效（壁纸是页面元素画的），最终单拍一张「小窗版」（只藏底部空撤销条）+ 18px 圆角与柔光投影收边 |
 
 - 删除前已做本地 `--mirror` 备份：`C:\programWorkStation\_archive\gitee-SyncDock.git`、`gitee-PluginDock.git`（bare 仓，可直接 `git clone` 恢复）。
 - 备份不在本仓内，确认无需追溯历史后自行删除即可。
