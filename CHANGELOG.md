@@ -7,6 +7,8 @@
 ## [0.1.3] - 2027-01-02
 
 ### Changed
+- **`listing.md` 新增 11.5「粘贴顺序表」**（#84 落地稿）：十二个动作从上往下——`edit_describe/edit` 四段（`summary_zh-cn` 47 / `description_zh-cn` 860 / `summary_en-us` 99 / `description_en-us` 2432）→ 一次 `Save Changes` → `/edit_media/edit` 传 300×300 图标 → 按 `04-newtab` → `03-market` → `02-options` → `01-popup-wide` 传 zh 四张并逐张填 caption → 切 `en-US` 同序再传 → 两个语言各看一次产品页；每行都写「粘什么 / 长度或尺寸 / 当场回读」，审核翻转后不必回翻 11.2 / 11.3。
+- 顺带纠掉一处截图口径分叉：`listing.md` §8.3 的上传清单第 4 张仍写着更早的 `01-popup.png`（640×536 窄图、`caption` 在 11.3 里没有对应条目），改为 **`01-popup-wide.png`（2560×1600，与其余三张同比例）**，与 11.3 / 11.5 对齐；操作单第 6 步也改指 11.5，并把上传顺序写进那一行。
 - **守护承诺统一成四动词口径**（关闭 / 丢弃 / 冻结 / 重载 ↔ `closes, discards, freezes or reloads`）：此前五种写法并存——`listing.md` 英文「About this release」只有两动词（`never closes or discards`）、中文「关于本版」三动词且拿「不休眠」当卖点（「休眠」是 M7-5 的旧功能，早被 M7-7 删除）、`compliance.md` §2.3 的 `tabs` 一条用 `reloads` 代替 `freezes`、`listing.md` 第六节中文版权说明写「不关闭、休眠或重载」。现在 `listing.md` 第一/第二节正文与 8.2.1 现成文案、第六节、`compliance.md` §2.3、`privacy.md`、`docs/release-notes/0.1.3.md`、`plugin-system.md` 全部改成同一句。
 - **修掉一处长度口径漂移**：`#108` 换掉「关于本版」末段后，四段长度的记录仍停在旧稿 **754 / 2139**。实测现稿 `zh-cn` Description **860**（页面合并态 858）、`en-us` **2432**（合并态 2416），Summary 仍 47 / 99。8.2.1 新增「四段长度的计量口径（含换行）+ 可复跑复核命令」，并把 `listing.md` §8–§10、`compliance.md` §2.4 与 §3、操作单第 6 步表里的 15 处数字一次改对；§8 的两条历史记录（2123 与 16 字符更正）补注「只对 0.1.2 稿成立」。
 - 新增 **`docs/release-notes/0.1.3.md`**：0.1.3 的**对外 Release notes 定稿**，中英各一段，只写用户可见变化——「标签守护摘要按窗口分组」与「商店页素材重建（描述/截图与实际界面一致）」，另含升级说明（无新增权限、数据仍只存本地、覆盖升级保留设置）与兼容性（Chrome/Edge MV3 + Firefox 115+ MV2）。工程批次条目（#103~#110 的文档与机检）留在本文件 `[0.1.3]` 段，不进对外说明。`release-0.1.3.md` 第 4 步改为直接 `--notes-file docs/release-notes/0.1.3.md`（不再从 CHANGELOG 抽全文），第 5 步 AMO "What's new" 两条也改为取该文件的两组标题句；`docs/README.md` 索引新增一行。

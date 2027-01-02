@@ -317,14 +317,14 @@ foreach ($m in @('**详细描述**：', '**Detailed description**：')) { $blk =
 | Add-on icon | 上传 `public/icon-128.png`（128×128 PNG）——现在挂的还是 AMO 默认灰图标；控件是 `input[name=icon_upload]`，接受 png/jpeg |
 | Screenshots | 8 张，`zh-CN` 与 `en-US` 各 4 张，顺序见下表；控件是 `input[name=uploads]`（多选），**每张必须填 caption**（Media 页提示 `Please provide a caption for this screen…`），文案取第三节表里对应那一格 |
 
-截图文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面，弹窗那张太窄，不适合当门面：
+截图文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面。十二个动作的照做顺序见 **11.5**：
 
 | 上传顺序 | 文件 | 为什么排这儿 |
 | --- | --- | --- |
 | 1 | `04-newtab.png`（1280×800 @2x） | 信息量最大、最能一眼说明「这是什么」，当封面 |
 | 2 | `03-market.png` | 讲清插件市场这条差异化能力 |
 | 3 | `02-options.png` | 设置中心 + 守护摘要，呼应权限说明 |
-| 4 | `01-popup.png`（320×268 @2x） | 弹窗，补一个入口视角；窄，但 AMO 不卡尺寸 |
+| 4 | `01-popup-wide.png`（2560×1600） | 弹窗的宽幅合成版，补一个入口视角；**与其余三张同比例**（更早那版 `01-popup.png` 是 640×536 窄图，不再使用，见 11.5） |
 
 两套图都传：AMO 会按访问者语言取对应那一套。
 
@@ -401,7 +401,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 | 3 | **zh-cn**：Summary 换成 **47 字符**中文（8.2 原文）；Description 整段换成 **860** 字符中文（第一节原文，末段按 8.2.1 选情形） | 回读 47 / 860；末段「■ 关于本版」与包内版本一致 |
 | 4 | 点一次 `Save Changes` | 页面跳到保存成功态；再读一遍两套长度与语言 |
 | 5 | Images 页（`/edit_media/edit`）：`input[name=icon_upload]` 传 `public/icon-128.png` | Media 页该格显示新图标（不再默认灰） |
-| 6 | Images 页：`input[name=uploads]`（多选，接受 png/jpeg）按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套，**每张填 caption** | 回读 8 张、每张都带说明、首张 `04-newtab` |
+| 6 | Images 页：`input[name=uploads]`（多选，接受 png/jpeg）按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套，**每张填 caption**（完整照做表见 11.5） | 回读 8 张、每张都带说明、首张 `04-newtab` |
 | 7 | View Product Page 以 `en-US` / `zh-cn` 各看一遍 | 语言不串、图标与封面正常、末行版本与包一致 |
 
 五个操作坑：
@@ -491,3 +491,30 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 3. **截图**：`input[name=uploads]` 多选一次传四张，**每张都填 caption**（取 11.3 的对应那一格），再切 `en-US` 传另一套；回读 Media 页 8 张且每张有 caption。
 
 回读完成后才动第九节第 6 步（`Save Changes` 之后的整体复查）。任何一步回读不符，先按第九节「五个坑」排查，不要连续重试覆盖。
+
+### 11.5 粘贴顺序表（一页照做，不必回翻 11.2 / 11.3）
+
+**前提**：`0.1.3` 包已经传上去（操作单第 5 步），且回读 `Listed Version` **仍显示 `0.1.2`**——这是正常的，新版本在队列里。此时才动产品页。
+
+两个页面、十二个动作，**从上往下做**，每行做完就地回读：
+
+| # | 页面 / 控件 | 字段 | 粘什么（来源） | 长度 / 尺寸 | 当场回读 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `/edit_describe/edit` | `summary_zh-cn` | §1「短描述」那一行 | **47** | 输入框值长度 47 |
+| 2 | 同页 | `description_zh-cn` | §1「详细描述」代码块**整段**（含 `■` 与空行） | **860**（合并态 858） | 首句 `Noah 是一个「管住浏览器日常」的扩展` |
+| 3 | 同页 | `summary_en-us` | §2 短描述那一句（含 `plus`、结尾有句号） | **99** | 与 §2 逐字一致 |
+| 4 | 同页 | `description_en-us` | §2「Detailed description」代码块**整段** | **2432**（合并态 2416） | 首句 `Noah keeps the everyday parts of browsing` |
+| 5 | 同页 | `Save Changes` | **只点这一次**，四段一次写完两套语言 | — | 页回到保存成功态，重读四个字段长度 |
+| 6 | `/edit_media/edit` | `input[name=icon_upload]` | `docs/store/brand/icon-300.png` | 300×300 | Media 页该格不再是默认灰图标 |
+| 7 | 同页 | `input[name=uploads]`（先 `zh-CN` 一套）第 **1** 张 | `screenshots/zh-CN/04-newtab.png` + 11.3 中文 caption | 2560×1600 | 出现在列表首位（AMO 把第一张当封面） |
+| 8 | 同页 | 第 **2** 张 | `screenshots/zh-CN/03-market.png` + caption | 2560×1600 | 有 caption，无空行 |
+| 9 | 同页 | 第 **3** 张 | `screenshots/zh-CN/02-options.png` + caption | 2560×1600 | 同上 |
+| 10 | 同页 | 第 **4** 张 | `screenshots/zh-CN/01-popup-wide.png` + caption | 2560×1600 | 四张齐全、顺序对 |
+| 11 | 同页 | 切 `en-US` 再传 | `screenshots/en-US/` 同序四张 + 11.3 英文 caption | 2560×1600 | 8 张、每张都有 caption |
+| 12 | `View Product Page` | `en-US` 与 `zh-cn` 各看一遍 | — | — | 语言不串、图标与封面正常、末行版本与包一致 |
+
+三条容易做反的：
+
+- **上传顺序按 §8.3，不按文件名**：第一张是 `04-newtab`（信息量最大、当封面），`01-popup` 系列放最后。
+- **第 4 张用 `01-popup-wide.png`**（2560×1600，与其余三张同比例），§8.3 表里较早写的 `01-popup.png`（640×536 窄图）不再使用——它的 caption 在 11.3 里也没有对应条目。
+- **`Save Changes` 只点一次**：四段已在一个表单里，点第二次不会「按语言分写」，只会把当前值再写一遍；真正的风险是**保存后才发现粘错**——那也只能再粘一次覆盖，没有撤销。所以第 5 行之前先把 1–4 行的长度回读做完。
