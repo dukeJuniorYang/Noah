@@ -125,6 +125,8 @@ const TOTAL_SIZE_LIMIT_KB = 340
  * `_locales` 同源），实测 +0.26 / +0.25 kB 到 102.2 / 102.0——上限 340 / 106 不动，
  * 按 DoD 第 5 条记进切片预算（`M8-5 商店材料与描述同源` 1 kB）。
  * M8-3（依赖许可证扫描）纯脚本 + `NOTICE` 文档，产物零变化（0 kB），不进切片预算。
+ * 0.1.2（AMO 数据收集声明）firefox 清单多 `gecko.data_collection_permissions` 一个键，
+ * 实测 +0.05 kB（335.09 → 335.14），上限不动、不新增切片；新增一条断言把 `required: ['none']` 钉住。
  */
 const TOTAL_BASELINE_KB = 233.6
 const TOTAL_GROWTH_LIMIT_KB = 106
@@ -435,6 +437,17 @@ function checkManifest(bundleDir, target, pkg, report) {
       scope,
       manifest.browser_specific_settings?.gecko?.strict_min_version === '115.0',
       'gecko.strict_min_version=115.0',
+    )
+    // AMO 自 2025-11-03 起要求新提交声明数据收集范围（Firefox 140 起读取该键），
+    // 缺这项提交端点直接挡下。Noah 不外传任何数据，声明只能是 required: ['none']。
+    const collection = manifest.browser_specific_settings?.gecko?.data_collection_permissions
+    report.expect(
+      scope,
+      Array.isArray(collection?.required) &&
+        collection.required.length === 1 &&
+        collection.required[0] === 'none',
+      "gecko.data_collection_permissions.required=['none']（AMO 新提交必备）",
+      `实际 ${JSON.stringify(collection)}`,
     )
   }
 

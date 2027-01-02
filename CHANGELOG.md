@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2027-01-02
+
+补上 AMO 的硬性提交要求，可提交范围从「Chrome / Edge」扩到「Chrome / Edge / Firefox」。发现于真正对表提审材料时：Mozilla 自 **2025-11-03** 起要求**新提交**到 AMO 的扩展在 `manifest.json` 里声明数据收集范围（`browser_specific_settings.gecko.data_collection_permissions`，Firefox 140 起读取该键），缺这一项会被提交端点直接挡下——而 Noah 的 Firefox 清单此前只有 `id` 与 `strict_min_version`，**v0.1.1 的 Firefox 包其实还提交不了**。
+
+### Fixed
+- `wxt.config.ts` 的 firefox 分支补 `gecko.data_collection_permissions: { required: ['none'] }`：本扩展自身不发任何网络请求、不采集也不外传数据（与 `docs/store/privacy.md` 第一节、第三节逐条一致），故只能声明 `none`。Firefox < 140 只是忽略这个键，不影响安装与运行，`strict_min_version` 仍为 `115.0`。
+- `scripts/check-artifacts.mjs` 新增一条断言把这项钉住：`gecko.data_collection_permissions.required` 必须恰为 `['none']`——否则「删掉声明」这种回退会一路绿到提交时才炸。
+- 版本 `0.1.1` → **`0.1.2`**：`manifest.json` 的内容变了，已发布的 `v0.1.1` 资产不能复用（也提交不了），故按新版本重发包、重打 tag 与 Release。
+- 文档同步：`docs/store/privacy.md` 补「AMO 数据收集声明」一行并升版本行；`docs/store/listing.md` 的版本行 / 关于本版 / 第五节体积表 / 提审对照（新增「Firefox → 数据收集声明」一行）。
+
 ## [0.1.1] - 2027-01-02
 
 首个上架版本。相对首发 0.1.0 只做收尾，不新增用户可见功能：补齐商店提审材料（隐私说明、商店文案、四页截图）与依赖许可证门禁（`gate` 九步 → 十步），并修正隐私说明中对 `bookmarks` 权限的描述——程序坞只读书签树，从不新建/修改/删除书签。
