@@ -397,3 +397,30 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 复核时机：AMO 审核通过（收到邮件 / DevHub 的 Status 变成 `Approved` 或产品页公开）之后再动；审核期间不改产品页这条定案不变（理由见第八节那段注）。
 
 三条现成文本（单用途 / 权限理由 / 数据使用）都在 `compliance.md` §2.3，提交时整段复制，不要按记忆重写——Chrome 与 Edge 的权限理由必须是同一份口径，否则两家审核对同一权限给出不同理解。
+
+## 十、Edge 提交卡（Partner Center 八步；账号侧由人工完成，仓库不代提交）
+
+依据 Microsoft Learn《Publish a Microsoft Edge extension》的 Step 1–8（2027-01-02 逐条读过）。这一节只写「点哪里、填什么、回读什么」，物料路径与字段取值在第五、8.4 节，三段政策文本在 `compliance.md` §2.3。
+
+**前置（账号侧，人工）**：登录 Partner Center → `Home` → `Workspaces` → **Edge** 卡片 → `Overview` → `Create new extension`。未登录时会 302 到 `login.microsoftonline.com`，这一步只能在你的会话里做。
+
+| 步 | 页面 / 动作 | 我们的取值 | 回读校验 |
+| --- | --- | --- | --- |
+| 1 | 准备包：`.output/noah-0.1.2-chrome.zip` | MV3 包，与 Chrome 共用 | zip 内 `manifest.json` 的 `manifest_version` = 3 |
+| 2 | `Create new extension` | — | 进入 `Upload package (.zip file)` 页 |
+| 3 | 上传 zip（拖拽或 `Browse your files`） | 同上 | 包校验通过并列出；失败按报错改包重传 |
+| 4 | `Availability` | Visibility **Public**；Markets 保持默认 241 全选 + 勾「future market」 | 两处均显示默认全选 |
+| 5 | `Properties` | Category **Productivity**（必填）；Website `https://github.com/dukeJuniorYang/Noah`；Support contact `futbyte@qq.com`；**Mature content 不勾** | Category 有值、成熟内容未勾 |
+| 6 | `Privacy` 五段 | Single Purpose = `compliance.md` §2.3 第一段；Permission justification = 五条逐权限（storage / contextMenus / bookmarks / tabs / scripting）；**Are you using remote code? → No**；Data usage 数据类型**一个都不勾**、下方认证框全勾；Privacy policy URL = `https://github.com/dukeJuniorYang/Noah/blob/main/docs/store/privacy.md` | 五段都无红字，remote code = No |
+| 7 | `Store listings` → 每语言 `Edit details` | 包内有两个语言，**两行都要 Complete**：中文（简体）Description 754 字符 + logo `brand/icon-300.png` + `screenshots/edge/zh-CN/` 四张；English (United States) Description 2139 字符 + 同一 logo + `screenshots/edge/en-US/` 四张 | 两行状态都变 Complete；Description 每语言 ≥ 250 |
+| 8 | `Certification notes` → 提交 | 第六节英文稿 + 中文版 | 提交后 `Extension overview` 显示 In review |
+
+五条官方细节（文档原文，容易记反的）：
+
+- **截图是「可选」，一旦提供就必须是 `640×480` 或 `1280×800`，最多 6 张**——不是「必须 6 张」。我们两套各 4 张 1280×800。
+- **Description 与 Extension logo 是「每语言必填」**；Extension name 与 Short description 只需「至少一个语言」有值，而且这两项**从包内 manifest 读、不可在后台改**（要改只能重打包）。
+- **logo 推荐 300×300、最小 128×128、比例 1:1，每语言一份**；传完可用 `Duplicate` 复制到另一语言，不必重复上传。
+- **小型促销图 440×280 / 大型 1400×560 都是可选**，我们留空。
+- **语言列表由包内 `_locales` 决定**（我们 zh_CN + en → 两行），只填一行时提交按钮不会放行。
+
+三个操作坑：Description 少于 250 字符会当场报字段错误（754 / 2139 安全）；两台机器同时开着同一个扩展的草稿页会互相覆盖草稿，退出前先 `Save draft` 或关页；`Publish` 是最后一步且不可撤回（本仓库定案**不代提交**，由人工点）。
