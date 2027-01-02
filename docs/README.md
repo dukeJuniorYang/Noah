@@ -13,6 +13,7 @@
 | [`architecture.md`](architecture.md) | 架构与分层：依赖方向、现有接缝、消息协议、设置归一规则、新增能力落点 |
 | [`store/listing.md`](store/listing.md) | **商店材料（v0.1.2, 2027-01-02）**：zh/en 名称、短描述、详细描述、分类与关键词、四页截图（`screenshots/<locale>/` 与说明文案）、提审表单对照 |
 | [`store/privacy.md`](store/privacy.md) | **隐私说明（v0.1.2, 2027-01-02）**：不收集数据 / 无网络请求 / 权限逐条用途 / 数据留存与撤销 / 第三方与联系 |
+| [`store/compliance.md`](store/compliance.md) | **三商店上架合规矩阵（2027-01-02 建立）**：Chrome / AMO / Edge 各家硬条件与我们的证据、Chrome 单用途·权限理由·数据使用三段现成文本、差距台账、`check:store` 56 条断言口径；只求「可上架」不提交 |
 | [`checklists/roadmap.md`](checklists/roadmap.md) | 里程碑划分（M0~M8）、M0 收尾清单、任务台账（N-01~N-18、M5~M8）与暂缓边界 |
 | [`checklists/release-0.1.3.md`](checklists/release-0.1.3.md) | **0.1.3 发版清单（2027-01-02 建立）**：前置条件、7 处版本/文案对齐、门禁与真机、tag 与 Release、AMO 上传新版本、出错时的处理 |
 | [`decisions/0001-技术栈与仓结构.md`](decisions/0001-技术栈与仓结构.md) | ADR-0001：WXT + TypeScript 选型、分层目录、门禁单入口、许可与远端策略 |

@@ -124,18 +124,18 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | 商店表单 | 取值 |
 | --- | --- |
 | Name | 第一节 / 第二节的「名称」 |
-| Short description | 短描述（≤132） |
+| Short description | 短描述（≤132，Chrome 与 Edge 都从 manifest `description` 读，不能单独改） |
 | Detailed description | 详细描述代码块 |
-| Category | AMO：Appearance / Bookmarks / Tabs；Edge：效率（Productivity），次选工具 |
+| Category | AMO：Appearance / Bookmarks / Tabs；Edge：效率（Productivity），次选工具；Chrome：Productivity（效率） |
 | Languages | 中文（简体）+ English |
-| Screenshots | 第三节四张（zh 与 en 各一套） |
+| Screenshots | AMO：第三节四张 @2x（zh 与 en 各一套）；Edge：`screenshots/edge/` 四张 1280×800；Chrome：**复用 Edge 那一套**（同为 1280×800，Chrome 允许 1280×800 或 640×400、上限 5 张） |
 | Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
-| Privacy practices → 权限用途 | `privacy.md` 第三节的表 |
+| Privacy practices → 权限用途 | `privacy.md` 第三节的表；Chrome 的三段现成文本见 `compliance.md` §2.3 |
 | Privacy policy URL | 本仓库 `docs/store/privacy.md` 的公开地址 |
 | Firefox → Sources（必要时） | 第五节：`noah-0.1.2-sources.zip` |
 | Firefox → 数据收集声明 | 已写在包内：`browser_specific_settings.gecko.data_collection_permissions.required = ['none']`（AMO 2025-11-03 起强制，`privacy.md` 头部与 `check:artifacts` 断言同源） |
 
-> 已不适用：Chrome Web Store。该商店不在上架目标内（国内不可用），本表只按 AMO 与 Edge 的字段口径看。
+> Chrome Web Store 的产品决定是**不上架**（国内不可用），但工程口径已改为「**保持随时可提交**」：清单形态、权限面、隐私披露、素材规格都按它的硬条件准备，`noah-<version>-chrome.zip` 与 `screenshots/edge/` 那一套就是它的提交物，单用途 / 权限理由 / 隐私实践三段文本见 `compliance.md` §2.3。合规逐条对照见 [`compliance.md`](compliance.md)，机检入口 `npm run check:store`。
 > 提交动作（`wxt submit`）仍是「明确不做」，一律人工在控制台完成；AMO 已按此方式提交（见第七节）。
 
 ## 五、上传物与 Firefox sources 口径
@@ -144,9 +144,9 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 | 文件 | 用途 | 体积（0.1.2） |
 | --- | --- | --- |
-| `noah-0.1.2-chrome.zip` | 仅 Edge Add-ons（MV3；Chrome 商店不上架） | 120.04 kB |
-| `noah-0.1.2-firefox.zip` | Firefox AMO（MV2） | 119.92 kB |
-| `noah-0.1.2-sources.zip` | 仅 AMO 审核按需上传 | 约 525 kB |
+| `noah-0.1.2-chrome.zip` | Edge Add-ons（MV3）与 Chrome Web Store（同一个包，不提交） | 120.42 kB |
+| `noah-0.1.2-firefox.zip` | Firefox AMO（MV2） | 120.29 kB |
+| `noah-0.1.2-sources.zip` | 仅 AMO 审核按需上传 | 571.07 kB |
 
 两点必须写清楚，避免审核或复核时误判：
 
@@ -155,7 +155,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 ## 六、审核备注与权限说明（可直接粘贴）
 
-**提交顺序**：AMO（已提交，2027-01-02）→ Edge Add-ons。Chrome 商店不上架，`noah-0.1.2-chrome.zip` 只作为 Edge 的上传物。
+**提交顺序**：AMO（已提交，2027-01-02）→ Edge Add-ons；Chrome Web Store 按产品决定不提交，`noah-0.1.2-chrome.zip` 在两边通用。三家的硬条件对照与现成表单文本见 [`compliance.md`](compliance.md)。
 
 AMO 的「Notes to reviewer」、Edge 的「Notes for certification」都贴下面这段英文（Edge 可再附中文版）：
 
@@ -197,7 +197,7 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | 商店 | 版本 | 提交日期 | 状态 | 回执 / 驳回理由 | 后续动作 |
 | --- | --- | --- | --- | --- | --- |
 | Firefox AMO | `0.1.2` | 2027-01-02 | 已提交，待人工审核 | 清单后台 `noah-desktop`，扩展 id `noah@futbyte.dev`，Developer Hub 流水号见 `developers/addon/noah-desktop/` | 等确认邮件；被驳回按理由改，通过后补 zh-CN 翻译与截图组 |
-| Chrome Web Store | — | — | **不上架**（产品决定：该商店国内无法使用） | — | 无需动作；`chrome` 包只给 Edge 用 |
+| Chrome Web Store | `0.1.2` | — | **可提交、不提交**（产品决定：该商店国内无法使用） | — | 物料与字段口径已按它的硬条件备齐（`compliance.md` §2、8.5），随时可提；不买开发者账号 |
 | Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**，见 Issue [#89](https://github.com/dukeJuniorYang/Noah/issues/89)）；**提交物料已备齐**（`screenshots/edge/{zh-CN,en-US}/` 四张 1280×800 + `public/icon-128.png`，字段口径见 8.4） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
 
 ### AMO 提交实况（2027-01-02）
@@ -333,3 +333,24 @@ Edge 其余必填/可选字段的取值（官方文档 Step 5–7）：
 | 认证测试备注 | Notes for certification | 第六节英文稿（可附中文版） |
 
 `noah-<version>-chrome.zip` 是这次的上传物（MV3）；Edge 从包里读 manifest，所以改文案只能重打包，这一点与 AMO 相同。
+
+### 8.5 Chrome Web Store 表单取值（不提交，仅备料）
+
+Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策文本。**不提交**，但备料齐全，改主意时不用返工。
+
+| 字段 | 取值 / 要求 | 我们的材料 |
+| --- | --- | --- |
+| 上传包 | MV3 zip | `noah-<version>-chrome.zip`（与 Edge 同一个包） |
+| 名称 | ≤ 45 字符 | `Noah`（包内 `__MSG_extName__` 解析后 4 字符） |
+| 简短描述 | ≤ 132 字符，从 manifest `description` 读 | zh 32 / en 93 |
+| 详细描述 | ≤ 16000 字符 | 第一 / 二节详细描述代码块 |
+| 分类 | Productivity（效率） | — |
+| 商店图标 | 128×128 | `public/icon-128.png` |
+| 截图 | **1280×800 或 640×400**，最多 **5 张** | 复用 `docs/store/screenshots/edge/{zh-CN,en-US}/` 各 4 张（同为 1280×800，数量未超） |
+| 小型宣传图 / 横幅 | 440×280 / 1400×560，均可选 | 留空 |
+| 单一用途说明 | 必填 | `compliance.md` §2.3 第一段 |
+| 权限理由 | 每个权限一条 | `compliance.md` §2.3 第二段（与第六节同源） |
+| 数据使用（Data usage） | 收集 / 传输 / 出售 / 无关用途 / 信用判定 —— 全否 | `privacy.md` 第二节；不需隐私政策 URL |
+| 远程代码 | 声明不使用 | 包内零网络、零 `eval`，`check:store` 逐目标断言 |
+
+三条现成文本（单用途 / 权限理由 / 数据使用）都在 `compliance.md` §2.3，提交时整段复制，不要按记忆重写——Chrome 与 Edge 的权限理由必须是同一份口径，否则两家审核对同一权限给出不同理解。

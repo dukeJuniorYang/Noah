@@ -76,9 +76,12 @@ npm run zip
 npm run zip:firefox
 npm run check:artifacts
 npm run check:licenses
+npm run check:store
 ```
 
-门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言 → 依赖许可证。CI 复跑同一入口，不另写判断。
+门禁口径：格式 → 静态 → 类型 → 单测 → 双目标构建 → zip 矩阵 → 产物断言 → 依赖许可证 → 三商店合规。CI 复跑同一入口，不另写判断。
+
+`check:store` 是三家商店（Chrome Web Store / Firefox AMO / Edge Add-ons）的合规自检：从 `.output/` 的真实产物读 manifest，断言版本号、`__MSG__` 词条长度上限、图标尺寸、入口页面存在、权限白名单、无必授 host 权限、gecko 三件套、无 `eval`/远程脚本，再校验截图与徽标的真实像素尺寸。口径与逐条对照见 [`docs/store/compliance.md`](docs/store/compliance.md)。
 
 `check:licenses` 扫的是**装到磁盘上的依赖**：遍历 `node_modules`（含嵌套）读每个包的 `license`，按 SPDX 归一后比对白名单（MIT / ISC / BSD 族 / Apache-2.0 / MPL-2.0 / CC0 / 0BSD / Unlicense / BlueOak，`(MIT OR CC0-1.0)` 这类 OR 表达式只要有一支宽松即通过）；GPL / AGPL / LGPL / SSPL / BUSL / CC-BY-NC 与「未声明」「`SEE LICENSE IN …`」一律红。它同时守 `NOTICE`：依赖有增减而没重跑 `node scripts/check-licenses.mjs --write`，文件与依赖树不一致就判过期。
 
