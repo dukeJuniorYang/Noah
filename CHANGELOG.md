@@ -6,13 +6,13 @@
 
 ### Added
 - 提交台账与 AMO 提交实况（`docs/store/listing.md` 第七节）：逐字段记下 AMO `0.1.2` 的真实提交值——listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + `sources.zip`、自动校验 0 error / 3 warning，以及被驳回时该改哪一处。
+- 剩余工作开成 Issue（#82~#89）：M8-1 看板、M8-2 Gitee Go、AMO 补图与 zh 翻译、M8-6 真机进 CI、三条遗留口径决策（trash 单格、守护内存信息、popup 窄图）、Edge 挂起；新增 `stage: M8` 标签供看板分组。`listing.md` 台账与 `plan-2027-01.md` §4.2 的 M8-1 / M8-2 行已挂上 Issue 号。
 
 ### Changed
 - 上架目标收窄：**Chrome Web Store 定案不上架**（该商店国内无法使用），`noah-<version>-chrome.zip` 只作为 Edge Add-ons 的上传物。同步改口径的位置：`docs/store/listing.md` 头部目标行与第四/五/六/七节（提审对照表里 Chrome 那套字段标为「已不适用」）、`docs/store/privacy.md` 用途行、`docs/checklists/roadmap.md`（M8 里程碑、M8-提交行、暂缓边界）、`docs/plan-2027-01.md`（§1 结论、§4.2 任务表）。
 - Gitee Go 流水线去掉重复构建：`npm run gate` 本身就是十步（含 `build` / `build:firefox` / 两个 `zip` / `check:artifacts`），`.gitee/workflows/static-gate.yml` 末尾那句 `npm run build` 是白跑一遍，删掉并把 displayName 改成实际范围。
-
-### Added
-- 剩余工作开成 Issue（#82~#89）：M8-1 看板、M8-2 Gitee Go、AMO 补图与 zh 翻译、M8-6 真机进 CI、三条遗留口径决策（trash 单格、守护内存信息、popup 窄图）、Edge 挂起；新增 `stage: M8` 标签供看板分组。`listing.md` 台账与 `plan-2027-01.md` §4.2 的 M8-1 / M8-2 行已挂上 Issue 号。
+- **M8-1 看板已交付**：`https://github.com/users/dukeJuniorYang/projects/3`「Noah 交付看板」，四列 `待办` / `在做` / `待审核（商店）` / `已完成`，`#82`~`#89` 全部入列。凭据死结的处理：PAT 的 device flow 在 Authorize 页恒 `disabled`（`.js-oauth-authorize-btn` 带 `disabled` 属性、表单里没有任何额外勾选项），改走已登录的网页会话直接建板，不再需要 `project` scope。
+- **M8-2 Gitee Go 定案不做**（`#83` wontfix）：Gitee v5 OpenAPI 无流水线创建接口、公共池常报 `agents not available`（工单 #IL7KMM 未回），且镜像侧不承载 PR/Review，第二条门禁只是重复消耗额度。门禁只认 GitHub Actions 一条；`.gitee/workflows/static-gate.yml` 留作可复用模板。
 
 ## [0.1.2] - 2027-01-02
 
