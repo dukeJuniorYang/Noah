@@ -43,19 +43,14 @@ cd C:\programWorkStation\Noah; git add -A; git commit -m "chore(release): 0.1.3"
 
 ## 4. Release 三资产（约 2 分钟）
 
-先把 `CHANGELOG` 的 `[0.1.3]` 段抽成 notes 文件：
+对外说明已定稿在 `docs/release-notes/0.1.3.md`（**只写用户可见变化**，中英各一段；工程批次条目留在 `CHANGELOG.md` 的 `[0.1.3]` 段，不对外）。直接引用它，不要临场改词：
 
 ```powershell
-cd C:\programWorkStation\Noah; $l = Get-Content CHANGELOG.md; $s = ($l | Select-String -Pattern '^## \[0\.1\.3\]' -List).LineNumber; $e = ($l | Select-String -Pattern '^## \[' | Where-Object LineNumber -gt $s | Select-Object -First 1).LineNumber; $l[($s-1)..($e-2)] | Set-Content CHANGELOG-0.1.3.md -Encoding utf8
+cd C:\programWorkStation\Noah; gh release create v0.1.3 --title "Noah v0.1.3 — 守护按窗口分组" --notes-file docs/release-notes/0.1.3.md --latest .output/noah-0.1.3-chrome.zip .output/noah-0.1.3-firefox.zip .output/noah-0.1.3-sources.zip
 ```
 
-再建 Release（资产必须是第 1 步 `gate` 刚产出的那份，不要复用旧 zip）：
-
-```powershell
-cd C:\programWorkStation\Noah; gh release create v0.1.3 --title "Noah v0.1.3 — 守护按窗口分组" --notes-file CHANGELOG-0.1.3.md --latest .output/noah-0.1.3-chrome.zip .output/noah-0.1.3-firefox.zip .output/noah-0.1.3-sources.zip
-```
-
-期望：Release 页有三个资产。**不要用 `gh release view --json` 核对**（本机解析会失败），开网页看。
+期望：Release 页有三个资产、正文是中英两段。**不要用 `gh release view --json` 核对**（本机解析会失败），开网页看。
+资产必须是第 1 步 `gate` 刚产出的那份，不要复用旧 zip。
 
 ## 5. 传包到 AMO（约 5 分钟）
 
@@ -71,7 +66,7 @@ cd C:\programWorkStation\Noah; Get-ChildItem .output\*.zip | ForEach-Object { "{
 
 1. DevHub → `Upload New Version` → 传 `noah-0.1.3-firefox.zip`（123182 B / 120.29 kB）；
 2. 源码问答照旧 **Yes** → 传 `noah-0.1.3-sources.zip`（593544 B / 579.63 kB）；
-3. "What's new" 两条：**守护摘要开始按窗口分组**、**商店截图与素材口径修正**（不提内部重构与文档批次）；
+3. "What's new" 写两条，直接取 `docs/release-notes/0.1.3.md`「这次改了什么」那两组的标题句：**守护摘要开始按窗口分组**、**商店页素材重建（描述与截图与实际界面一致）**；
 4. 回读：版本记录里出现 `0.1.3`（待审）；`Listed Version` 仍显示 `0.1.2` **属正常**——队列重新排队，不是立刻上线。
 
 ## 6. 改商店页（约 20 分钟）
