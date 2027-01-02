@@ -231,13 +231,13 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | Listed Version | `0.1.2` |
 | Last Updated | Jan. 2, 2027 |
 | Default Locale | **中文 (简体)**（`zh-cn`） |
-| `zh-cn` 一套 | Summary = 英文 99 字符句、Description = 英文全文 **2123** 字符（2027-01-02 表单级别实测） |
+| `zh-cn` 一套 | Summary = 英文 99 字符句、Description = 英文全文 **2123** 字符（与仓库第二节逐字相同：2139 去掉 8 处硬换行的续行空格即 2123） |
 | `en-US` 一套 | Name `Noah`、Summary = **另一版**英文 93 字符、Description **未创建**（表单里没有 `description_en-us` 字段） |
 | Images | 只有 AMO 默认图标占位（自定义 icon 未上传）、Screenshots **0 张** |
 
 **2027-01-02 二次复核（新一轮 DevHub 读取，结论未变）**：Status 仍是 `Awaiting Review`、Listed Version `0.1.2`、Last Updated `Jan. 2, 2027`；`zh-cn` 这一套的 Summary 仍是那句英文 `Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`、Description 仍是英文全文；Add-on icon 一格为空、Screenshots 仍 0 张。**审核没有翻转，`en-US` 也没有凭空出现**——这两个绝对值不靠猜，每次复核都按这张表逐格读。
 
-**2027-01-02 表单级复核（改口径的一条）**：前两次读的是 Overview 摘要页，看到的是「`en-US` 空」。直接读 `edit_describe/edit` 这个**真正的表单**后发现两处要更正——① `en-US` 不是空：`name_en-us` = `Noah`、`summary_en-us` = **93 字符的旧稿**（`Tab guard, desktop-style new tab, notes, focus timer and a plugin market — all stored locally`，没有 `plus`、结尾无句号），只是缺 Description；② `zh-cn` 的 Description 是 **2123** 字符，与仓库第二节的 2139 差 16，属提交时的手改版本。**结论：线上文案与仓库文案并不逐字相同，补这一轮时两套都按仓库原文整段重贴，把漂移一并抹掉。**
+**2027-01-02 表单级复核（改口径的一条）**：前两次读的是 Overview 摘要页，看到的是「`en-US` 空」。直接读 `edit_describe/edit` 这个**真正的表单**后发现两处要更正——① `en-US` 不是空：`name_en-us` = `Noah`、`summary_en-us` = **93 字符的旧稿**（`Tab guard, desktop-style new tab, notes, focus timer and a plugin market — all stored locally`，没有 `plus`、结尾无句号），只是缺 Description；② `zh-cn` 的 Description 是 **2123** 字符，与仓库第二节的 2139 差 16——**这 16 不是内容漂移**，2027-01-02 逐段比过后确认：仓库那段是 34 行硬换行，其中 8 行是缩进续行（行首两个空格），提交后页面把续行按「空格」合并，每合并一处少 2 个字符（`\n` + 两个空格 → 一个空格），8 × 2 = **16**，合并后正好 2123，逐段长度与线上完全一致（首段 92+93+90 → 277、末段 106+16 → 123）。**所以线上英文 Description 与仓库原文逐字相同，此前「提交时手改」的判断是错的**；重贴时按仓库原文整段复制即可，不需要逐字校订，只要粘贴后确认字符数落在 2123（合并态）。
 
 所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填**。原来那句「先落 `en-US` 再改 `zh-cn`、不留中间窗口」是**基于「两个 locale 分两次保存」的假设**——表单级实测推翻了这个假设：`edit_describe/edit` 是**一个表单里同时渲染 `_en-us` / `_zh-cn` / `_init` 三组字段**，只有一个 `Save Changes`，一次提交同时写两套，不存在「英文访客先看到中文」的中间态。顺序因此不再是正确性问题，只是操作习惯问题。
 
@@ -424,3 +424,52 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 - **语言列表由包内 `_locales` 决定**（我们 zh_CN + en → 两行），只填一行时提交按钮不会放行。
 
 三个操作坑：Description 少于 250 字符会当场报字段错误（754 / 2139 安全）；两台机器同时开着同一个扩展的草稿页会互相覆盖草稿，退出前先 `Save draft` 或关页；`Publish` 是最后一步且不可撤回（本仓库定案**不代提交**，由人工点）。
+
+## 十一、AMO #84 收录包（审核翻转后照着粘，现在不动线上）
+
+第九节是「怎么操作」，这一节是「粘什么」。全部内容在审核翻转前**只准备、不落地**（定案：审核期间不改产品页）。
+
+### 11.1 2027-01-02 再复核：三条读数
+
+| 读数 | 值 |
+| --- | --- |
+| Status | `Awaiting Review`（第三个日期复核，仍未翻转） |
+| Listed Version / Last Updated | `0.1.2` / `Jan. 2, 2027` |
+| 语言 | Default `中文 (简体)`；`en-us` 在 **Existing Locales** 列表里（不是 New Locales），说明这一套确实已建 |
+| `zh-cn` Summary / Description | 英文 99 字符 / 英文 **2123** 字符（与仓库逐字相同，见 §8 的 16 字符更正） |
+| Add-on icon / Screenshots | 空 / 0 张 |
+
+### 11.2 四段正文的最终取值（粘这一版，别再改）
+
+| 字段 | 长度 | 取哪一段 |
+| --- | --- | --- |
+| `summary_zh-cn` | 47 | 第一节「短描述」那一行中文 |
+| `description_zh-cn` | 754 | 第一节「详细描述」代码块全文（含 `■` 分段与空行） |
+| `summary_en-us` | 99 | 第二节短描述：`Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.` |
+| `description_en-us` | 2139（粘贴后合并态 2123） | 第二节「详细描述」代码块全文 |
+
+`en-US` 那句 **93 字符旧稿到此作废**（`…notes, focus timer and a plugin market…`，无 `plus`、结尾无句号），换 99 字符正式句——两者差 6 个字符，旧稿是更早一版的短描述，不是「另一种写法」，没必要保留。
+
+### 11.3 八张截图的 caption（AMO 逐张必填，此前一直没写）
+
+中文四张（`docs/store/screenshots/zh-CN/`）：
+
+- `01-popup-wide`：弹窗一眼看清状态，一键启用或暂停，主题三态切换。
+- `02-options`：设置中心左栏项目 + 搜索直达，插件配置走同一套母版。
+- `03-market`：插件市场分发现 / 扩展 / 主题，详情页写明能力与权限。
+- `04-newtab`：桌面式新标签页：菜单栏、时钟、专注计时与书签程序坞。
+
+英文四张（`docs/store/screenshots/en-US/`）：
+
+- `01-popup-wide`：State at a glance — one switch to enable or pause, theme in three modes.
+- `02-options`：Settings with a sidebar and search; plugin settings share one template.
+- `03-market`：Market split into Discover / Extensions / Themes, capabilities spelled out per plugin.
+- `04-newtab`：A desktop-style new tab: menu bar, clock, focus timer and a bookmark dock.
+
+### 11.4 三轮操作与回读
+
+1. **文本**：`edit_describe/edit` 一个表单三组字段（`_en-us` / `_zh-cn` / `_init`），四段一次贴完，点一次 `Save Changes`；回读四段长度应为 47 / 754 / 99 / 2139 或 2123。
+2. **图标**：Images 页 `input[name=icon_upload]`，传 `docs/store/brand/icon-300.png`；回读 Media 页出现自定义图标（不看产品页，产品页有缓存）。
+3. **截图**：`input[name=uploads]` 多选一次传四张，**每张都填 caption**（取 11.3 的对应那一格），再切 `en-US` 传另一套；回读 Media 页 8 张且每张有 caption。
+
+回读完成后才动第九节第 6 步（`Save Changes` 之后的整体复查）。任何一步回读不符，先按第九节「五个坑」排查，不要连续重试覆盖。

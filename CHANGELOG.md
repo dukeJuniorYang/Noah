@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `docs/store/listing.md` 新增**第十一节 AMO #84 收录包**：四段正文的最终取值（47 / 754 / 99 / 2139-合并 2123）、**八张截图的 caption 文案**（zh 四张 + en 四张，AMO 逐张必填但此前一直没写）、三轮操作与回读顺序（文本一次 Save → 图标 → 截图逐张 caption）；并定案 `en-US` 用 99 字符正式句、93 字符旧稿作废（差 6 字符，是更早版本不是另一种写法）。
+- **更正一处错误结论**（`listing.md` §8 表单级复核）：线上 `zh-cn` Description 的 2123 与仓库 2139 差 16，此前判为「提交时手改」，实际是**仓库那段 34 行硬换行里 8 行续行（行首两空格）被页面按空格合并**，每处 −2、8 × 2 = 16，合并后逐段长度与线上完全一致（首段 92+93+90 → 277、末段 106+16 → 123）。结论改为：线上英文 Description 与仓库原文**逐字相同**，重贴时整段复制即可，不需要逐字校订。
 - `docs/store/listing.md` 新增**第十节 Edge 提交卡**：按 Microsoft Learn《Publish a Microsoft Edge extension》Step 1–8 写成八步点选清单（上传 zip → Availability → Properties → Privacy 五段 → 每语言 Store listings → Certification notes → 提交），每步给我们的取值与回读校验；物料路径指向第五、8.4 节，三段政策文本指向 `compliance.md` §2.3。五条容易记反的官方细节单独列出：**截图是「可选」，一旦提供才必须恰为 640×480 或 1280×800、最多 6 张**；Description 与 Extension logo 是「每语言必填」；Extension name 与 Short description 只需一个语言、且从包内 manifest 读不可改；logo 可用 `Duplicate` 复制到另一语言；语言列表由包内 `_locales` 决定（我们两个语言 → 两行都要 Complete 才放行）。
 - **纠正三家共同的一处误读**（`compliance.md` §4 表格 + 新增 §4.1）：此前把 Edge 截图写成「必须恰为 1280×800/640×480、最多 6 张」，实际是**可选**、只有提供时才受尺寸约束；Chrome 同理（可选、上限 5）；AMO 不卡尺寸也不强制张数。真正必填的是图标（Edge 每语言一份）与描述（Edge 每语言 250–10000）。`check:store` 的断言口径本来就是「存在则尺寸合法、数量在区间内」，与此一致，不改代码。
 - `compliance.md` §3 更正 AMO 现状描述：仍写「`en-US` 一套为空」是旧的 Overview 页读法，已按表单级实测改成「`en-US` 有 Name 与 93 字符旧稿 Summary、缺 Description；`zh-cn` 的 Description 是 2123 字符」。
