@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+- 提交台账与 AMO 提交实况（`docs/store/listing.md` 第七节）：逐字段记下 AMO `0.1.2` 的真实提交值——listed、slug `noah-desktop`（`noah` 被占）、License=All Rights Reserved、分类 Appearance/Bookmarks/Tabs、源码问答 Yes + `sources.zip`、自动校验 0 error / 3 warning，以及被驳回时该改哪一处。
+
+### Changed
+- 上架目标收窄：**Chrome Web Store 定案不上架**（该商店国内无法使用），`noah-<version>-chrome.zip` 只作为 Edge Add-ons 的上传物。同步改口径的位置：`docs/store/listing.md` 头部目标行与第四/五/六/七节（提审对照表里 Chrome 那套字段标为「已不适用」）、`docs/store/privacy.md` 用途行、`docs/checklists/roadmap.md`（M8 里程碑、M8-提交行、暂缓边界）、`docs/plan-2027-01.md`（§1 结论、§4.2 任务表）。
+
 ## [0.1.2] - 2027-01-02
 
 补上 AMO 的硬性提交要求，可提交范围从「Chrome / Edge」扩到「Chrome / Edge / Firefox」。发现于真正对表提审材料时：Mozilla 自 **2025-11-03** 起要求**新提交**到 AMO 的扩展在 `manifest.json` 里声明数据收集范围（`browser_specific_settings.gecko.data_collection_permissions`，Firefox 140 起读取该键），缺这一项会被提交端点直接挡下——而 Noah 的 Firefox 清单此前只有 `id` 与 `strict_min_version`，**v0.1.1 的 Firefox 包其实还提交不了**。
