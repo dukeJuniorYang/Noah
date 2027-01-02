@@ -8,19 +8,29 @@
 1. **AMO 审核已通过**：DevHub 状态从 `Awaiting Review` 变为 `Approved`（或收到 Mozilla 邮件）。审核期间上传新版本会把队列位置重置，白等一轮。
 2. **#84 已按 `docs/store/listing.md` 第八节做完**：8.1 `en-US` → 8.2 `zh-CN` → 8.3 图标与 8 张截图。
 
-## 一、版本与文案对齐（7 处，漏一处就是"包与描述不符"）
+## 一、版本与文案对齐（7 个文件，漏一处就是"包与描述不符"）
 
 | # | 文件 | 改什么 |
 | --- | --- | --- |
 | 1 | `package.json` | `version` → `0.1.3` |
 | 2 | `package-lock.json` | 同上，**两处**（根 `version` 与 `packages[""].version`），由 `npm version` 自动完成 |
 | 3 | `CHANGELOG.md` | `## [Unreleased]` 归档为 `## [0.1.3] - <发版日>`，并在顶部重开一个空的 `## [Unreleased]` |
-| 4 | `docs/store/listing.md` | 第一节「■ 关于本版」：`v0.1.2` → `v0.1.3`，并补一句新能力（守护按窗口分组）；第八节 8.2 已提示过同源 |
+| 4 | `docs/store/listing.md` | **一个文件里 5 个落点，见下表**（只改第一节是不够的） |
 | 5 | `docs/README.md` | 两行索引里的 `v0.1.2` 标签（`store/listing.md` 与 `store/privacy.md`） |
 | 6 | `docs/store/privacy.md` | 头部 `版本：v0.1.2（2027-01-02）` 一行 |
 | 7 | `docs/ui-spec.md` | 头部 `适用版本：0.1.2` |
 
-**不动**：`docs/plan-2027-01.md` 与 `docs/checklists/roadmap.md` 里的历史行——沿革是事实记录，只允许新增发版那一行，不许回头改旧行。
+**`listing.md` 的 5 个落点**（2027-01-02 复核 `git grep 0\.1\.2` 补出后 4 条，原清单只写了第 1 条）：
+
+| # | 位置 | 改什么 |
+| --- | --- | --- |
+| 4-1 | 第一节「■ 关于本版」（约行 43–44） | 整段换成 0.1.3 口径，现成文案见第八节 8.2 |
+| 4-2 | 第二节「■ About this release」（约行 92–94） | 同上英文版，文案见 8.2 |
+| 4-3 | 第四节提审对照表「Firefox → Sources」（约行 135） | `noah-0.1.2-sources.zip` → `noah-0.1.3-sources.zip` |
+| 4-4 | 第五节上传物表（约行 145–149） | 表头 `体积（0.1.2）` → `体积（0.1.3）`，三行文件名换 `0.1.3`，体积按当次 `zip` 实测值回填 |
+| 4-5 | 第六节「提交顺序」那句（约行 158） | `noah-0.1.2-chrome.zip` → `noah-0.1.3-chrome.zip` |
+
+**不动**（历史记录，改了就是造假）：`docs/plan-2027-01.md`、`docs/checklists/roadmap.md` 的历史行；`listing.md` 第七节台账（约行 199/201）与「AMO 提交实况」段（约行 210/220/231）——那是 `0.1.2` 提交时的事实，`0.1.3` 只**新增**一行台账，不回头改旧行。第八节 8.1/8.2 的取值口径也不随版本改，只有 8.2 里那句"版本号例外"的提醒本身需要跟着核对一遍。
 
 ```powershell
 cd C:\programWorkStation\Noah; npm version 0.1.3 --no-git-tag-version
