@@ -16,6 +16,8 @@
 - `docs/store/listing.md` 第八节：AMO 审核通过后要补的清单（`zh-CN` 本地化字段逐个给值、摘要 47 字符；截图上传顺序按信息量排、`04-newtab` 当封面、zh 与 en 两套都传）。
 - **第八节按 DevHub 实测重写（#84 前提校正）**：登录态的 Developer Hub 上读到的是——Status `Awaiting Review`、Listed Version `0.1.2`、**Default Locale 是 `zh-CN`**，而这套里挂的 Summary/Description **是英文文案**，`en-US` 一套为空，Images 只有 AMO 默认图标占位、Screenshots **0 张**。所以缺口不是「只补 zh-CN」而是「两套都要填，且顺序有讲究」：先把英文落到 `en-US`，再把 `zh-cn` 换成中文，否则中间/之后英文访客会看到中文。第八节据此重排为 8.1 `en-US` → 8.2 `zh-CN` → 8.3 图标（`public/icon-128.png`）+ 8 张截图 → 8.4 Edge 的 1280×800（原 8.3）。
 - ADR-0003「卸载撤销保持单格」（#86 定案）：撤销是手滑兜底、不是回收站，两个 5 秒窗口叠在一起人也来不及挑，多格要动 storage schema + `isTrashRestorable` + `UndoBar` + 5 条真机断言而只覆盖「5 秒内连卸两个插件」这种窄场景。代价写进 ADR：连卸两个时第一个的配置不可恢复，是有意识接受的；正路是给配置加导出/导入，不是把撤销窗做成队列。
+- `docs/checklists/release-0.1.3.md` 的版本对齐表按 `git grep 0\.1\.2` 复核后补漏：原表把 `listing.md` 当成「只改第一节那一句」，实际一个文件里有 **5 个落点**——第一节「■ 关于本版」、第二节「■ About this release」、第四节提审对照的 `sources.zip` 文件名、第五节上传物表的表头与三行文件名、第六节「提交顺序」里的 `chrome.zip`。漏掉后三处，发出去的 Release 资产名与商店页写的文件名会对不上。同时列出「不改」清单（第七节台账、AMO 提交实况段、计划与沿革的历史行），避免下一个执行的人顺手改写历史。
+- `docs/store/listing.md` 新增 8.2.1：抬到 `0.1.3` 时两段末段的**现成文案**（中文 / 英文各一段，整段替换）。0.1.3 有用户可见的新能力（守护按窗口分组），只改版本号等于描述漏了新东西；文案里同时写明「守护仍只提示、不自动关闭也不休眠，权限面不变」，与 `privacy.md` 的对外承诺同源。
 
 ### Changed
 - 上架目标收窄：**Chrome Web Store 定案不上架**（该商店国内无法使用），`noah-<version>-chrome.zip` 只作为 Edge Add-ons 的上传物。同步改口径的位置：`docs/store/listing.md` 头部目标行与第四/五/六/七节（提审对照表里 Chrome 那套字段标为「已不适用」）、`docs/store/privacy.md` 用途行、`docs/checklists/roadmap.md`（M8 里程碑、M8-提交行、暂缓边界）、`docs/plan-2027-01.md`（§1 结论、§4.2 任务表）。

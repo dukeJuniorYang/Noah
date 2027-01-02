@@ -256,10 +256,35 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | --- | --- |
 | Name | `Noah` |
 | Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，AMO 上限 250；整句粘贴，别让输入框截断） |
-| Description | 第一节「详细描述」代码块原文。**唯一例外是末段「■ 关于本版」的版本号**：若补这一套时包已抬到 `0.1.3`，那句要从 `v0.1.2 是首个上架版本` 改成 `v0.1.3` 并把新增能力写进去，否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
+| Description | 第一节「详细描述」代码块原文。**唯一例外是末段「■ 关于本版」**：若补这一套时包已抬到 `0.1.3`，用下面 8.2.1 的现成文案整段替换，否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
 | Categories | Appearance / Bookmarks / Tabs（与 `en-US` 一致） |
 | License | All Rights Reserved |
 | Email / Website | 同上 |
+
+#### 8.2.1 抬到 `0.1.3` 时两段末段的现成文案
+
+两种情形对应两套文案，**按提交那一刻 `package.json` 的实际版本选**，别混用；两段都整段替换（含标题行），不要只改版本号——0.1.3 有用户可见的新能力，只改数字等于描述漏了新东西。
+
+情形一：`package.json` 仍是 `0.1.2`（等审核期间就补完 locale 与媒体）→ 第一节/第二节维持现有 `v0.1.2` 原文不动。
+
+情形二：已 `npm version 0.1.3` → 中文（第一节末段）：
+
+```text
+■ 关于本版
+v0.1.3：标签守护的摘要开始按窗口分组——开了多个窗口时，设置中心逐窗显示「N 个标签、M 个闲置」，
+一眼能看出是哪个窗口在堆积。守护仍然只提示、不自动关闭也不休眠，权限面与上一版一致。
+首个上架版本 v0.1.2 带来的中文/英文双语界面、Chrome / Edge（MV3）与 Firefox（MV2）单源码双目标不变。
+```
+
+英文（第二节末段）：
+
+```text
+■ About this release
+v0.1.3: the tab guard digest is now grouped by window. With several windows open, Settings lists
+"N open, M idle" per window, so you can see which window is piling up. The guard still only reports —
+it never closes or discards tabs, and the permission set is unchanged. The bilingual UI and the
+single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as they are.
+```
 
 两套填完，切到 `en-US` 与 `zh-cn` 各看一遍产品页，确认语言不再串（产品页要审核通过后才公开）。
 
