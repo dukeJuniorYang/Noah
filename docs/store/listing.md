@@ -235,6 +235,8 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | `en-US` 一套 | 空 |
 | Images | 只有 AMO 默认图标占位（自定义 icon 未上传）、Screenshots **0 张** |
 
+**2027-01-02 二次复核（新一轮 DevHub 读取，结论未变）**：Status 仍是 `Awaiting Review`、Listed Version `0.1.2`、Last Updated `Jan. 2, 2027`；`zh-cn` 这一套的 Summary 仍是那句英文 `Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`、Description 仍是英文全文；Add-on icon 一格为空、Screenshots 仍 0 张。**审核没有翻转，`en-US` 也没有凭空出现**——这两个绝对值不靠猜，每次复核都按这张表逐格读。
+
 所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填，且顺序有讲究**：现在英文访客能看懂，是因为默认 locale 里放的本来就是英文；如果只把 `zh-cn` 换成中文而不管 `en-US`，英文访客会立刻看到中文。**先落 `en-US`，再改 `zh-cn`**，中间不留这个窗口。
 
 > 审核期间改 listing 这一点：本文件早前写过「会打回队列」，那只是按保守假设定的口径，未经实测；版号审核与产品页文案在 AMO 上是两件事。仍按已定案执行——**等审核结果出来再动**，不拿排队时间去赌。
@@ -352,5 +354,27 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 | 权限理由 | 每个权限一条 | `compliance.md` §2.3 第二段（与第六节同源） |
 | 数据使用（Data usage） | 收集 / 传输 / 出售 / 无关用途 / 信用判定 —— 全否 | `privacy.md` 第二节；不需隐私政策 URL |
 | 远程代码 | 声明不使用 | 包内零网络、零 `eval`，`check:store` 逐目标断言 |
+
+## 九、#84 执行卡：审核翻转后照做（不改代码、不重打包）
+
+适用情形一（`package.json` 仍是 `0.1.2`，见 8.2.1）。整段是**控制台操作清单**，不涉及任何源码改动——`src/`、manifest、`package.json` 一律不碰，所以也不需要重跑 gate。
+
+| 步 | 动作 | 做完当场回读校验 |
+| --- | --- | --- |
+| 1 | DevHub → Edit Product Page，locale 选 **English (US)**（页面上的 `Localize for` 选择器；地址栏加 `#en-us` 等价） | 表单标题下显示 `English (United States)` |
+| 2 | 按 8.1 填 `en-US`：Name `Noah`、Summary **99 字符**、Description **2139 字符**（第二节代码块原文，含 `■` 标题行）、Email `futbyte@qq.com`、Website 仓库地址 | Summary 与 Description 回读长度与文案一致；语言是英文 |
+| 3 | 切到 **中文 (简体)**，按 8.2 填：Summary **47 字符**、Description **754 字符**（第一节原文；末段按 8.2.1 选情形） | 回读 47 / 754；末段「■ 关于本版」与包内版本一致 |
+| 4 | Images → Add-on icon：上传 `public/icon-128.png` | 该格不再是 AMO 默认灰图标 |
+| 5 | Images → Screenshots：按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套（`04-newtab` → `03-market` → `02-options` → `01-popup`） | 回读 8 张、两套各 4 张；首张是 `04-newtab` |
+| 6 | View Product Page 分别以 `en-US` / `zh-cn` 看一遍 | 两套语言不串、图标与封面正常、末尾版本行与包一致 |
+
+四条操作坑（都是真机点过才知道的）：
+
+- **切 locale 会弹「未保存改动」确认**（`You have unsaved changes in the {0} locale…`），三个按钮是 Save / Discard / Cancel——点 Cancel 等于放弃这次编辑，别在填完字之前切语言。
+- **`?lang=en-us` 会被丢弃**，AMO 只认页面上的 locale 选择器（或 `#en-us` 锚点）；靠改查询串切语言会以为切了、实际还在 `zh-cn`，于是把英文又存进中文那一套。
+- **Summary 上限 250 字符**，47 / 99 都远低于上限，不会被截断；但粘贴时别带上 Markdown 的反引号与链接。
+- **图标与截图上传后缩略图有缓存**，产品页要刷新一次才看得到新图；回读「有没有传上」看 DevHub 的 Media 页，不看产品页。
+
+复核时机：AMO 审核通过（收到邮件 / DevHub 的 Status 变成 `Approved` 或产品页公开）之后再动；审核期间不改产品页这条定案不变（理由见第八节那段注）。
 
 三条现成文本（单用途 / 权限理由 / 数据使用）都在 `compliance.md` §2.3，提交时整段复制，不要按记忆重写——Chrome 与 Edge 的权限理由必须是同一份口径，否则两家审核对同一权限给出不同理解。
