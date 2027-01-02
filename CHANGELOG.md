@@ -4,13 +4,19 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2027-01-02
+
+### Changed
+- 版本 `0.1.2` → **`0.1.3`**（`package.json` 与 `package-lock.json` 两处）：`#87`（守护按窗口分组）与 `#88`（弹窗 1280×800 合成图）已合入而包内容变了，`0.1.2` 的已提交包不能复用。构建产物同步换名：`noah-0.1.3-chrome.zip` 123306 B（120.42 kB）、`noah-0.1.3-firefox.zip` 123182 B（120.29 kB）、`noah-0.1.3-sources.zip` **593544 B（579.63 kB）**，较 `0.1.2` 的 571.07 kB 涨 8.56 kB（来自本轮新增的三商店合规文档与机检脚本）。包体与 zip 体积不变：chrome 337.19 kB / firefox 336.79 kB（上限 340），zip 120.42 / 120.29 kB（上限 124）。
+- `docs/store/listing.md` 文案与文件名对齐 `0.1.3`（5 个落点 + 头部版本行），第一/第二节末段「关于本版」换成 `0.1.3` 口径（守护摘要按窗口分组）；`docs/README.md` 两行索引、`docs/store/privacy.md` 与 `docs/ui-spec.md` 头部版本同步。
+
 ### Added
 - `docs/store/listing.md` 新增**第十一节 AMO #84 收录包**：四段正文的最终取值（47 / 754 / 99 / 2139-合并 2123）、**八张截图的 caption 文案**（zh 四张 + en 四张，AMO 逐张必填但此前一直没写）、三轮操作与回读顺序（文本一次 Save → 图标 → 截图逐张 caption）；并定案 `en-US` 用 99 字符正式句、93 字符旧稿作废（差 6 字符，是更早版本不是另一种写法）。
 - **更正一处错误结论**（`listing.md` §8 表单级复核）：线上 `zh-cn` Description 的 2123 与仓库 2139 差 16，此前判为「提交时手改」，实际是**仓库那段 34 行硬换行里 8 行续行（行首两空格）被页面按空格合并**，每处 −2、8 × 2 = 16，合并后逐段长度与线上完全一致（首段 92+93+90 → 277、末段 106+16 → 123）。结论改为：线上英文 Description 与仓库原文**逐字相同**，重贴时整段复制即可，不需要逐字校订。
 - `docs/store/listing.md` 新增**第十节 Edge 提交卡**：按 Microsoft Learn《Publish a Microsoft Edge extension》Step 1–8 写成八步点选清单（上传 zip → Availability → Properties → Privacy 五段 → 每语言 Store listings → Certification notes → 提交），每步给我们的取值与回读校验；物料路径指向第五、8.4 节，三段政策文本指向 `compliance.md` §2.3。五条容易记反的官方细节单独列出：**截图是「可选」，一旦提供才必须恰为 640×480 或 1280×800、最多 6 张**；Description 与 Extension logo 是「每语言必填」；Extension name 与 Short description 只需一个语言、且从包内 manifest 读不可改；logo 可用 `Duplicate` 复制到另一语言；语言列表由包内 `_locales` 决定（我们两个语言 → 两行都要 Complete 才放行）。
 - **纠正三家共同的一处误读**（`compliance.md` §4 表格 + 新增 §4.1）：此前把 Edge 截图写成「必须恰为 1280×800/640×480、最多 6 张」，实际是**可选**、只有提供时才受尺寸约束；Chrome 同理（可选、上限 5）；AMO 不卡尺寸也不强制张数。真正必填的是图标（Edge 每语言一份）与描述（Edge 每语言 250–10000）。`check:store` 的断言口径本来就是「存在则尺寸合法、数量在区间内」，与此一致，不改代码。
 - `compliance.md` §3 更正 AMO 现状描述：仍写「`en-US` 一套为空」是旧的 Overview 页读法，已按表单级实测改成「`en-US` 有 Name 与 93 字符旧稿 Summary、缺 Description；`zh-cn` 的 Description 是 2123 字符」。
-- AMO #84 的**表单级复核**推翻了此前两条口径（`docs/store/listing.md` 第八、九节）：前两次读的是 Overview 摘要页，结论是「`en-US` 空、`zh-cn` 挂英文」。直接读真正的表单 `edit_describe/edit` 后实测到：**① `en-US` 不是空的**——`name_en-us` = `Noah`、`summary_en-us` = 93 字符旧稿（`…notes, focus timer and a plugin market…`，没有 `plus`、结尾无句号），缺的只是 Description；**② `zh-cn` 的 Description 是 2123 字符**，与仓库第二节的 2139 差 16，是提交时手改的版本。**线上文案与仓库文案并不逐字相同**，这一轮补的时候两套都按仓库原文整段重贴，把漂移一并抹掉。
+- AMO #84 的**表单级复核**推翻了此前两条口径（`docs/store/listing.md` 第八、九节）：前两次读的是 Overview 摘要页，结论是「`en-US` 空、`zh-cn` 挂英文」。直接读真正的表单 `edit_describe/edit` 后实测到：**① `en-US` 不是空的**——`name_en-us` = `Noah`、`summary_en-us` = 93 字符旧稿（`…notes, focus timer and a plugin market…`，没有 `plus`、结尾无句号），缺的只是 Description；**② `zh-cn` 的 Description 是 2123 字符**，与仓库第二节的 2139 差 16——差值已在后续复核中解释清楚：仓库那段 8 处硬换行续行被页面按空格合并，每处 −2，内容逐字相同（见下方「更正」条）。
 - 去掉「先落 `en-US` 再改 `zh-cn`」这条顺序要求：它建立在「两个 locale 分两次保存」的假设上，而表单级实测表明 `edit_describe/edit` 是**一个表单、三组字段（`_en-us` / `_zh-cn` / `_init`）、一个 `Save Changes`**，一次提交同时写两套，不存在「英文访客先看到中文」的中间态。顺序不再是正确性问题。
 - `docs/store/listing.md` 第九节执行卡按实测重写：字段限长直读 DOM `maxlength`——Summary **250**、Description **15000**、Name 50、Slug 30、邮箱 100、网址 255；步骤改成七步（打开表单 → en-US 换正式句 + 补 Description → zh-cn 换中文 → 一次 Save → `icon_upload` 传图标 → `uploads` 传 8 张并逐张填 caption → 产品页双语各看一遍），每步带保存后的回读校验。五个坑写进条内：**en-US 目前没有 `description_en-us` 字段**（只有 `description_zh-cn` 与空的 `description_init`，填完保存后回读字段是否出现，这一步是全卡唯一可能不按预期出现的地方）；截图必须填 caption；`?lang=en-us` 与 `#en-us` **都不改变这个表单的字段集**（两次读取字段名完全一致，它们只是侧栏入口）；Summary 250 / Description 15000 远未触顶但别带反引号与列表符；图标与截图缩略图有缓存，判断传没传上看 Media 页。
 - `docs/store/listing.md` 第八节补**表单级复核记录**与更正后的现状表（`zh-cn`：Summary 英文 99 / Description 英文 2123；`en-US`：Name `Noah`、Summary 英文 93、Description 未创建），并在 8.1 加一条注：这一步不是「从零填英文」，而是「把 Summary 换成正式稿 + 补 Description」；8.3 补 `icon_upload` / `uploads` 两个控件名与 caption 要求。

@@ -1,6 +1,6 @@
 {
   "name": "noah",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "基于 WXT 的浏览器扩展项目（TypeScript / Manifest V3）",
   "type": "module",

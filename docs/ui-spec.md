@@ -1,7 +1,7 @@
 # Noah 界面与交互规格（UI Spec）
 
 > 状态：v3.3，2027-01-02 取消标签休眠、改标签守护（M7-7，见 §24）：`tabs.discard` 全部删除，普通标签全量 `autoDiscardable=false`（阻止浏览器自动回收），设置中心新增「专注剩余」只读摘要（标签总数 + 闲置候选数，**不显示每标签内存、不提供关闭按钮**）；`alarms` / `notifications` 两格权限随之摘除，权限面回到四格（`storage` / `contextMenus` / `bookmarks` / `tabs` + inject 门的 `scripting`）；包体 335.29 / 334.84 kB（上限 340），zip 119.83 / 119.68（上限 124），真机 97 / 单测 295。
-> 适用版本：`0.1.2`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
+> 适用版本：`0.1.3`；主方案见 `docs/project-plan.md`，分层事实见 `docs/architecture.md`。
 > 本文是「界面长什么样、点下去发生什么、脚本怎么断言」的唯一口径，改界面先改这里。
 
 ## 1. 范围与已定决策

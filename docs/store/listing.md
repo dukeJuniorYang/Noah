@@ -1,6 +1,6 @@
 # Noah 商店文案（listing）
 
-> 版本：v0.1.2（2027-01-02）｜上架目标：**Firefox AMO（已提交，待审核）/ Edge Add-ons（待账号）**；**Chrome Web Store 不上架**（国内无法使用该商店，`chrome` 包只作为 Edge 的上传物）
+> 版本：v0.1.3（2027-01-02）｜上架目标：**Firefox AMO（已提交，待审核）/ Edge Add-ons（待账号）**；**Chrome Web Store 不上架**（国内无法使用该商店，`chrome` 包只作为 Edge 的上传物）
 > 两套文案：`zh-CN` 与 `en`。字段长度上限仍按 Chrome 商店表单取值（名称 ≤ 45、短描述 ≤ 132、详细描述 ≤ 16000），比 AMO / Edge 更严，一套字稿两边都能用。
 > 截图脚本：`scripts/capture-store-shots.mjs`，产出 `docs/store/screenshots/<locale>/0*.png`；隐私说明见 [`privacy.md`](privacy.md)。
 
@@ -41,7 +41,9 @@ Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面
 默认不授予、随时可撤销。详见商店页的隐私说明。
 
 ■ 关于本版
-v0.1.2 是首个上架版本：中文/英文双语界面，Chrome / Edge（MV3）与 Firefox（MV2）双目标同一份源码构建。
+v0.1.3：标签守护的摘要开始按窗口分组——开了多个窗口时，设置中心逐窗显示「N 个标签、M 个闲置」，
+一眼能看出是哪个窗口在堆积。守护仍然只提示、不自动关闭也不休眠，权限面与上一版一致。
+首个上架版本 v0.1.2 带来的中文/英文双语界面、Chrome / Edge（MV3）与 Firefox（MV2）单源码双目标不变。
 ```
 
 ## 二、en
@@ -90,8 +92,10 @@ permissions (storage, context menus, bookmarks, tabs); site access for injecting
 optional, off by default and revocable at any time. See the privacy notice on this page.
 
 ■ About this release
-v0.1.2 is the first published version: Chinese and English UI, Chromium (MV3) and Firefox (MV2) built from
-one source tree.
+v0.1.3: the tab guard digest is now grouped by window. With several windows open, Settings lists
+"N open, M idle" per window, so you can see which window is piling up. The guard still only reports —
+it never closes or discards tabs, and the permission set is unchanged. The bilingual UI and the
+single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as they are.
 ```
 
 ## 三、截图清单与说明文案
@@ -132,7 +136,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 | Privacy practices → 数据类型 | 全选「不收集」（见 `privacy.md` 第二节） |
 | Privacy practices → 权限用途 | `privacy.md` 第三节的表；Chrome 的三段现成文本见 `compliance.md` §2.3 |
 | Privacy policy URL | 本仓库 `docs/store/privacy.md` 的公开地址 |
-| Firefox → Sources（必要时） | 第五节：`noah-0.1.2-sources.zip` |
+| Firefox → Sources（必要时） | 第五节：`noah-0.1.3-sources.zip` |
 | Firefox → 数据收集声明 | 已写在包内：`browser_specific_settings.gecko.data_collection_permissions.required = ['none']`（AMO 2025-11-03 起强制，`privacy.md` 头部与 `check:artifacts` 断言同源） |
 
 > Chrome Web Store 的产品决定是**不上架**（国内不可用），但工程口径已改为「**保持随时可提交**」：清单形态、权限面、隐私披露、素材规格都按它的硬条件准备，`noah-<version>-chrome.zip` 与 `screenshots/edge/` 那一套就是它的提交物，单用途 / 权限理由 / 隐私实践三段文本见 `compliance.md` §2.3。合规逐条对照见 [`compliance.md`](compliance.md)，机检入口 `npm run check:store`。
@@ -142,11 +146,11 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 `npm run zip` / `npm run zip:firefox` 产出三个 zip（版本号随 `package.json` 走）：
 
-| 文件 | 用途 | 体积（0.1.2） |
+| 文件 | 用途 | 体积（0.1.3） |
 | --- | --- | --- |
-| `noah-0.1.2-chrome.zip` | Edge Add-ons（MV3）与 Chrome Web Store（同一个包，不提交） | 120.42 kB |
-| `noah-0.1.2-firefox.zip` | Firefox AMO（MV2） | 120.29 kB |
-| `noah-0.1.2-sources.zip` | 仅 AMO 审核按需上传 | 571.07 kB |
+| `noah-0.1.3-chrome.zip` | Edge Add-ons（MV3）与 Chrome Web Store（同一个包，不提交） | 120.42 kB（123306 B） |
+| `noah-0.1.3-firefox.zip` | Firefox AMO（MV2） | 120.29 kB（123182 B） |
+| `noah-0.1.3-sources.zip` | 仅 AMO 审核按需上传 | 579.63 kB（593544 B，较 0.1.2 涨 8.56 kB） |
 
 两点必须写清楚，避免审核或复核时误判：
 
@@ -155,7 +159,7 @@ node scripts/capture-store-shots.mjs --port 9387 --locale en-US --demo
 
 ## 六、审核备注与权限说明（可直接粘贴）
 
-**提交顺序**：AMO（已提交，2027-01-02）→ Edge Add-ons；Chrome Web Store 按产品决定不提交，`noah-0.1.2-chrome.zip` 在两边通用。三家的硬条件对照与现成表单文本见 [`compliance.md`](compliance.md)。
+**提交顺序**：AMO（已提交，2027-01-02）→ Edge Add-ons；Chrome Web Store 按产品决定不提交，`noah-0.1.3-chrome.zip` 在两边通用。三家的硬条件对照与现成表单文本见 [`compliance.md`](compliance.md)。
 
 AMO 的「Notes to reviewer」、Edge 的「Notes for certification」都贴下面这段英文（Edge 可再附中文版）：
 
@@ -262,7 +266,7 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | --- | --- |
 | Name | `Noah` |
 | Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，AMO 上限 250；整句粘贴，别让输入框截断） |
-| Description | 第一节「详细描述」代码块原文。**唯一例外是末段「■ 关于本版」**：若补这一套时包已抬到 `0.1.3`，用下面 8.2.1 的现成文案整段替换，否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
+| Description | 第一节「详细描述」代码块原文。**末段「■ 关于本版」已随 `npm version 0.1.3` 换成 0.1.3 口径**（第一/第二节已就地更新，见 8.2.1 情形二），粘贴时整段带上，否则商店页写着 0.1.2、包里是 0.1.3，审核员会按「描述与包不符」提问 |
 | Categories | Appearance / Bookmarks / Tabs（与 `en-US` 一致） |
 | License | All Rights Reserved |
 | Email / Website | 同上 |
@@ -271,9 +275,9 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 
 两种情形对应两套文案，**按提交那一刻 `package.json` 的实际版本选**，别混用；两段都整段替换（含标题行），不要只改版本号——0.1.3 有用户可见的新能力，只改数字等于描述漏了新东西。
 
-情形一：`package.json` 仍是 `0.1.2`（等审核期间就补完 locale 与媒体）→ 第一节/第二节维持现有 `v0.1.2` 原文不动。
+情形一（**已不适用**）：`package.json` 仍是 `0.1.2` → 第一/第二节维持 `v0.1.2` 原文。2027-01-02 已执行 `npm version 0.1.3`，第一/第二节末段已经换成下面的 0.1.3 文案，本节留在这里只是保留下次发版的选择依据。
 
-情形二：已 `npm version 0.1.3` → 中文（第一节末段）：
+情形二（**当前生效**）：已 `npm version 0.1.3` → 中文（第一节末段）：
 
 ```text
 ■ 关于本版
@@ -361,7 +365,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 
 ## 九、#84 执行卡：审核翻转后照做（不改代码、不重打包）
 
-适用情形一（`package.json` 仍是 `0.1.2`，见 8.2.1）。整段是**控制台操作清单**，不涉及任何源码改动——`src/`、manifest、`package.json` 一律不碰，所以也不需要重跑 gate。
+适用情形二（`package.json` 已是 `0.1.3`，见 8.2.1；2027-01-02 已执行 `npm version 0.1.3`）。整段是**控制台操作清单**，不涉及任何源码改动——`src/`、manifest、`package.json` 一律不碰，所以也不需要重跑 gate。
 
 **先记住这张表单的形状**（2027-01-02 表单级实测）：`/developers/addon/noah-desktop/edit_describe/edit` 是**一个表单、一个 `Save Changes`**，里面同时渲染三组字段——`*_en-us`（英文一套）、`*_zh-cn`（中文一套，当前默认）、`*_init`（新增 locale 用的空槽）。所以填两套语言**不用来回切 locale**，一次保存同时写两份，不存在「先填哪个」的顺序问题。
 
@@ -406,7 +410,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 
 | 步 | 页面 / 动作 | 我们的取值 | 回读校验 |
 | --- | --- | --- | --- |
-| 1 | 准备包：`.output/noah-0.1.2-chrome.zip` | MV3 包，与 Chrome 共用 | zip 内 `manifest.json` 的 `manifest_version` = 3 |
+| 1 | 准备包：`.output/noah-0.1.3-chrome.zip` | MV3 包，与 Chrome 共用 | zip 内 `manifest.json` 的 `manifest_version` = 3 |
 | 2 | `Create new extension` | — | 进入 `Upload package (.zip file)` 页 |
 | 3 | 上传 zip（拖拽或 `Browse your files`） | 同上 | 包校验通过并列出；失败按报错改包重传 |
 | 4 | `Availability` | Visibility **Public**；Markets 保持默认 241 全选 + 勾「future market」 | 两处均显示默认全选 |
