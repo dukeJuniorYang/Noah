@@ -29,7 +29,7 @@ Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面
 
 ■ 重点功能
 · 标签守护：把所有普通标签标记成「浏览器别自动回收」，长时间挂着也不怕丢；同时只读盘点标签数
-  与闲置最久的那几个。Noah 从不丢弃、不关闭、不冻结你的页面。
+  与闲置最久的那几个。Noah 从不关闭、丢弃、冻结或重载你的标签。
 · 即改即存 + 5 秒撤销：任何开关落地即写入；误点卸载插件或清空便签，5 秒内一键还原。
 · 便签：右键菜单随手加一条，设置中心统一管理，新标签页小组件同步显示。
 · 专注计时：番茄钟 + 一键顺延，专注期间顶部状态条常驻提醒。
@@ -42,7 +42,7 @@ Noah 是一个「管住浏览器日常」的扩展：把新标签页做成桌面
 
 ■ 关于本版
 v0.1.3：标签守护的摘要开始按窗口分组——开了多个窗口时，设置中心逐窗显示「N 个标签、M 个闲置」，
-一眼能看出是哪个窗口在堆积。守护仍然只提示、不自动关闭也不休眠，权限面与上一版一致。
+一眼能看出是哪个窗口在堆积。守护仍然只提示——不关闭、丢弃、冻结或重载任何标签，权限面与上一版一致。
 首个上架版本 v0.1.2 带来的中文/英文双语界面、Chrome / Edge（MV3）与 Firefox（MV2）单源码双目标不变。
 ```
 
@@ -77,7 +77,7 @@ that adds capabilities on demand. Everything is stored locally — no uploads, n
 ■ Highlights
 · Tab guard: marks every ordinary tab as "don't auto-discard", so long-lived tabs stay put, and
   reports a read-only digest of how many tabs you have and which ones idled longest. Noah never
-  discards, closes or freezes your pages.
+  closes, discards, freezes or reloads your pages.
 · Save instantly, undo in 5 seconds: every switch takes effect immediately; an accidental plugin
   uninstall or a cleared note list can be restored within five seconds.
 · Notes: add one from the context menu, manage them all in Settings, see them in a new-tab widget.
@@ -94,8 +94,8 @@ optional, off by default and revocable at any time. See the privacy notice on th
 ■ About this release
 v0.1.3: the tab guard digest is now grouped by window. With several windows open, Settings lists
 "N open, M idle" per window, so you can see which window is piling up. The guard still only reports —
-it never closes or discards tabs, and the permission set is unchanged. The bilingual UI and the
-single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as they are.
+it never closes, discards, freezes or reloads tabs, and the permission set is unchanged. The bilingual
+UI and the single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as is.
 ```
 
 ## 三、截图清单与说明文案
@@ -194,7 +194,7 @@ requests). On AMO this is declared in the manifest via
 browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 ```
 
-中文版（Edge 用）：本扩展纯本地运行，无账号、无服务器、无统计、无任何网络请求，不加载远程代码；`bookmarks` 仅**只读**用于把书签渲染成程序坞图标（全仓无 `bookmarks.create/update/move/remove`）；`tabs` 仅用于读取 `lastAccessed` / `url` 并设置 `autoDiscardable=false` 阻止浏览器回收标签，从不关闭、休眠或重载标签；`scripting` 仅在用户启用注入型插件并授予可选 host 权限后，通过 `scripting.registerContentScripts` 动态注册该插件的脚本（清单里没有任何静态 `content_scripts`，脚本只跑在 ISOLATED 世界），插件停用或卸载即注销；可选 `optional_host_permissions` 默认不授予、需用户手势授权、可随时撤销。
+中文版（Edge 用）：本扩展纯本地运行，无账号、无服务器、无统计、无任何网络请求，不加载远程代码；`bookmarks` 仅**只读**用于把书签渲染成程序坞图标（全仓无 `bookmarks.create/update/move/remove`）；`tabs` 仅用于读取 `lastAccessed` / `url` 并设置 `autoDiscardable=false` 阻止浏览器回收标签，从不关闭、丢弃、冻结或重载标签；`scripting` 仅在用户启用注入型插件并授予可选 host 权限后，通过 `scripting.registerContentScripts` 动态注册该插件的脚本（清单里没有任何静态 `content_scripts`，脚本只跑在 ISOLATED 世界），插件停用或卸载即注销；可选 `optional_host_permissions` 默认不授予、需用户手势授权、可随时撤销。
 
 ## 七、提交台账
 
@@ -235,13 +235,13 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | Listed Version | `0.1.2` |
 | Last Updated | Jan. 2, 2027 |
 | Default Locale | **中文 (简体)**（`zh-cn`） |
-| `zh-cn` 一套 | Summary = 英文 99 字符句、Description = 英文全文 **2123** 字符（与仓库第二节逐字相同：2139 去掉 8 处硬换行的续行空格即 2123） |
+| `zh-cn` 一套 | Summary = 英文 99 字符句、Description = 英文全文 **2123** 字符（0.1.2 稿：仓库原文 2139 去掉 8 处硬换行的续行空格即 2123；0.1.3 新稿长度见 §8.2.1 开头那行注） |
 | `en-US` 一套 | Name `Noah`、Summary = **另一版**英文 93 字符、Description **未创建**（表单里没有 `description_en-us` 字段） |
 | Images | 只有 AMO 默认图标占位（自定义 icon 未上传）、Screenshots **0 张** |
 
 **2027-01-02 二次复核（新一轮 DevHub 读取，结论未变）**：Status 仍是 `Awaiting Review`、Listed Version `0.1.2`、Last Updated `Jan. 2, 2027`；`zh-cn` 这一套的 Summary 仍是那句英文 `Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.`、Description 仍是英文全文；Add-on icon 一格为空、Screenshots 仍 0 张。**审核没有翻转，`en-US` 也没有凭空出现**——这两个绝对值不靠猜，每次复核都按这张表逐格读。
 
-**2027-01-02 表单级复核（改口径的一条）**：前两次读的是 Overview 摘要页，看到的是「`en-US` 空」。直接读 `edit_describe/edit` 这个**真正的表单**后发现两处要更正——① `en-US` 不是空：`name_en-us` = `Noah`、`summary_en-us` = **93 字符的旧稿**（`Tab guard, desktop-style new tab, notes, focus timer and a plugin market — all stored locally`，没有 `plus`、结尾无句号），只是缺 Description；② `zh-cn` 的 Description 是 **2123** 字符，与仓库第二节的 2139 差 16——**这 16 不是内容漂移**，2027-01-02 逐段比过后确认：仓库那段是 34 行硬换行，其中 8 行是缩进续行（行首两个空格），提交后页面把续行按「空格」合并，每合并一处少 2 个字符（`\n` + 两个空格 → 一个空格），8 × 2 = **16**，合并后正好 2123，逐段长度与线上完全一致（首段 92+93+90 → 277、末段 106+16 → 123）。**所以线上英文 Description 与仓库原文逐字相同，此前「提交时手改」的判断是错的**；重贴时按仓库原文整段复制即可，不需要逐字校订，只要粘贴后确认字符数落在 2123（合并态）。
+**2027-01-02 表单级复核（改口径的一条）**：前两次读的是 Overview 摘要页，看到的是「`en-US` 空」。直接读 `edit_describe/edit` 这个**真正的表单**后发现两处要更正——① `en-US` 不是空：`name_en-us` = `Noah`、`summary_en-us` = **93 字符的旧稿**（`Tab guard, desktop-style new tab, notes, focus timer and a plugin market — all stored locally`，没有 `plus`、结尾无句号），只是缺 Description；② `zh-cn` 的 Description 是 **2123** 字符，与仓库第二节的 2139 差 16——**这 16 不是内容漂移**，2027-01-02 逐段比过后确认：仓库那段是 34 行硬换行，其中 8 行是缩进续行（行首两个空格），提交后页面把续行按「空格」合并，每合并一处少 2 个字符（`\n` + 两个空格 → 一个空格），8 × 2 = **16**，合并后正好 2123，逐段长度与线上完全一致（首段 92+93+90 → 277、末段 106+16 → 123）。**所以线上英文 Description 与仓库原文逐字相同，此前「提交时手改」的判断是错的**；重贴时按仓库原文整段复制即可，不需要逐字校订，只要粘贴后确认字符数落在 2123（合并态）。**本段结论只对 0.1.2 稿成立**：0.1.3 稿把守护措辞统一成「关闭 / 丢弃 / 冻结 / 重载」四动词、并换掉「关于本版」末段，现稿 2432、合并态 2416（§8.2.1 开头注）。
 
 所以「只补 zh-CN」这个说法是错的，真实缺口是**两套都要填**。原来那句「先落 `en-US` 再改 `zh-cn`、不留中间窗口」是**基于「两个 locale 分两次保存」的假设**——表单级实测推翻了这个假设：`edit_describe/edit` 是**一个表单里同时渲染 `_en-us` / `_zh-cn` / `_init` 三组字段**，只有一个 `Save Changes`，一次提交同时写两套，不存在「英文访客先看到中文」的中间态。顺序因此不再是正确性问题，只是操作习惯问题。
 
@@ -273,6 +273,8 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 
 #### 8.2.1 抬到 `0.1.3` 时两段末段的现成文案
 
+**四段长度的计量口径（2027-01-02 统一后实测）**：按「整段粘贴进输入框的字符数（含换行）」算 —— `zh-cn` Description **860**（页面把 1 处缩进续行合并后显示 858）、`en-us` Description **2432**（8 处缩进续行合并后 2416）；两个 Summary 仍是 47 / 99。这是 `#108` 换掉「关于本版」末段、又统一守护措辞之后的数字，**旧稿的 754 / 2139 已作废**。复核命令见本节末尾。
+
 两种情形对应两套文案，**按提交那一刻 `package.json` 的实际版本选**，别混用；两段都整段替换（含标题行），不要只改版本号——0.1.3 有用户可见的新能力，只改数字等于描述漏了新东西。
 
 情形一（**已不适用**）：`package.json` 仍是 `0.1.2` → 第一/第二节维持 `v0.1.2` 原文。2027-01-02 已执行 `npm version 0.1.3`，第一/第二节末段已经换成下面的 0.1.3 文案，本节留在这里只是保留下次发版的选择依据。
@@ -282,7 +284,7 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 ```text
 ■ 关于本版
 v0.1.3：标签守护的摘要开始按窗口分组——开了多个窗口时，设置中心逐窗显示「N 个标签、M 个闲置」，
-一眼能看出是哪个窗口在堆积。守护仍然只提示、不自动关闭也不休眠，权限面与上一版一致。
+一眼能看出是哪个窗口在堆积。守护仍然只提示——不关闭、丢弃、冻结或重载任何标签，权限面与上一版一致。
 首个上架版本 v0.1.2 带来的中文/英文双语界面、Chrome / Edge（MV3）与 Firefox（MV2）单源码双目标不变。
 ```
 
@@ -292,11 +294,21 @@ v0.1.3：标签守护的摘要开始按窗口分组——开了多个窗口时�
 ■ About this release
 v0.1.3: the tab guard digest is now grouped by window. With several windows open, Settings lists
 "N open, M idle" per window, so you can see which window is piling up. The guard still only reports —
-it never closes or discards tabs, and the permission set is unchanged. The bilingual UI and the
-single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as they are.
+it never closes, discards, freezes or reloads tabs, and the permission set is unchanged. The bilingual
+UI and the single-source build for Chromium (MV3) and Firefox (MV2) introduced in v0.1.2 both stay as is.
 ```
 
 两套填完，切到 `en-US` 与 `zh-cn` 各看一遍产品页，确认语言不再串（产品页要审核通过后才公开）。
+
+四段长度的复核命令（改文案后重跑，数字以它为准）：
+
+```powershell
+cd C:\programWorkStation\Noah
+$f = '`' * 3
+$t = Get-Content -LiteralPath docs\store\listing.md -Raw
+function Get-Block([string]$m) { $i = $t.IndexOf($m); $a = $t.IndexOf($f, $i); $b = $t.IndexOf($f, $a + 3); return $t.Substring($a + 3, $b - $a - 3).Trim([char]13, [char]10) }
+foreach ($m in @('**详细描述**：', '**Detailed description**：')) { $blk = Get-Block $m; "{0} 粘贴 {1} / 合并 {2}" -f $m, $blk.Length, ($blk -replace "(?m)\n  ", ' ').Length }
+```
 
 ### 8.3 图标与截图（与 locale 无关，做一次就够）
 
@@ -337,7 +349,7 @@ Edge 其余必填/可选字段的取值（官方文档 Step 5–7）：
 | 小型促销图（可选） | 440×280 | 未做，留空 |
 | 大型促销图（可选） | 1400×560 | 未做，留空 |
 | 短描述（Short description） | **从 manifest 的 `description` 读，不能单独改** | 已是 `extDescription`（zh「标签守护、桌面式新标签页、便签、专注计时与插件市场，数据只存本地」/ en 同源），要改就得重打包 |
-| 描述（Description） | 每语言必填，**250–10000 字符** | 中文 754 字符、英文 2139 字符，达标 |
+| 描述（Description） | 每语言必填，**250–10000 字符** | 中文 860 字符、英文 2432 字符，达标 |
 | 分类 | Productivity（效率） | — |
 | 隐私页 | 用途声明 / 权限逐条理由 / 是否用远程代码 / 数据使用声明 / 隐私政策 URL | 第六节英文稿逐条覆盖；URL 用 `privacy.md` 的公开地址 |
 | 认证测试备注 | Notes for certification | 第六节英文稿（可附中文版） |
@@ -378,15 +390,15 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 | Name | `name_en-us` / `name_zh-cn` | 50 | 4（`Noah`） |
 | Slug | `slug` | 30 | 12（`noah-desktop`） |
 | Summary | `summary_en-us` / `summary_zh-cn` | **250** | 99 / 47 |
-| Description | `description_zh-cn` / `description_init` | **15000** | 2139 / 754 |
+| Description | `description_zh-cn` / `description_init` | **15000** | 2432 / 860 |
 | 支持邮箱 | `support_email_*` | 100 | 14 |
 | 支持网址 | `support_url_*` | 255 | 38 |
 
 | 步 | 动作 | 做完当场回读校验 |
 | --- | --- | --- |
 | 1 | 打开 `https://addons.mozilla.org/en-US/developers/addon/noah-desktop/edit_describe/edit`（登录态） | 页面上同时出现 `name_en-us` 与 `name_zh-cn` 两组字段 |
-| 2 | **en-US**：Summary 从 93 字符旧稿改成 **99 字符**正式句（8.1 原文，含 `plus`、结尾有句号）；Description 粘 **2139** 字符（第二节代码块原文） | 回读 `summary_en-us` 长度 99、`description_en-us` 出现且长度 2139 |
-| 3 | **zh-cn**：Summary 换成 **47 字符**中文（8.2 原文）；Description 整段换成 **754** 字符中文（第一节原文，末段按 8.2.1 选情形） | 回读 47 / 754；末段「■ 关于本版」与包内版本一致 |
+| 2 | **en-US**：Summary 从 93 字符旧稿改成 **99 字符**正式句（8.1 原文，含 `plus`、结尾有句号）；Description 粘 **2432** 字符（第二节代码块原文） | 回读 `summary_en-us` 长度 99、`description_en-us` 出现且长度 2432 |
+| 3 | **zh-cn**：Summary 换成 **47 字符**中文（8.2 原文）；Description 整段换成 **860** 字符中文（第一节原文，末段按 8.2.1 选情形） | 回读 47 / 860；末段「■ 关于本版」与包内版本一致 |
 | 4 | 点一次 `Save Changes` | 页面跳到保存成功态；再读一遍两套长度与语言 |
 | 5 | Images 页（`/edit_media/edit`）：`input[name=icon_upload]` 传 `public/icon-128.png` | Media 页该格显示新图标（不再默认灰） |
 | 6 | Images 页：`input[name=uploads]`（多选，接受 png/jpeg）按 8.3 顺序传 `screenshots/<locale>/` 四张 ×2 套，**每张填 caption** | 回读 8 张、每张都带说明、首张 `04-newtab` |
@@ -397,7 +409,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 - **en-US 的 Description 目前没有独立字段**：当前表单里只有 `description_zh-cn`（英文全文 2123）与一个空的 `description_init`，**没有 `description_en-us`**。第 2 步要把英文 Description 放进去时，先填那个空的 Description 框再保存，保存后回读是否出现 `description_en-us`；这一步是整张卡里唯一「字段可能不按预期出现」的地方，以保存后的回读为准，不要凭界面猜。
 - **截图上必须填 caption**（Media 页有 `Please provide a caption for this screen…`），文案取第三节表里对应那一格（zh 图配中文、en 图配英文），别留空。
 - **`?lang=en-us` 与 `#en-us` 都不改变这个表单渲染的字段集**（实测两次读取字段名完全一致：`_en-us` + `_zh-cn` + `_init`）。它们是侧栏本地化入口，不是这个表单的开关——别为了「切语言」去改地址栏。
-- **Summary 上限 250 / Description 上限 15000**，47 / 99 / 754 / 2139 都远低于上限，不会被截断；粘贴时别带上 Markdown 反引号与列表符号。
+- **Summary 上限 250 / Description 上限 15000**，47 / 99 / 860 / 2432 都远低于上限，不会被截断；粘贴时别带上 Markdown 反引号与列表符号。
 - **图标与截图缩略图有缓存**：判断「有没有传上」看 Media 页，不看产品页；产品页要刷新一次才看得到新图。
 
 复核时机：AMO 审核通过（收到邮件 / DevHub 的 Status 变成 `Approved` 或产品页公开）之后再动；审核期间不改产品页这条定案不变（理由见第八节那段注）。
@@ -418,7 +430,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 | 4 | `Availability` | Visibility **Public**；Markets 保持默认 241 全选 + 勾「future market」 | 两处均显示默认全选 |
 | 5 | `Properties` | Category **Productivity**（必填）；Website `https://github.com/dukeJuniorYang/Noah`；Support contact `futbyte@qq.com`；**Mature content 不勾** | Category 有值、成熟内容未勾 |
 | 6 | `Privacy` 五段 | Single Purpose = `compliance.md` §2.3 第一段；Permission justification = 五条逐权限（storage / contextMenus / bookmarks / tabs / scripting）；**Are you using remote code? → No**；Data usage 数据类型**一个都不勾**、下方认证框全勾；Privacy policy URL = `https://github.com/dukeJuniorYang/Noah/blob/main/docs/store/privacy.md` | 五段都无红字，remote code = No |
-| 7 | `Store listings` → 每语言 `Edit details` | 包内有两个语言，**两行都要 Complete**：中文（简体）Description 754 字符 + logo `brand/icon-300.png` + `screenshots/edge/zh-CN/` 四张；English (United States) Description 2139 字符 + 同一 logo + `screenshots/edge/en-US/` 四张 | 两行状态都变 Complete；Description 每语言 ≥ 250 |
+| 7 | `Store listings` → 每语言 `Edit details` | 包内有两个语言，**两行都要 Complete**：中文（简体）Description 860 字符 + logo `brand/icon-300.png` + `screenshots/edge/zh-CN/` 四张；English (United States) Description 2432 字符 + 同一 logo + `screenshots/edge/en-US/` 四张 | 两行状态都变 Complete；Description 每语言 ≥ 250 |
 | 8 | `Certification notes` → 提交 | 第六节英文稿 + 中文版 | 提交后 `Extension overview` 显示 In review |
 
 五条官方细节（文档原文，容易记反的）：
@@ -429,7 +441,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 - **小型促销图 440×280 / 大型 1400×560 都是可选**，我们留空。
 - **语言列表由包内 `_locales` 决定**（我们 zh_CN + en → 两行），只填一行时提交按钮不会放行。
 
-三个操作坑：Description 少于 250 字符会当场报字段错误（754 / 2139 安全）；两台机器同时开着同一个扩展的草稿页会互相覆盖草稿，退出前先 `Save draft` 或关页；`Publish` 是最后一步且不可撤回（本仓库定案**不代提交**，由人工点）。
+三个操作坑：Description 少于 250 字符会当场报字段错误（860 / 2432 安全）；两台机器同时开着同一个扩展的草稿页会互相覆盖草稿，退出前先 `Save draft` 或关页；`Publish` 是最后一步且不可撤回（本仓库定案**不代提交**，由人工点）。
 
 ## 十一、AMO #84 收录包（审核翻转后照着粘，现在不动线上）
 
@@ -450,9 +462,9 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 | 字段 | 长度 | 取哪一段 |
 | --- | --- | --- |
 | `summary_zh-cn` | 47 | 第一节「短描述」那一行中文 |
-| `description_zh-cn` | 754 | 第一节「详细描述」代码块全文（含 `■` 分段与空行） |
+| `description_zh-cn` | 860 | 第一节「详细描述」代码块全文（含 `■` 分段与空行） |
 | `summary_en-us` | 99 | 第二节短描述：`Tab guard, desktop-style new tab, notes and focus timer, plus a plugin market — all stored locally.` |
-| `description_en-us` | 2139（粘贴后合并态 2123） | 第二节「详细描述」代码块全文 |
+| `description_en-us` | 2432（粘贴后合并态 2416） | 第二节「详细描述」代码块全文 |
 
 `en-US` 那句 **93 字符旧稿到此作废**（`…notes, focus timer and a plugin market…`，无 `plus`、结尾无句号），换 99 字符正式句——两者差 6 个字符，旧稿是更早一版的短描述，不是「另一种写法」，没必要保留。
 
@@ -474,7 +486,7 @@ Chrome 的字段与 Edge 高度重合，差别只在截图规格与三段政策�
 
 ### 11.4 三轮操作与回读
 
-1. **文本**：`edit_describe/edit` 一个表单三组字段（`_en-us` / `_zh-cn` / `_init`），四段一次贴完，点一次 `Save Changes`；回读四段长度应为 47 / 754 / 99 / 2139 或 2123。
+1. **文本**：`edit_describe/edit` 一个表单三组字段（`_en-us` / `_zh-cn` / `_init`），四段一次贴完，点一次 `Save Changes`；回读四段长度应为 47 / 860 / 99 / 2432 或 2416。
 2. **图标**：Images 页 `input[name=icon_upload]`，传 `docs/store/brand/icon-300.png`；回读 Media 页出现自定义图标（不看产品页，产品页有缓存）。
 3. **截图**：`input[name=uploads]` 多选一次传四张，**每张都填 caption**（取 11.3 的对应那一格），再切 `en-US` 传另一套；回读 Media 页 8 张且每张有 caption。
 

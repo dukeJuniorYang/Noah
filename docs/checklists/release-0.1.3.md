@@ -75,7 +75,7 @@ cd C:\programWorkStation\Noah; Get-ChildItem .output\*.zip | ForEach-Object { "{
 
 | 顺序 | 动作 | 取值 | 回读 |
 | --- | --- | --- | --- |
-| 1 | `edit_describe/edit`：一个表单贴四段 | `summary_zh-cn` **47** / `description_zh-cn` **754** / `summary_en-us` **99** / `description_en-us` **2139**（页面合并成 2123） | 四段长度对得上；`en-US` 的 Description 字段出现 |
+| 1 | `edit_describe/edit`：一个表单贴四段 | `summary_zh-cn` **47** / `description_zh-cn` **860** / `summary_en-us` **99** / `description_en-us` **2432**（页面合并成 2416） | 四段长度对得上；`en-US` 的 Description 字段出现 |
 | 2 | 一次 `Save Changes` | 同上（一个表单三组字段，同时写两套） | 产品页 `zh-cn` / `en-US` 各是各的语言，不串 |
 | 3 | Images → `input[name=icon_upload]` | `docs/store/brand/icon-300.png`（300×300） | Media 页出现自定义图标（产品页有缓存，别在那看） |
 | 4 | Images → `input[name=uploads]`，两套各四张 | `docs/store/screenshots/{zh-CN,en-US}/01..04.png`，**每张填 caption**（第十一节 11.3） | Media 页 8 张、每张都有 caption |

@@ -67,7 +67,7 @@ contextMenus — build the action/page context menus (plugin-contributed command
 bookmarks — READ-ONLY: render the bookmark tree as dock icons on the new tab page; the
   codebase contains no bookmarks.create/update/move/remove call.
 tabs — tab guard: read lastAccessed and url, and set autoDiscardable=false so the browser
-  does not discard the tab. The extension never closes, discards or reloads a tab.
+  does not discard the tab. The extension never closes, discards, freezes or reloads a tab.
 scripting — register the optional "inject" plugins' content scripts at runtime, only after
   the user enables such a plugin AND grants the optional host permission.
 optional_host_permissions "<all_urls>" — requested from a user gesture for inject plugins
@@ -96,7 +96,7 @@ optional_host_permissions "<all_urls>" — requested from a user gesture for inj
 | 源码提交 | 用构建工具就必须交 | `noah-<v>-sources.zip`，排除商店截图（8 张 @2x 会让它从 0.57 MB 涨到 6 MB） |
 | 静态检查 | AMO 会跑 linter，warning 不拦但会展示 | 实测 `0 error / 3 warning`，唯一相关的一条 `Unsafe assignment to innerHTML` 来自 Vue 3 运行时的静态模板插入，`src/` 内零匹配，已在 Reviewer Notes 主动写明 |
 
-AMO 侧剩下的**不是合规问题**，而是 listing 内容问题（见 `docs/store/listing.md` §8–§9，已按 2027-01-02 的**表单级实测**改写）：`en-US` **不是空的**（Name = `Noah`、Summary 是 93 字符旧稿、缺 Description）；`zh-cn` 的 Summary 是 99 字符英文句、Description 是 **2123** 字符英文（不是仓库里的 2139，提交时手改）；自定义图标未上传、Screenshots 0 张。这四项属于 #84，等审核结果出来再动，避免在排队期间改产品页。
+AMO 侧剩下的**不是合规问题**，而是 listing 内容问题（见 `docs/store/listing.md` §8–§9，已按 2027-01-02 的**表单级实测**改写）：`en-US` **不是空的**（Name = `Noah`、Summary 是 93 字符旧稿、缺 Description）；`zh-cn` 的 Summary 是 99 字符英文句、Description 是 **2123** 字符英文（0.1.2 稿；0.1.3 稿统一守护措辞后为 860 / 2432，见 `listing.md` §8.2.1 的长度口径注），自定义图标未上传、Screenshots 0 张。这四项属于 #84，等审核结果出来再动，避免在排队期间改产品页。
 
 ## 4. Edge Add-ons
 
@@ -105,7 +105,7 @@ AMO 侧剩下的**不是合规问题**，而是 listing 内容问题（见 `docs
 | 清单版本 | MV3 | 与 Chrome 同一个 `noah-<v>-chrome.zip` |
 | 截图 | **可选**；一旦提供必须恰为 `1280×800` 或 `640×480`，最多 6 张 | `screenshots/edge/{zh-CN,en-US}/` 各 4 张 1280×800，`check:store` 逐张读 PNG IHDR 校验 |
 | 徽标 | **每语言必填**、1:1、建议 300×300、最小 128×128 | `docs/store/brand/icon-300.png`（300×300，`scripts/make-icon-master.ps1` 可复现，与 128 逐像素平均差 1.3/255），传完可 `Duplicate` 到另一语言 |
-| 描述 | **每语言必填**，250–10000 字符 | zh 754 / en 2139 |
+| 描述 | **每语言必填**，250–10000 字符 | zh 860 / en 2432 |
 | 扩展名 / 短描述 | 只需**至少一个语言**有值，且从 manifest 读、表单改不了 | `extName` / `extDescription`，要改得重打包 |
 | 分类 | Properties → Category **必填** | Productivity |
 | 隐私声明 | 五段：单一用途 / 逐权限理由 / 是否远程代码 / 数据使用 / 隐私政策 URL | `listing.md` 第六节英文稿 + 中文版；三段文本见本文 §2.3 |

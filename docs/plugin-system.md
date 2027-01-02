@@ -137,7 +137,7 @@ M5-15 起这条边界放宽了一格：入参可以是**模板**，用 `{<配置
 - `core/tab-guard.ts` 新增 `windowDigestsOf(tabs, options)` → `{windowId, total, idle}[]`，`digestOf` 的返回值多一个 `windows` 字段（`GuardDigest` 同步扩，`EMPTY_GUARD_DIGEST` 带 `windows: []`）。`tabs/guard` 在 `background.ts` 里是整份 spread 透传，协议层与前端类型自动同步，无需另开字段。
 - 只统计带合法 `windowId` 的标签：`WINDOW_ID_NONE`（-1）表示「不属于任何窗口」，塞进任何一组都会让合计对不上；排序固定「标签多的在前，同数按 `windowId` 升序」，避免每次刷新跳序。
 - 界面只在 `windows.length > 1` 时才渲染列表（单窗口说「窗口 1」是噪音），序号用展示位次而不是 `windowId`——Chrome 的窗口 id 是内部自增值，可能从 700 多开始。零新权限、零新协议、零新配置项。
-- 仍然**不做一键关闭**：与 `privacy.md`「从不丢弃、不关闭、不冻结你的页面」的对外承诺冲突，用户 2027-01-02 复述保留该边界。
+- 仍然**不做一键关闭**：与 `privacy.md`「从不关闭、丢弃、冻结或重载任何标签」的对外承诺冲突，用户 2027-01-02 复述保留该边界。
 
 **已知边界**：提醒与自动扫描都只在插件启用时工作（停用即清闹钟），周期是 5 分钟而非实时——`idle-minutes` 落在 5~10 之间时最坏晚 5 分钟才睡；手动菜单始终即时。（以上为 M7-6 记录；M7-7 起不再有周期与休眠，`syncTabGuard` 只在上述事件点跑。）
 
@@ -265,7 +265,7 @@ M5-13 把「配什么」做成了母版，M5-14 让「配过什么」看得见�
 | 能力 | 声明字段 | 宿主职责 | 生效位置 | 执行状态 |
 | --- | --- | --- | --- | --- |
 | `theme` 主题 | `tokens: Record<string,string>`（只允许 `--noah-*` 前缀） | 把 token 覆盖写到 `document.documentElement.style`（`html[data-plugin-theme="<id>"]` 便于撤销），启用时应用、停用或卸载时逐项移除 | popup / options / market / newtab 四页 | ✅ 已执行（M5-4） |
-| `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings` / `guard-tabs`） | 启用时建右键菜单项，停用时清空；`guard-tabs` 调 `runTabGuard`（守护全部普通标签 + 只读盘点，**不关闭、不休眠任何标签**） | popup / options / market / newtab 右键菜单 | ✅ 已执行（M5-4，M7-7 改动作） |
+| `command` 命令 | `action`（`open-options` / `open-market` / `toggle-enabled` / `reset-settings` / `guard-tabs`） | 启用时建右键菜单项，停用时清空；`guard-tabs` 调 `runTabGuard`（守护全部普通标签 + 只读盘点，**不关闭、丢弃、冻结或重载任何标签**） | popup / options / market / newtab 右键菜单 | ✅ 已执行（M5-4，M7-7 改动作） |
 | `widget` 小组件 | `widget`（`focus` / `note`）+ 双语 `title` | newtab 用**内置组件**渲染（`MacWidgetPlugin.vue`），不接受插件自带 HTML；插件只选「种类 + 标题」，**内容由宿主按 kind 提供**（`focus` 只读镜像本页专注剩余、`note` 读 `local:noahNotes`） | 新标签页右列（叠加在内置时钟/专注之后） | ✅ 已执行（M5-7，M7-4 收敛为两种） |
 | `inject` 页面注入 | `scripts` / `styles` / `matches` | 启用时 `scripting.registerContentScripts`（脚本必须是包内文件），停用或卸载时 `unregisterContentScripts`；注册前要求 `optional_host_permissions` 已授权，未授权则安装成功但能力挂起并在详情页标「待授权」 | 目标网页 | ✅ 已执行（M5-8，仅 MV3） |
 
