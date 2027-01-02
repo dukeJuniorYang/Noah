@@ -9,6 +9,10 @@
 
 ### Changed
 - 上架目标收窄：**Chrome Web Store 定案不上架**（该商店国内无法使用），`noah-<version>-chrome.zip` 只作为 Edge Add-ons 的上传物。同步改口径的位置：`docs/store/listing.md` 头部目标行与第四/五/六/七节（提审对照表里 Chrome 那套字段标为「已不适用」）、`docs/store/privacy.md` 用途行、`docs/checklists/roadmap.md`（M8 里程碑、M8-提交行、暂缓边界）、`docs/plan-2027-01.md`（§1 结论、§4.2 任务表）。
+- Gitee Go 流水线去掉重复构建：`npm run gate` 本身就是十步（含 `build` / `build:firefox` / 两个 `zip` / `check:artifacts`），`.gitee/workflows/static-gate.yml` 末尾那句 `npm run build` 是白跑一遍，删掉并把 displayName 改成实际范围。
+
+### Added
+- 剩余工作开成 Issue（#82~#89）：M8-1 看板、M8-2 Gitee Go、AMO 补图与 zh 翻译、M8-6 真机进 CI、三条遗留口径决策（trash 单格、守护内存信息、popup 窄图）、Edge 挂起；新增 `stage: M8` 标签供看板分组。`listing.md` 台账与 `plan-2027-01.md` §4.2 的 M8-1 / M8-2 行已挂上 Issue 号。
 
 ## [0.1.2] - 2027-01-02
 

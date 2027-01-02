@@ -7,17 +7,19 @@
 #   - 源分支由控制台单独配置，建完要核对指向 main，改默认分支不会自动跟着改；
 #   - hostGroupID: gitee-go 是官方公共构建池，若报 agents not available，先到主机管理
 #     核对主机组在线状态、仓库作用域授权与配额，与脚本内容无关。
+#   - `npm run gate` 已经是十步（含 build / build:firefox / zip / zip:firefox / check:artifacts），
+#     不要再单独追加 `npm run build`：重复构建只会拖长流水线，不改结果。
 version: '1.0'
 name: noah-static-gate
 stages:
   - name: static-gate
-    displayName: 格式 / 静态 / 类型 / 单测
+    displayName: 格式 / 静态 / 类型 / 单测 / 双目标构建 / 产物断言
     strategy: fast
     trigger: auto
     steps:
       - step: shell@agent
         name: gate
-        displayName: npm run gate + build
+        displayName: npm run gate（十步）
         hostGroupID: gitee-go
         script: |
           set -e
@@ -26,4 +28,3 @@ stages:
           npm ci
           npm run prepare
           npm run gate
-          npm run build

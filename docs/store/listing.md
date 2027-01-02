@@ -194,7 +194,7 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | --- | --- | --- | --- | --- | --- |
 | Firefox AMO | `0.1.2` | 2027-01-02 | 已提交，待人工审核 | 清单后台 `noah-desktop`，扩展 id `noah@futbyte.dev`，Developer Hub 流水号见 `developers/addon/noah-desktop/` | 等确认邮件；被驳回按理由改，通过后补 zh-CN 翻译与截图组 |
 | Chrome Web Store | — | — | **不上架**（产品决定：该商店国内无法使用） | — | 无需动作；`chrome` 包只给 Edge 用 |
-| Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
+| Edge Add-ons | `0.1.2` | 待提交 | 未提交（**阻塞：微软账号未登录 / Partner Center 开发者未注册**，见 Issue [#89](https://github.com/dukeJuniorYang/Noah/issues/89)） | — | 登录微软账号并完成免费开发者注册后，上传 `noah-0.1.2-chrome.zip`；备注用第六节英文稿 + 中文版 |
 
 ### AMO 提交实况（2027-01-02）
 
