@@ -216,3 +216,34 @@ browser_specific_settings.gecko.data_collection_permissions.required = ["none"].
 | Need to submit source code? | Yes → 上传 `noah-0.1.2-sources.zip`（526912 B） | 因为用了 Vite/Rollup 打包 + 压缩 + Vue SFC 编译；`README.md` 内含 Node ≥22 / npm ≥10 与 `npm install` + `npm run build:firefox` 步骤 |
 
 > 3 条 warning 里唯一与拒绝风险相关的是 `Unsafe assignment to innerHTML`，已实测定位到打包后的 `useThemeMode-*.js`（Vue 运行时静态模板插入），扩展自身代码零匹配，已在 Reviewer Notes 里主动写明。
+
+## 八、AMO 审核通过后要补的两件事（#84）
+
+AMO 的 listing **按语言各存一套**，2027-01-02 的提交只填了 `en-US`（表单默认 locale 是 en-US，上传包里的中文 `description` 会被带进默认 locale，已按 en 文案覆盖），`zh-CN` 一套是空的，截图也一张没传。两件事都等审核出结果再做——**审核期间改 listing 会把提交打回队列，白等一轮**。
+
+### 8.1 zh-CN 本地化字段（可直接粘贴）
+
+| AMO 字段 | zh-CN 取值 |
+| --- | --- |
+| Name | `Noah` |
+| Summary | `标签守护 + 桌面式新标签页 + 便签与专注计时 + 插件市场：四件事一个扩展，全部本地存储。`（47 字符，上限 250） |
+| Description | 第一节「详细描述」代码块原文，一字不改（含 `■ 四个入口` / `■ 重点功能` / `■ 数据与隐私` / `■ 关于本版` 四段） |
+| Categories | Appearance / Bookmarks / Tabs（与 en-US 一致，AMO 分类表无 Productivity） |
+| License | All Rights Reserved |
+| Homepage / Support email | `https://github.com/dukeJuniorYang/Noah` / `futbyte@qq.com` |
+| Privacy policy | 同 en-US，指向 `docs/store/privacy.md` 的公开地址 |
+
+### 8.2 截图组（8 张，zh 与 en 各一套）
+
+文件已在仓库里：`docs/store/screenshots/{zh-CN,en-US}/01..04.png`，`--demo` 演示态、可原样复现（第三节）。**上传顺序按信息量排，不按文件名排**——AMO 把第一张当卡片封面，弹窗那张太窄，不适合当门面：
+
+| 上传顺序 | 文件 | 为什么排这儿 |
+| --- | --- | --- |
+| 1 | `04-newtab.png`（1280×800 @2x） | 信息量最大、最能一眼说明「这是什么」，当封面 |
+| 2 | `03-market.png` | 讲清插件市场这条差异化能力 |
+| 3 | `02-options.png` | 设置中心 + 守护摘要，呼应权限说明 |
+| 4 | `01-popup.png`（320×268 @2x） | 弹窗，补一个入口视角；窄，但 AMO 不卡尺寸 |
+
+两套图都传：AMO 会按访问者语言取对应那一套。
+
+> Edge Add-ons 的截图要求是 **1280×800 起**（无 320 窄图这一说），所以 `01-popup.png` 提 Edge 之前必须合成到 1280×800 画布——这就是 Issue [#88](https://github.com/dukeJuniorYang/Noah/issues/88) 那条决策要拍的板。
